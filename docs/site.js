@@ -239,22 +239,32 @@ const I = {
   rain: '<path d="M7 13a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 1 1 17 13z"/><path d="M8 16l-1 3M12 16l-1 3M16 16l-1 3"/>',
   fire: '<path d="M12 21c4 0 6-2.6 6-6 0-4-4-6-4-11-3 2-6 5-6 9-1-1-2-2-2-3-1 2-1 3-1 5 0 3.4 3 6 7 6z"/>',
   wave: '<path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 3.7-2 5 0M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 3.7-2 5 0"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  clips: '<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3.5h5v1M9 10h6M9 14h4"/>',
+  pc: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 9.5h5v5h-5zM9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>',
+  go: '<path d="M5 12h13M13 7l5 5-5 5"/>',
+  lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
   prev: '<path d="M7 6v12M19 6l-9 6 9 6z"/>', next: '<path d="M17 6v12M5 6l9 6-9 6z"/>', pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>',
 };
 const ico = (k) => `<svg viewBox="0 0 24 24">${I[k]}</svg>`;
 const CARDS = [
-  ['ai', 'CatGPT', 'Screenshot, draw on the screen or record it, then ask Claude, ChatGPT or Gemini about it in one go.'],
+  ['ai', 'CatGPT', 'Screenshot, draw on the screen or record it, the whole screen or just an area, then ask Claude, ChatGPT or Gemini about it in one go.'],
   ['music', 'Music', 'Whatever is playing, from any app: the cover, play, pause and skip, and a little equaliser in your colour.'],
   ['ctl', 'Control centre', 'Volume, brightness, Wi-Fi, Bluetooth, night light and focus, without Windows’ own panel.'],
+  ['bell', 'Notifications', 'What your apps told you, grouped by app. New ones pop up on the island; click one to open its app.'],
+  ['web', 'The web', 'Search, or type an address, and a mini browser drops out of the island, phone-sized. Or send it to your own browser.', 7600],
+  ['amb', 'Ambience', 'The purr, rain, a crackling fire and waves, each ring its own volume: mix them to work to.'],
+  ['shelf', 'Shelf', 'Drop files, links or text on the island and they wait there. Drag them back out into any folder or app.'],
+  ['clips', 'Your copies', 'Everything you copied lately, text and files. Click one to copy it again, or pin the ones you keep.'],
   ['timer', 'Focus timer', 'A focus timer that sits in the island while it runs, and on the taskbar too.'],
-  ['amb', 'Ambience', 'The purr, rain, a crackling fire and waves: mix them to work to.'],
+  ['pc', 'Your computer', 'How hard it works: the processor, memory and graphics, and a cat that frowns when it runs hot.'],
 ];
 const ASKS = ['what does this error mean?', 'make this slide look better', 'summarise this page', 'which shortcut does this?'];
 let askN = 0;
 function pane(k) {
   if (k === 'ai') {
     const q = ASKS[askN++ % ASKS.length];
-    return `<div class="acts">${[['shot', 'Screenshot', 'Whole screen'], ['draw', 'Draw', 'On screen'], ['rec', 'Record', 'Light video'], ['file', 'Files', 'Add some']].map(([i, b, s]) => `<div class="act"><span class="sq">${ico(i)}</span><span><b>${b}</b><small>${s}</small></span></div>`).join('')}</div>
+    return `<div class="acts">${[['shot', 'Screenshot', 'Screen or area'], ['draw', 'Draw', 'Screen or area'], ['rec', 'Record', 'Screen or area'], ['file', 'Files', 'Add some']].map(([i, b, s]) => `<div class="act"><span class="sq">${ico(i)}</span><span><b>${b}</b><small>${s}</small></span></div>`).join('')}</div>
       <div class="ask"><div class="in"><span class="typed" data-type="${q}"></span><span class="car"></span></div>${['Claude', 'ChatGPT', 'Gemini'].map((n) => `<span class="go">${ico('send')}${n}</span>`).join('')}</div>`;
   }
   if (k === 'music') {
@@ -270,6 +280,24 @@ function pane(k) {
     return `<div class="timer"><div class="ring"><svg viewBox="0 0 170 170"><circle class="bg" cx="85" cy="85" r="70"/><circle class="fg" cx="85" cy="85" r="70" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * 0.36).toFixed(1)}"/></svg><b id="tleft">16:00</b></div>
       <div class="tmeta"><b>Deep work</b><span>The island and the taskbar keep count.</span><div class="pills"><i>15</i><i class="on">25</i><i>50</i></div></div></div>`;
   }
+  if (k === 'bell') {
+    const N = [['#5865F2', 'D', 'Discord', 'Kuro: still on for tonight? 🐾', 'now'], ['#EA4335', 'M', 'Mail', 'Your order has shipped', '4m'], ['#34A853', 'C', 'Calendar', 'Stand-up in 10 minutes', '9m']];
+    return `<div class="notes"><div class="nhead"><b>Notifications</b><span>Clear all</span></div>${N.map(([c, l, a, t, w], i) => `<div class="note${i === 0 ? ' pop' : ''}"><span class="nic" style="--c:${c}">${l}</span><span class="ntx"><b>${a}</b><small>${t}</small></span><em>${w}</em></div>`).join('')}</div>`;
+  }
+  if (k === 'web') {
+    return `<div class="webd"><div class="wrow">${ico('web')}<span class="in"><span class="typed" data-type="cats in space"></span><span class="car"></span></span><span class="wgo">${ico('go')}</span></div>
+      <div class="sites">${['Google', 'YouTube', 'Wikipedia', 'Maps', 'Translate', 'Weather'].map((n) => `<span>${n}</span>`).join('')}</div>
+      <div class="wfoot"><span class="seg"><i class="on">Mini browser</i><i>System browser</i></span><small>Like a phone, under the island</small></div></div>`;
+  }
+  if (k === 'shelf') {
+    return `<div class="strip">${[['📄', 'brief.pdf', '2.4 MB'], ['🖼️', 'logo.png', '180 KB'], ['🔗', 'figma.com/file…', 'A link'], ['📝', '“Meeting moved to…”', 'Text']].map(([e, n, sub], i) => `<div class="it" style="--d:${i * 90}ms"><span class="e">${e}</span><b>${n}</b><small>${sub}</small></div>`).join('')}</div>`;
+  }
+  if (k === 'clips') {
+    return `<div class="strip">${[['npm run tauri dev', true], ['https://itsobsessionist.github.io/CatKey', false], ['#FF8CC6', false], ['Thanks, see you at 3!', false]].map(([t, pin], i) => `<div class="it clip${pin ? ' pin' : ''}" style="--d:${i * 90}ms"><small>${pin ? 'Pinned' : 'Copied'}</small><b>${t}</b></div>`).join('')}</div>`;
+  }
+  if (k === 'pc') {
+    return `<div class="pcd"><div class="mood"><span class="eyes"><i></i><i></i></span><b>Purring along</b></div>${[['Processor', '23%'], ['Memory', '61%'], ['Graphics', '38%']].map(([n, w]) => `<div class="row"><span>${n}</span><span class="tr"><i style="width:2%" data-w="${w}"></i></span><em>${w}</em></div>`).join('')}</div>`;
+  }
   return `<div class="amb">${[['purr', 'The purr', '72%'], ['rain', 'Rain', '55%'], ['fire', 'Fire', '30%'], ['wave', 'Waves', '18%']].map(([i, n, w]) => `<div class="slider" title="${n}">${ico(i)}<span class="tr"><i style="width:4%" data-w="${w}"></i></span></div>`).join('')}</div>`;
 }
 const isl = $('#isl');
@@ -278,7 +306,7 @@ const paneEl = $('#isl-pane');
 const chipsEl = $('#isl-chips');
 const capEl = $('#isl-cap');
 const RESTCAP = 'A notch that hangs from the top of your screen, with its paws over the edge (on a Mac, it sits right in your notch). Point at it and it opens.';
-tabsEl.innerHTML = [...CARDS.map(([k, n]) => `<button type="button" data-k="${k}" aria-label="${n}">${ico(k)}<span>${n}</span></button>`), `<button type="button" aria-label="The web">${ico('web')}</button>`, `<button type="button" aria-label="Shelf">${ico('shelf')}</button>`].join('');
+tabsEl.innerHTML = CARDS.map(([k, n]) => `<button type="button" data-k="${k}" aria-label="${n}">${ico(k)}<span>${n}</span></button>`).join('');
 chipsEl.innerHTML = CARDS.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
 const S = { tab: 'ai', open: false, hold: 0, step: 0 };
 function show(k) {
@@ -289,8 +317,26 @@ function show(k) {
   for (const b of chipsEl.querySelectorAll('button')) b.classList.toggle('on', S.open && b.dataset.k === k);
   capEl.textContent = S.open ? CARDS.find(([x]) => x === k)[2] : RESTCAP;
   requestAnimationFrame(() => { for (const i of paneEl.querySelectorAll('[data-w]')) i.style.width = i.dataset.w; });
+  mini(S.open && k === 'web');
   const t = paneEl.querySelector('[data-type]');
   if (t) { const full = t.dataset.type; let n = 0; const tick = () => { if (!t.isConnected) return; t.textContent = full.slice(0, n++); if (n <= full.length) setTimeout(tick, 55); }; setTimeout(tick, 500); }
+}
+// The web card's mini browser: it drops out of the island like a phone and loads a page.
+const islSec = $('#island');
+const miniEl = document.createElement('div');
+miniEl.className = 'mini';
+miniEl.setAttribute('aria-hidden', 'true');
+isl.parentElement.append(miniEl);
+let miniT = 0;
+function mini(on) {
+  clearTimeout(miniT);
+  islSec.classList.toggle('web', on);
+  if (!on) { miniEl.classList.remove('on', 'loaded'); return; }
+  miniEl.innerHTML = `<div class="bar">${ico('lock')}<span>en.m.wikipedia.org/wiki/Cat</span></div><div class="load"><i></i></div>
+    <div class="page"><div class="hero"><span class="cat"></span></div><b>Cat</b><small>From Wikipedia, the free encyclopedia</small>
+    <p><i style="width:94%"></i><i style="width:88%"></i><i style="width:97%"></i><i style="width:62%"></i></p><p><i style="width:91%"></i><i style="width:84%"></i><i style="width:45%"></i></p></div>`;
+  miniEl.classList.remove('on', 'loaded');
+  miniT = setTimeout(() => { miniEl.classList.add('on'); miniT = setTimeout(() => miniEl.classList.add('loaded'), 900); }, 1700);
 }
 function setOpen(on) {
   S.open = on;
@@ -303,14 +349,16 @@ chipsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'
 isl.addEventListener('pointerenter', () => { S.hold = Date.now() + 15000; if (!S.open) { setOpen(true); mew(1.15, 0.22); } });
 isl.addEventListener('pointerleave', () => { S.hold = Date.now() + 2500; });
 // On its own: rest, then open on each card in turn.
-setInterval(() => {
-  if (Date.now() < S.hold || document.hidden) return;
+(function cycle() {
+  let wait = 4200;
   const b = isl.getBoundingClientRect();
-  if (b.bottom < -200 || b.top > innerHeight) return;
-  S.step = (S.step + 1) % (CARDS.length + 1);
-  if (S.step === 0) setOpen(false);
-  else { if (!S.open) setOpen(true); show(CARDS[S.step - 1][0]); }
-}, 4200);
+  if (!(Date.now() < S.hold || document.hidden || b.bottom < -200 || b.top > innerHeight)) {
+    S.step = (S.step + 1) % (CARDS.length + 1);
+    if (S.step === 0) setOpen(false);
+    else { if (!S.open) setOpen(true); show(CARDS[S.step - 1][0]); wait = CARDS[S.step - 1][3] || 4200; }
+  }
+  setTimeout(cycle, wait);
+})();
 setOpen(false);
 const islTime = $('#isl-time');
 const clockTxt = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
