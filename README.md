@@ -12,6 +12,14 @@
 
 <br>
 
+### ⏱ Every reach for the mouse costs you time.
+
+**A shortcut is about 1.6 seconds faster than the mouse. At 300 a workday, that's 35 hours a year: more than four working days back in your hands.** Cat Key counts yours as you go. [Work out yours →](https://itsobsessionist.github.io/CatKey/#time)
+
+<sub>1.6 seconds per shortcut is the time of one trip to one button with the mouse (going through a menu takes longer, so it's the low end), 5 days a week.</sub>
+
+<br>
+
 <a href="https://itsobsessionist.github.io/CatKey/"><img src="docs/see-it-live.svg" width="760" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a>
 
 <br>

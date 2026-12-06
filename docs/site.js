@@ -2,10 +2,10 @@
 // colour. The cats, the island, the taskbar, the clocks and the eyes are drawn live here,
 // mostly with the app's own code (the mascot and the cat clock), not pictures of them.
 
-import { Mascot, CATS, catGroup, POSES } from './js/mascot.js?v=2ca6b114d5';
-import { paletteVars } from './js/theme.js?v=2ca6b114d5';
-import { catClock, startCatClock } from './js/catclock.js?v=2ca6b114d5';
-import { depthPicture } from './js/depthpic.js?v=2ca6b114d5';
+import { Mascot, CATS, catGroup, POSES } from './js/mascot.js?v=b66eb400fb';
+import { paletteVars } from './js/theme.js?v=b66eb400fb';
+import { catClock, startCatClock } from './js/catclock.js?v=b66eb400fb';
+import { depthPicture } from './js/depthpic.js?v=b66eb400fb';
 
 const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
@@ -844,3 +844,45 @@ document.querySelectorAll('.top nav a[href^="#"], a.nav-sup').forEach((a) => a.a
   go(true);
   for (const t of [700, 1300, 2000]) setTimeout(() => { if (Math.abs(el.getBoundingClientRect().top - off()) > 24) go(true); }, t);
 }));
+
+// ---- the time you get back: shortcuts a day → hours a year (1.6 s each, 5 days a week)
+(function timeBack() {
+  const range = document.getElementById('tc-range');
+  if (!range) return;
+  const SECS = 1.6, DAYS = 52 * 5;
+  const $id = (id) => document.getElementById(id);
+  const span = (secs) => secs < 3600 ? `${Math.round(secs / 60)} min` : `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0).replace(/\.0$/, '')} hour${secs >= 5400 ? 's' : ''}`;
+  let shown = 0, raf = 0;
+  function paint(animate) {
+    const n = Number(range.value), day = n * SECS, year = day * DAYS / 3600, days = year / 8;
+    $id('tc-n').textContent = n.toLocaleString('en');
+    $id('tc-day').textContent = span(day);
+    $id('tc-week').textContent = span(day * 5);
+    $id('tc-month').textContent = span(day * DAYS / 12);
+    $id('tc-days').textContent = days >= 1.05 ? `more than ${Math.floor(days)} working day${Math.floor(days) === 1 ? '' : 's'}` : 'a whole working day';
+    const to = Math.round(year);
+    cancelAnimationFrame(raf);
+    if (!animate) { shown = to; $id('tc-hours').textContent = String(to); return; }
+    const from = shown, t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3);
+      shown = Math.round(from + (to - from) * e);
+      $id('tc-hours').textContent = String(shown);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  // On a Mac, the Mac one first.
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+    const go = document.querySelector('.tc-go'), w = go.querySelector('[data-dl="win"]'), m = go.querySelector('[data-dl="mac"]');
+    w.classList.remove('primary'); m.classList.add('primary');
+    w.textContent = 'Download for Windows'; m.textContent = 'Start saving: download for Mac';
+    go.insertBefore(m, w);
+  }
+  range.addEventListener('input', () => paint(false));
+  paint(false);
+  // Counts up from zero the first time it comes into view.
+  const box = document.querySelector('.tcalc');
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); shown = 0; paint(true); } }, { threshold: 0.4 });
+  io.observe(box);
+})();

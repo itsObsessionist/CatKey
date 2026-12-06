@@ -1,7 +1,16 @@
-## Cat Key 2.19.5: admin mode without Windows asking every time
+## Cat Key 2.19.6: Drift you can find, and a line on every page
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **The Drift page opens.** Clicking Drift in the sidebar left your shortcut list on screen; now its own page comes up.
+
+**Better**
+- **The Drift button shows on any window's top bar.** Point anywhere on the top of a window (its title, its tabs) and a small Drift button with a bubble comes up, just left of the window's own buttons. It used to need the pointer right on one spot, and it was three plain dots.
+- **The Drift page starts with how to use it**: point at the top of a window, click Drift, click the bubble to get it back, with a little picture. The keys for it are at the bottom now, marked optional.
+- **Every page says what it's for**: Your shortcuts and your profile got their line too.
+
+### Also in 2.19.5: admin mode without Windows asking every time
 **Better**
 - **Admin mode asks once** (Windows). When you open Cat Key, or an update restarts it, it starts as administrator through a task of its own, and Windows' question doesn't come back each time. Windows asks when you first switch admin mode on (or once more, the first time after this update); switch admin mode off and the task goes.
 - **Updates try again** when a download doesn't finish (right after a release, or on a shaky connection), up to four times, before giving up.

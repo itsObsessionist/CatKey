@@ -739,16 +739,17 @@ fn watch_dots(app: &AppHandle) {
             let s = settings();
             let want = if s.on && s.dots { dots_spot() } else { None };
             let pointer = crate::win::pointer();
+            // Anywhere on the window's top bar (its title, its tabs): the button shows.
             let near = match (want, pointer) {
-                (Some((x, y, k)), Some((px, py))) => (px - x).abs() < 70.0 * k && py >= y - 10.0 * k && py <= y + 26.0 * k,
+                (Some((_, y, k, left, right)), Some((px, py))) => px >= left && px <= right && py >= y - 8.0 * k && py <= y + 34.0 * k,
                 _ => false,
             };
             if near {
                 away_since = None;
                 let since = *near_since.get_or_insert_with(Instant::now);
-                if since.elapsed() > Duration::from_millis(220) {
-                    if let Some((x, y, k)) = want {
-                        let spot = ((x - 24.0 * k).round() as i32, y.round() as i32);
+                if since.elapsed() > Duration::from_millis(160) {
+                    if let Some((x, y, k, _, _)) = want {
+                        let spot = ((x - BTN_W / 2.0 * k).round() as i32, y.round() as i32);
                         if shown_at != Some(spot) {
                             show_dots(&app, spot, k);
                             shown_at = Some(spot);
@@ -758,7 +759,7 @@ fn watch_dots(app: &AppHandle) {
             } else {
                 near_since = None;
                 // The pointer may be on the dots themselves (just above the spot).
-                let on_dots = matches!((shown_at, pointer), (Some((x, y)), Some((px, py))) if px >= x as f64 - 6.0 && px <= x as f64 + 60.0 && py >= y as f64 - 6.0 && py <= y as f64 + 26.0);
+                let on_dots = matches!((shown_at, pointer), (Some((x, y)), Some((px, py))) if px >= x as f64 - 6.0 && px <= x as f64 + BTN_W * 2.0 + 6.0 && py >= y as f64 - 6.0 && py <= y as f64 + BTN_H * 2.0);
                 if shown_at.is_some() && !on_dots {
                     let since = *away_since.get_or_insert_with(Instant::now);
                     if since.elapsed() > Duration::from_millis(350) {
@@ -773,8 +774,13 @@ fn watch_dots(app: &AppHandle) {
     });
 }
 
-/// Where the dots go on the window in front: (x of their middle, y of their top, scale).
-fn dots_spot() -> Option<(f64, f64, f64)> {
+/// The bubble button's size (CSS pixels).
+const BTN_W: f64 = 76.0;
+const BTN_H: f64 = 24.0;
+
+/// Where the bubble button goes on the window in front: (x of its middle, y of its top, scale,
+/// the window's left and right edges).
+fn dots_spot() -> Option<(f64, f64, f64, f64, f64)> {
     #[cfg(windows)]
     {
         let (_, r) = front_rect()?;
@@ -786,11 +792,11 @@ fn dots_spot() -> Option<(f64, f64, f64)> {
         }
         let k = scr.scale;
         // Left of the minimise, maximise and close buttons.
-        let x = r.0 + r.2 - 200.0 * k;
+        let x = r.0 + r.2 - 210.0 * k;
         if x < r.0 + 120.0 * k {
             return None;
         }
-        Some((x, r.1.max(f.y) + 3.0 * k, k))
+        Some((x, r.1.max(f.y) + 3.0 * k, k, r.0, r.0 + r.2))
     }
     #[cfg(target_os = "macos")]
     {
@@ -798,7 +804,7 @@ fn dots_spot() -> Option<(f64, f64, f64)> {
         if r.2 < 260.0 {
             return None;
         }
-        Some((r.0 + r.2 / 2.0, r.1 + 3.0, 1.0))
+        Some((r.0 + r.2 / 2.0, r.1 + 3.0, 1.0, r.0, r.0 + r.2))
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     None
@@ -810,7 +816,7 @@ fn show_dots(app: &AppHandle, spot: (i32, i32), k: f64) {
         None => {
             let b = WebviewWindowBuilder::new(app, "drift-dots", WebviewUrl::App("drift.html?dots=1".into()))
                 .title("Drift")
-                .inner_size(48.0, 20.0)
+                .inner_size(BTN_W, BTN_H)
                 .decorations(false)
                 .see_through()
                 .shadow(false)

@@ -1317,8 +1317,8 @@ select.field { padding: 0 10px; }
 
 /* Settings, Features and Styling are pages now. */
 .prefs-page { display: none; flex-direction: column; gap: 0; }
-:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) .prefs-page { display: flex; }
-:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-drift, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) .prefs-page { display: flex; }
+:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-drift, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
 .prefs-page .drawer-head { display: block; padding: 6px 0 14px; }
 .prefs-page .drawer-head h1 { margin: 0; font: 600 30px Fredoka, Nunito, sans-serif; }
 .prefs-page .drawer-head .hint { margin: 4px 0 0; }
@@ -1690,3 +1690,31 @@ body, .ck { font-family: var(--sans); }
 .perm-restart .hint { margin: 0; }
 .perm-restart .pr-btn { flex: none; height: 52px; padding: 0 24px; border-radius: 26px; font-size: 15px; font-weight: 700; gap: 10px; display: inline-flex; align-items: center; }
 .perm-restart .pr-btn svg { width: 18px; height: 18px; }
+
+/* Drift: how to use it (a little window with its Drift button, then the bubble it becomes) */
+.drift-how { display: flex; align-items: center; gap: 28px; padding: 18px 20px; margin: 6px 0 14px; border-radius: 18px; background: var(--s1, rgba(255,255,255,.03)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.drift-demo { display: flex; align-items: center; gap: 14px; flex: none; }
+.dd-win { width: 190px; height: 116px; border-radius: 10px; background: #15151a; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 24px -12px rgba(0,0,0,.8); overflow: hidden; display: flex; flex-direction: column; }
+.dd-bar { height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 9px; background: #1d1d23; }
+.dd-title { flex: 1; height: 6px; max-width: 48px; border-radius: 3px; background: #33333b; }
+.dd-btn { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 7px 0 3px; border-radius: 8px; font: 650 9.5px/1 inherit; color: #f2eef4; background: #0a0a0c;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 55%, transparent), 0 0 12px -2px color-mix(in srgb, var(--ac) 55%, transparent); animation: dd-pulse 2.4s ease-in-out infinite; }
+.dd-btn i { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.75) 0 14%, transparent 16%), #050507; box-shadow: 0 0 0 1.3px var(--ac); }
+@keyframes dd-pulse { 50% { transform: scale(1.08); } }
+.dd-caps { display: inline-flex; gap: 7px; margin-left: 2px; } .dd-caps b { width: 7px; height: 7px; border-radius: 2px; background: #3a3a42; }
+.dd-body { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 7px; } .dd-body span { height: 6px; border-radius: 3px; background: #26262d; } .dd-body span:nth-child(2) { width: 75%; } .dd-body span:nth-child(3) { width: 55%; }
+.dd-arrow svg { width: 22px; height: 22px; transform: rotate(-90deg); color: var(--mu); }
+.dd-bub { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; position: relative; animation: dd-swim 3.2s ease-in-out infinite;
+  background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.35) 0 9%, transparent 22%), radial-gradient(circle at 50% 60%, #18171d, #050507 72%);
+  box-shadow: 0 0 0 2px var(--ac), 0 0 24px -2px color-mix(in srgb, var(--ac) 60%, transparent), 0 14px 24px -12px rgba(0,0,0,.9); }
+.dd-bub .dd-ic svg { width: 26px; height: 26px; color: #f4d27a; }
+@keyframes dd-swim { 50% { transform: translateY(-6px) rotate(4deg); } }
+.dd-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dd-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.dd-steps .dd-n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--acs, rgba(255,140,198,.18)); color: var(--act, var(--ac)); }
+.dd-steps li > div { display: flex; flex-direction: column; gap: 2px; } .dd-steps li > div > span { color: var(--mu); font-size: 13px; line-height: 1.45; }
+@media (max-width: 860px) { .drift-how { flex-direction: column; align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) { .dd-btn, .dd-bub { animation: none; } }
+/* What the page is for, under its tabs (pages without a line of their own) */
+.page-lede { margin: 2px 0 14px; max-width: 760px; font-size: 13.5px; line-height: 1.5; }
+.page-lede[hidden] { display: none; }

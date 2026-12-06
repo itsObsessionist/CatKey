@@ -24,7 +24,7 @@ if (q.get('dots')) {
   b.className = 'dots-b';
   b.title = 'Drift: turn this window into a bubble';
   b.setAttribute('aria-label', 'Drift this window into a bubble');
-  b.innerHTML = '<i></i><i></i><i></i>';
+  b.innerHTML = '<span class="bb" aria-hidden="true"></span><span class="bt">Drift</span>';
   b.onclick = () => invoke('drift_dots_click');
   root.append(b);
   autoShape([['.dots-b', 3]]);

@@ -543,7 +543,7 @@ const SETTINGS_NAV = [
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
-  ['drift', 'Drift', 'drift', 'Turn any window into a bubble that floats on your screen, and back again with a click. Fling it anywhere: it swims.'],
+  ['drift', 'Drift', 'drift', 'Tuck any window away as a little bubble floating on your screen, and click the bubble to get it back. Handy for a window you need often but not all the time.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
   ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: our paintings of the meme cats (one follows your cat), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
@@ -734,8 +734,15 @@ function renderTabs() {
 }
 
 const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', perms: '#perms-page', about: '#about-page', support: '#about-page', whatsnew: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
+// A line under the page's name for the pages that have none of their own: what it's for.
+const PAGE_LEDE = {
+  shortcuts: () => `Your own shortcuts: the keys you press, and what ${cat()} does then (another key, an app, a website, a folder, some text). Switch one off any time, or make a new one.`,
+  warrior: () => `You and ${cat()}: the shortcuts you use, the time they save you, your streak and your rank. Every shortcut you use earns XP and dresses ${cat()} up.`,
+};
 function applyView() {
   for (const v of Object.keys(VIEW_BOX)) $('#app').classList.toggle(`view-${v}`, S.view === v);
+  const lede = $('#page-lede');
+  if (lede) { const t = PAGE_LEDE[S.view]?.(); lede.hidden = !t; lede.textContent = t || ''; }
   if (S.view !== 'shortcuts' && SEL.on) setSelecting(false);
   if (S.view === 'library') renderLibrary();
   if (S.view === 'ai') { if (!L.data) libData().then(renderAI); renderAI(); }
@@ -2959,22 +2966,36 @@ function driftSection() {
   const mac = PLAT() === 'mac';
   const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
     ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
-  const keysRow = settingRow('Shortcut', 'Drifts the window in front.',
+  const keysRow = settingRow('A shortcut too (optional)', 'Not needed: the button on each window does the same. Keys for it, if you like them.',
     h('button', { class: 'btn small', type: 'button', html: `${icon('keyboard')}<span>Give it keys</span>`, onclick: () => invoke('tool_keys_set', { tool: 'drift', name: 'Drift the window in front' }).catch(() => {}) }));
-  invoke('tool_keys', { tool: 'drift' }).then((k) => { const t = keysRow.querySelector('.t2'); if (t) t.textContent = k?.length ? `${k.map((x) => K.plain(x)).join(' or ')} drifts the window in front.` : 'No keys yet: give it some, and they drift the window in front.'; }).catch(() => {});
+  invoke('tool_keys', { tool: 'drift' }).then((k) => { const t = keysRow.querySelector('.t2'); if (t && k?.length) t.textContent = `${k.map((x) => K.plain(x)).join(' or ')} turns the window in front into a bubble too.`; }).catch(() => {});
   const op = h('input', { type: 'range', class: 'range', min: '30', max: '100', step: '2', value: String(d.opacity), 'aria-label': 'How solid the bubbles are',
     onchange: (e) => setDrift({ opacity: Number(e.target.value) }) });
+  // How to use it: a little window with its Drift button, then the bubble it becomes.
+  const demo = h('div', { class: 'drift-demo', 'aria-hidden': 'true' },
+    h('div', { class: 'dd-win' },
+      h('div', { class: 'dd-bar' }, h('span', { class: 'dd-title' }), h('span', { class: 'dd-btn' }, h('i'), 'Drift'), h('span', { class: 'dd-caps' }, h('b'), h('b'), h('b'))),
+      h('div', { class: 'dd-body' }, h('span'), h('span'), h('span'))),
+    h('span', { class: 'dd-arrow', html: icon('chev') }),
+    h('div', { class: 'dd-bub' }, h('span', { class: 'dd-ic', html: icon('folder') })));
+  const step = (n, t, d2) => h('li', {}, h('b', { class: 'dd-n', text: String(n) }), h('div', {}, h('b', { text: t }), h('span', { text: d2 })));
+  const how = h('div', { class: 'drift-how' }, demo,
+    h('ol', { class: 'dd-steps' },
+      step(1, 'Point at the top of any window', mac ? 'A small Drift button with a bubble shows up at the top of it.' : 'A small Drift button with a bubble shows up on its top bar, just left of its – ▢ ✕ buttons.'),
+      step(2, 'Click Drift', mac ? 'The app flies into a bubble floating on your screen. Drag it anywhere, or throw it: it swims.' : 'The window flies into a bubble floating on your screen (and off the taskbar). Drag it anywhere, or throw it: it swims.'),
+      step(3, 'Click the bubble', 'The window flies back out, just where it was. Right-click a bubble for more.')));
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Drift', style: { marginBottom: '4px' } }),
-    settingRow('Drift', mac ? 'Any app can become a bubble floating on your screen: it flies into the bubble, and its windows are tucked away (macOS hides the whole app). Click the bubble and it comes back. Drag it and it swims after the pointer; let go mid-throw and it glides on, slowing down like something in water.' : 'Any window can become a bubble floating on your screen: it flies into the bubble and is tucked away (gone from the taskbar too). Click the bubble and it flies back out. Drag it and it swims after the pointer; let go mid-throw and it glides on, slowing down like something in water.',
+    how,
+    settingRow('Drift', 'On: windows can become bubbles. Off: no button, and every bubble comes back.',
       switchEl(d.on, 'Drift', () => setDrift({ on: !d.on }))),
-    settingRow('The dots on windows', mac ? 'Three little dots at the top of the window in front, while the pointer is near them. Click them to drift it.' : 'Three little dots at the top of the window in front, just left of its buttons, while the pointer is near them. Click them to drift it. Never over full-screen apps.',
-      switchEl(d.dots !== false, 'The dots on windows', () => setDrift({ dots: d.dots === false }))),
-    keysRow,
+    settingRow('The Drift button on windows', mac ? 'The little button at the top of the window you point at. Off: only a shortcut drifts a window.' : 'The little button on the top bar of the window you point at. Never over full-screen apps. Off: only a shortcut drifts a window.',
+      switchEl(d.dots !== false, 'The Drift button on windows', () => setDrift({ dots: d.dots === false }))),
     settingRow('Bubble size', 'They take your cat’s colour, on black glass.',
       seg('Bubble size', d.size, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], (v) => setDrift({ size: v }))),
     settingRow('How solid', 'From see-through to solid. A bubble is solid while you point at it.', op),
-    settingRow('Bring them all back', 'Every window that’s a bubble now comes back. (They also come back when Cat Key quits, and if it ever stops by surprise, the next start brings them back.)',
-      h('button', { class: 'btn small', type: 'button', text: 'Bring all back', onclick: () => invoke('drift_all_back').catch(() => {}) })));
+    settingRow('Bring them all back', 'Every bubble turns back into its window. (They also come back when Cat Key quits, and if it ever stops by surprise, the next start brings them back.)',
+      h('button', { class: 'btn small', type: 'button', text: 'Bring all back', onclick: () => invoke('drift_all_back').catch(() => {}) })),
+    keysRow);
 }
 function islandSection() {
   const is = islandNow();

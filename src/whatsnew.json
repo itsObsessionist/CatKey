@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.19.6",
+  "date": "2026-12-06",
+  "lines": [
+   "The Drift page opens (it showed your shortcut list before)",
+   "Drift: a small Drift button on the top bar of any window you point at",
+   "The Drift page starts with how to use it",
+   "Every page has a line saying what it's for"
+  ]
+ },
+ {
   "version": "2.19.5",
   "date": "2026-12-06",
   "lines": [
