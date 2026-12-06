@@ -563,6 +563,20 @@ pub struct DriftSettings {
     /// "s", "m" or "l".
     #[serde(default = "drift_size")]
     pub size: String,
+    /// The Drift button on the window in front: "always" (faded until you point at it) or
+    /// "hover" (only while you point at the window's top bar).
+    #[serde(default = "drift_button")]
+    pub button: String,
+    /// Clicking a bubble brings its window back "there" (where it was, at its size) or
+    /// "beside" (next to the bubble, on the side with the most room).
+    #[serde(default = "drift_open")]
+    pub open: String,
+}
+fn drift_button() -> String {
+    "always".into()
+}
+fn drift_open() -> String {
+    "there".into()
 }
 fn drift_opacity() -> u32 {
     94
@@ -572,7 +586,7 @@ fn drift_size() -> String {
 }
 impl Default for DriftSettings {
     fn default() -> Self {
-        Self { on: true, dots: true, opacity: drift_opacity(), size: drift_size() }
+        Self { on: true, dots: true, opacity: drift_opacity(), size: drift_size(), button: drift_button(), open: drift_open() }
     }
 }
 

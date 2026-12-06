@@ -1,7 +1,19 @@
-## Cat Key 2.19.6: Drift you can find, and a line on every page
+## Cat Key 2.19.7: Drift, in beta: it works on Windows, and bubbles stay on top
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Drift works on Windows.** The Drift button and the bubbles were cut to nothing as they came up, so you couldn't see them or click them. They take their shape from Cat Key now, and they come up without taking the focus from the window you're in.
+- **The Drift button drifts the window it sits on**, whatever has the focus.
+
+**Better**
+- **The Drift button is always there**, faded, on the top bar of the window you're in, and lights up when you point at it. Rather have it only when you point at the top bar? Settings › Drift › When the button shows.
+- **Click a bubble and the window comes back where it was, at its size**, or next to the bubble on the side with the most room: your pick in Settings › Drift › Clicking a bubble. Right-click a bubble for the other one.
+- **Bubbles float over everything**, other always-on-top windows too.
+- **Open the app any other way and its bubble goes by itself**: the taskbar or Alt+Tab on Windows (a window in a bubble keeps its taskbar button now), the Dock or Cmd+Tab on a Mac, Cat Key's switcher, or the app itself.
+- **Drift is marked Beta** while it settles in.
+
+### Also in 2.19.6: Drift you can find, and a line on every page
 **Fixed**
 - **The Drift page opens.** Clicking Drift in the sidebar left your shortcut list on screen; now its own page comes up.
 

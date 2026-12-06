@@ -103,14 +103,14 @@ jobs:
           if ($d.HasExited) { Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue; throw "Cat Key stopped with the Dock on (exit code $($d.ExitCode))" }
           "Dock check: still running after 150 s"
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue
-          Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'dock:|switch:|island|appdock|widgets|wallpaper|taskbar|tray|page |coach|catgpt|permissions|shape:|crash|cursor:|key sounds|update|keyboard|nap:|vitals' } | ForEach-Object { "::notice title=Windows log::$_" }
+          Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'dock:|switch:|island|appdock|widgets|wallpaper|taskbar|tray|page |coach|catgpt|permissions|shape:|crash|cursor:|key sounds|update|keyboard|nap:|vitals|drift' } | ForEach-Object { "::notice title=Windows log::$_" }
           Stop-Process -Id $d.Id -Force
           New-Item -ItemType Directory -Force -Path ci-pictures | Out-Null
           Copy-Item "$env:APPDATA\CatKey\ci\*.jpg" ci-pictures -ErrorAction SilentlyContinue
           # No release unless Start and Cat Finder open when pressed the way the taskbar presses
           # them, and the app's pages still reach it (and load pictures) afterwards.
           $log = Get-Content "$env:APPDATA\CatKey\catkey.log" -Raw
-          foreach ($must in 'keyboard: watchdog listening', 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'CatGPT app after its button: shown true', 'after CatGPT: this page reaches the app', 'catgpt app: page ready', 'after Finder: a picture loaded', 'Cat Finder picked the file: 1', 'the profile page shows', 'after the recording settings, the app''s own thread still ticks true', 'painting wallpaper: shown true') {
+          foreach ($must in 'keyboard: watchdog listening', 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'CatGPT app after its button: shown true', 'after CatGPT: this page reaches the app', 'catgpt app: page ready', 'after Finder: a picture loaded', 'Cat Finder picked the file: 1', 'the profile page shows', 'after the recording settings, the app''s own thread still ticks true', 'painting wallpaper: shown true', 'drift: bubble shows true', 'drift: back where it was true', 'drift: next to the bubble true', 'drift: its bubble went by itself true') {
             if (-not $log.Contains($must)) { throw "The click check failed: the log has no '$must'" }
           }
           "Click check passed"

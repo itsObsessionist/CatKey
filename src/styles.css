@@ -1718,3 +1718,7 @@ body, .ck { font-family: var(--sans); }
 /* What the page is for, under its tabs (pages without a line of their own) */
 .page-lede { margin: 2px 0 14px; max-width: 760px; font-size: 13.5px; line-height: 1.5; }
 .page-lede[hidden] { display: none; }
+/* Beta: parts still being finished */
+.beta { margin-left: auto; padding: 1px 6px; border-radius: 6px; font: 700 9.5px/1.4 'Geist Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--act, var(--ac)); background: color-mix(in srgb, var(--ac) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent); }
+.beta.big { margin-left: 12px; vertical-align: middle; font-size: 12px; padding: 3px 9px; border-radius: 8px; position: relative; top: -6px; }

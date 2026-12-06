@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.19.7",
+  "date": "2026-12-06",
+  "lines": [
+   "Drift works on Windows: the button and the bubbles show and take clicks",
+   "The Drift button is always there, faded (or only when you point: your pick)",
+   "Click a bubble: the window comes back where it was, or next to the bubble",
+   "Bubbles float over everything, and go by themselves when you open the app another way",
+   "Drift is marked Beta"
+  ]
+ },
+ {
   "version": "2.19.6",
   "date": "2026-12-06",
   "lines": [

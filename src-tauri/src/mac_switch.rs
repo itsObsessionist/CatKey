@@ -845,6 +845,32 @@ pub fn top_window_of(pid: i32) -> Option<(f64, f64, f64, f64)> {
     }
 }
 
+/// Is the app hidden (⌘H, or Drift)?
+pub fn is_hidden(pid: i32) -> bool {
+    autoreleasepool(|_| NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|a| a.isHidden()).unwrap_or(false))
+}
+
+/// Move and size an app's main window (points from the top left of the main screen).
+pub fn move_app_window(pid: i32, x: f64, y: f64, w: f64, h: f64) -> bool {
+    unsafe {
+        let app = AXUIElementCreateApplication(pid);
+        if app.is_null() {
+            return false;
+        }
+        let mut win = ax_get(app, "AXMainWindow");
+        if win.is_null() {
+            win = ax_get(app, "AXFocusedWindow");
+        }
+        let ok = !win.is_null();
+        if ok {
+            ax_set_frame(win, x, y, w, h);
+            CFRelease(win);
+        }
+        CFRelease(app);
+        ok
+    }
+}
+
 pub fn is_running(pid: i32) -> bool {
     autoreleasepool(|_| NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|a| !a.isTerminated()).unwrap_or(false))
 }

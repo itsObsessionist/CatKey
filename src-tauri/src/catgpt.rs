@@ -2023,19 +2023,81 @@ fn ci_clicks() {
             let n = tauri::async_runtime::block_on(crate::notify::notices_list());
             crate::log(&format!("catgpt: clicks: notifications: {} read, problem {:?}", n.items.len(), n.problem));
         }
-        // Drift: a window becomes a bubble, and comes back out of it.
+        // Drift: a window becomes a bubble, and comes back out of it: where it was, next to
+        // the bubble, from the Drift button, and on its own when it's opened another way.
         if let Ok(mut np) = std::process::Command::new("notepad.exe").spawn() {
-            std::thread::sleep(Duration::from_millis(2500));
-            crate::log(&format!("catgpt: clicks: drift: in front {}", crate::win::front_window()));
-            crate::drift::drift_front();
-            std::thread::sleep(Duration::from_millis(1200));
-            crate::log(&format!("catgpt: clicks: drift: bubbles {}, bubble window {}", crate::drift::drift_count(), shown("drift-1")));
-            ci_picture("drift-bubble");
+            use crate::drift::{ci_back, ci_bubble, ci_bubbles, ci_button, ci_button_click, ci_front, ci_window};
+            let wait = |ms: u64| std::thread::sleep(Duration::from_millis(ms));
+            wait(2500);
+            let first = ci_front();
+            crate::log(&format!("catgpt: clicks: drift: in front {} ({:?})", crate::win::front_window(), first));
+            if let Some((key, r0)) = first {
+                let near = |a: (f64, f64, f64, f64), b: (i32, i32, i32, i32)| (a.0 as i32 - b.0).abs() <= 2 && (a.1 as i32 - b.1).abs() <= 2 && (a.2 as i32 - b.2).abs() <= 2 && (a.3 as i32 - b.3).abs() <= 2;
+                let rect = |k: i64| -> Option<(i32, i32, i32, i32)> {
+                    let line = ci_window(k);
+                    let t = line.split("at Some(").nth(1)?.trim_end_matches(')');
+                    let n: Vec<i32> = t.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                    (n.len() == 4).then(|| (n[0], n[1], n[2], n[3]))
+                };
+                wait(800);
+                let (btn, on) = ci_button();
+                crate::log(&format!("catgpt: clicks: drift: the button shows {btn}, on this window {}", on == key));
+                // 1. The shortcut: into a bubble, the window minimised (the taskbar keeps it).
+                crate::drift::drift_front();
+                wait(1500);
+                let b = ci_bubbles();
+                let id = b.first().map(|b| b.0).unwrap_or(0);
+                let bub = ci_bubble(&format!("drift-{id}"));
+                crate::log(&format!("catgpt: clicks: drift: bubbles {}, its window {bub}; the window {}", b.len(), ci_window(key)));
+                crate::log(&format!("catgpt: clicks: drift: bubble shows {}", b.len() == 1 && bub.starts_with("showing true, shaped, on top true")));
+                ci_picture("drift-bubble");
+                // 2. A click on it: back where it was, at its size, in front.
+                ci_back(id, false);
+                wait(1500);
+                let r1 = rect(key);
+                crate::log(&format!("catgpt: clicks: drift: back: bubbles {}, the window {}", ci_bubbles().len(), ci_window(key)));
+                crate::log(&format!("catgpt: clicks: drift: back where it was {}", r1.is_some_and(|r| near(r0, r)) && ci_bubbles().is_empty()));
+                ci_picture("drift-back");
+                // 3. The Drift button, then back next to the bubble.
+                wait(900);
+                let (btn, on) = ci_button();
+                ci_button_click();
+                wait(1500);
+                let b = ci_bubbles();
+                crate::log(&format!("catgpt: clicks: drift: the button (showing {btn}, on it {}): bubbles {}", on == key, b.len()));
+                if let Some(&(id, _, bx, by, side)) = b.first() {
+                    ci_back(id, true);
+                    wait(1500);
+                    let r2 = rect(key);
+                    let beside = r2.is_some_and(|r| {
+                        let (x, y, w, h) = (r.0 as f64, r.1 as f64, r.2 as f64, r.3 as f64);
+                        let apart = x + w <= bx + 2.0 || x >= bx + side - 2.0 || y + h <= by + 2.0 || y >= by + side - 2.0;
+                        let close = (bx - (x + w)).abs() < 60.0 || (x - (bx + side)).abs() < 60.0 || (by - (y + h)).abs() < 60.0 || (y - (by + side)).abs() < 60.0;
+                        apart && close
+                    });
+                    crate::log(&format!("catgpt: clicks: drift: beside: bubble at {bx:.0},{by:.0} ({side:.0}), the window {}", ci_window(key)));
+                    crate::log(&format!("catgpt: clicks: drift: next to the bubble {beside}"));
+                    ci_picture("drift-beside");
+                }
+                // 4. Opened another way (the switcher, the taskbar): its bubble goes by itself.
+                wait(600);
+                crate::drift::drift_front();
+                wait(2200);
+                let had = ci_bubbles().len();
+                crate::win::switch_to(&(key as usize).to_string(), false);
+                wait(1500);
+                crate::log(&format!("catgpt: clicks: drift: opened another way, bubbles {had} then {}; the window {}", ci_bubbles().len(), ci_window(key)));
+                crate::log(&format!("catgpt: clicks: drift: its bubble went by itself {}", had == 1 && ci_bubbles().is_empty()));
+            }
             crate::drift::bring_all_back();
-            std::thread::sleep(Duration::from_millis(1200));
-            crate::log(&format!("catgpt: clicks: drift: back: bubbles {}, in front {}", crate::drift::drift_count(), crate::win::front_window()));
-            ci_picture("drift-back");
+            wait(800);
             let _ = np.kill();
+            // A Store notepad isn't the process started: close its window too.
+            if let Some((key, _)) = ci_front() {
+                if crate::win::front_window().to_lowercase().contains("notepad") {
+                    crate::win::switch_close(&(key as usize).to_string());
+                }
+            }
         }
         // A Windows key the hook never saw: Windows' own Start opens, and Cat Start replaces it.
         if let Some(w) = a.get_webview_window("catstart") {

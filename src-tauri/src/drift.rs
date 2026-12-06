@@ -2,7 +2,9 @@
 //!
 //! The window in front drifts (a shortcut, the little dots at the top of it, or the switcher):
 //! it flies into a bubble with its app's icon in the middle, and the window itself is put
-//! away (Windows: hidden; a Mac: its app is hidden, the only way macOS allows). The bubble
+//! away (Windows: minimised, so the taskbar and Alt+Tab still have it; a Mac: its app is
+//! hidden, the only way macOS allows, so the Dock and Cmd+Tab still have it). Opened again any
+//! of those ways, its bubble goes. The bubble
 //! swims: grab it and it follows the pointer on a soft spring, as if through water; let go
 //! and it keeps the speed you gave it, slowing down like something floating, and bounces
 //! softly off the screen's edges. A click (no drag) and the window flies back out of it.
@@ -17,7 +19,7 @@
 use crate::shape::SeeThrough;
 use catkey_core::config::DriftSettings;
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -29,6 +31,8 @@ static NEXT: AtomicU32 = AtomicU32::new(1);
 static MOVING: AtomicBool = AtomicBool::new(false);
 static WATCHING: AtomicBool = AtomicBool::new(false);
 static FX_READY: AtomicBool = AtomicBool::new(false);
+/// The window the Drift button sits on (a click drifts that one, whatever has the focus).
+static DOTS_ON: AtomicI64 = AtomicI64::new(0);
 
 fn app_handle() -> Option<AppHandle> {
     APP.lock().ok().and_then(|a| a.clone())
@@ -56,6 +60,10 @@ struct Bubble {
     vy: f64,
     side: f64,
     grab: Option<Grab>,
+    /// Windows: the window's invisible border round what you see (left, top, right, bottom).
+    border: (f64, f64, f64, f64),
+    /// When it became a bubble (it isn't checked for being reopened elsewhere at once).
+    born: Instant,
 }
 
 struct Grab {
@@ -116,6 +124,7 @@ pub fn set_settings(s: &DriftSettings) {
 pub fn start(app: &AppHandle) {
     *APP.lock().unwrap() = Some(app.clone());
     recover();
+    watch_bubbles();
     // The bubble's menu (right-click).
     app.on_menu_event(|app, ev| {
         let id = ev.id().as_ref().to_string();
@@ -125,6 +134,8 @@ pub fn start(app: &AppHandle) {
         let _ = app;
         match what {
             "open" => back(n),
+            "there" => back_as(n, Some(false)),
+            "beside" => back_as(n, Some(true)),
             "close" => close_window(n),
             "all" => bring_all_back(),
             _ => {}
@@ -184,9 +195,64 @@ fn front_rect() -> Option<(i64, (f64, f64, f64, f64))> {
     None
 }
 
-/// The window in front, and its app's name and icon (once, to drift it).
-fn front() -> Option<(i64, (f64, f64, f64, f64), String, Option<String>)> {
-    let (key, rect) = front_rect()?;
+/// A given window (the one the Drift button sits on): its rect, if it can drift.
+#[cfg(windows)]
+fn rect_of(key: i64) -> Option<(f64, f64, f64, f64)> {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsWindow, IsWindowVisible};
+    unsafe {
+        let h = key as usize as windows_sys::Win32::Foundation::HWND;
+        if IsWindow(h) == 0 || IsIconic(h) != 0 || IsWindowVisible(h) == 0 {
+            return None;
+        }
+        let mut r: RECT = std::mem::zeroed();
+        if DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut r as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32) != 0 {
+            GetWindowRect(h, &mut r);
+        }
+        let rect = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
+        (rect.2 >= 40.0 && rect.3 >= 40.0).then_some(rect)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn rect_of(key: i64) -> Option<(f64, f64, f64, f64)> {
+    crate::mac_switch::top_window_of(key as i32)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn rect_of(_key: i64) -> Option<(f64, f64, f64, f64)> {
+    None
+}
+
+/// Windows: the invisible border Windows keeps round a window (what GetWindowRect counts and
+/// you don't see), as left, top, right, bottom.
+fn border_of(key: i64) -> (f64, f64, f64, f64) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        let h = key as usize as windows_sys::Win32::Foundation::HWND;
+        let mut wr: RECT = std::mem::zeroed();
+        let mut fr: RECT = std::mem::zeroed();
+        if GetWindowRect(h, &mut wr) != 0
+            && DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut fr as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32) == 0
+            && fr.right > fr.left
+        {
+            return ((fr.left - wr.left) as f64, (fr.top - wr.top) as f64, (wr.right - fr.right) as f64, (wr.bottom - fr.bottom) as f64);
+        }
+    }
+    let _ = key;
+    (0.0, 0.0, 0.0, 0.0)
+}
+
+/// The window to drift (the one in front, or a given one), and its app's name and icon.
+fn front(want: Option<i64>) -> Option<(i64, (f64, f64, f64, f64), String, Option<String>)> {
+    let (key, rect) = match want {
+        Some(k) if k != 0 => (k, rect_of(k)?),
+        _ => front_rect()?,
+    };
     let id = if cfg!(windows) { (key as usize).to_string() } else { key.to_string() };
     let item = crate::win::switch_windows().into_iter().find(|i| i.id == id)?;
     #[cfg(windows)]
@@ -199,8 +265,15 @@ fn front() -> Option<(i64, (f64, f64, f64, f64), String, Option<String>)> {
 fn hide_target(key: i64) {
     #[cfg(windows)]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
-        ShowWindow(key as usize as windows_sys::Win32::Foundation::HWND, SW_HIDE);
+        use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindowVisible, ShowWindow, SW_HIDE, SW_SHOWMINNOACTIVE};
+        let h = key as usize as windows_sys::Win32::Foundation::HWND;
+        // Out of sight at once (no shrinking down to the taskbar: the flight into the bubble
+        // is the animation), then minimised, so its taskbar button and Alt+Tab still have it.
+        ShowWindow(h, SW_HIDE);
+        ShowWindow(h, SW_SHOWMINNOACTIVE);
+        if IsIconic(h) == 0 && IsWindowVisible(h) != 0 {
+            crate::log("drift: Windows didn't let the window be tucked away (it's still showing)");
+        }
     }
     #[cfg(target_os = "macos")]
     crate::mac_switch::hide_app(key as i32);
@@ -210,24 +283,80 @@ fn hide_target(key: i64) {
 
 /// Bring the window back to the front. False when it's gone (its app closed it).
 fn show_target(key: i64) -> bool {
+    show_target_at(key, None)
+}
+
+/// Bring the window back, where it was (snapped or maximised as it was, too), or at a given
+/// place (Windows: what you see of it, in screen pixels, with its invisible border).
+fn show_target_at(key: i64, at: Option<((f64, f64, f64, f64), (f64, f64, f64, f64))>) -> bool {
     #[cfg(windows)]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, ShowWindow, SW_SHOW};
+        use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowPlacement, IsIconic, IsWindow, IsWindowVisible, IsZoomed, SetWindowPlacement, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, WINDOWPLACEMENT,
+            WPF_RESTORETOMAXIMIZED,
+        };
         let h = key as usize as windows_sys::Win32::Foundation::HWND;
         if IsWindow(h) == 0 {
             return false;
         }
-        ShowWindow(h, SW_SHOW);
+        let iconic = IsIconic(h) != 0;
+        let mut wp: WINDOWPLACEMENT = std::mem::zeroed();
+        wp.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        let have = GetWindowPlacement(h, &mut wp) != 0;
+        let maxed = if iconic { have && wp.flags & WPF_RESTORETOMAXIMIZED != 0 } else { IsZoomed(h) != 0 };
+        match at {
+            // Somewhere new (a maximised one comes back maximised, where it was).
+            Some((r, (l, t, rr, bb))) if have && !maxed => {
+                let outer = windows_sys::Win32::Foundation::RECT {
+                    left: (r.0 - l).round() as i32,
+                    top: (r.1 - t).round() as i32,
+                    right: (r.0 + r.2 + rr).round() as i32,
+                    bottom: (r.1 + r.3 + bb).round() as i32,
+                };
+                // The placement is in the screen's work area's own pixels (a taskbar at the top or
+                // the left moves them).
+                let mut mi: MONITORINFO = std::mem::zeroed();
+                mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+                let (dx, dy) = if GetMonitorInfoW(MonitorFromRect(&outer, MONITOR_DEFAULTTONEAREST), &mut mi) != 0 {
+                    (mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top)
+                } else {
+                    (0, 0)
+                };
+                wp.rcNormalPosition = windows_sys::Win32::Foundation::RECT { left: outer.left - dx, top: outer.top - dy, right: outer.right - dx, bottom: outer.bottom - dy };
+                if iconic {
+                    ShowWindow(h, SW_HIDE);
+                }
+                wp.flags = 0;
+                wp.showCmd = SW_SHOWNORMAL as u32;
+                SetWindowPlacement(h, &wp);
+            }
+            _ if iconic => {
+                // Straight back where it was (no growing up out of the taskbar).
+                ShowWindow(h, SW_HIDE);
+                ShowWindow(h, SW_RESTORE);
+            }
+            _ if IsWindowVisible(h) == 0 => {
+                ShowWindow(h, SW_SHOW);
+            }
+            _ => {}
+        }
         crate::win::switch_to(&(key as usize).to_string(), false);
         true
     }
     #[cfg(target_os = "macos")]
     {
-        crate::mac_switch::switch_to(&key.to_string(), false)
+        let shown = crate::mac_switch::switch_to(&key.to_string(), false);
+        if let Some((r, _)) = at {
+            // A Mac moves an app's window once it shows.
+            std::thread::sleep(Duration::from_millis(120));
+            crate::mac_switch::move_app_window(key as i32, r.0, r.1, r.2, r.3);
+        }
+        shown
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        let _ = key;
+        let _ = (key, at);
         false
     }
 }
@@ -264,14 +393,19 @@ fn b64(bytes: &[u8]) -> String {
 
 /// Drift the window in front.
 pub fn drift_front() {
+    drift_window(None);
+}
+
+/// Drift a window: the one in front, or a given one (the one the Drift button sits on).
+fn drift_window(want: Option<i64>) {
     let s = settings();
     if !s.on {
         crate::log("drift: off in settings");
         return;
     }
     let Some(app) = app_handle() else { return };
-    let Some((key, rect, name, icon)) = front() else {
-        crate::log("drift: nothing in front to drift");
+    let Some((key, rect, name, icon)) = front(want) else {
+        crate::log(&format!("drift: nothing {} to drift", if want.is_some() { "under the Drift button" } else { "in front" }));
         return;
     };
     if BUBBLES.lock().unwrap().iter().any(|b| b.key == key) {
@@ -293,9 +427,10 @@ pub fn drift_front() {
     let x = w.x + w.w - side - 18.0 * k;
     let y = (w.y + 110.0 * k + n * (side + 6.0 * k)).min(w.y + w.h - side - 18.0 * k);
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
+    let border = border_of(key);
     hide_target(key);
     remember();
-    BUBBLES.lock().unwrap().push(Bubble { id, app: name.clone(), icon, key, rect, snap: snap.clone(), x, y, vx: 0.0, vy: 0.0, side, grab: None });
+    BUBBLES.lock().unwrap().push(Bubble { id, app: name.clone(), icon, key, rect, snap: snap.clone(), x, y, vx: 0.0, vy: 0.0, side, grab: None, border, born: Instant::now() });
     remember();
     crate::log(&format!("drift: {name} is a bubble now"));
     fly(&app, "in", id, rect, (x, y, side), &scr, snap);
@@ -327,9 +462,19 @@ fn bubble_window(app: &AppHandle, id: u32, x: f64, y: f64, side: f64) {
     let b = b.disable_drag_drop_handler();
     #[cfg(target_os = "macos")]
     let b = b.accept_first_mouse(true);
-    let Ok(w) = b.build() else { return };
+    let w = match b.build() {
+        Ok(w) => w,
+        Err(e) => {
+            crate::log(&format!("drift: the bubble's window didn't open ({e})"));
+            return;
+        }
+    };
     #[cfg(windows)]
     {
+        // Its shape from here: a circle round the bubble (and its glow), never nothing.
+        let d = diameter(&settings()) + 10.0;
+        crate::shape::circle(&w, (css - d) / 2.0, (css - d) / 2.0, d);
+        crate::log(&format!("drift: bubble {id} at {:.0},{:.0}, {:.0} pixels across", x, y, side));
         crate::dock_drop::tool_window(&w);
         if let Ok(h) = w.hwnd() {
             use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE};
@@ -346,6 +491,11 @@ fn bubble_window(app: &AppHandle, id: u32, x: f64, y: f64, side: f64) {
         let _ = w.set_position(tauri::LogicalPosition::new(x, y));
         crate::cg::float_above_all(app, &w, 25);
     }
+    // Shown without taking the focus from the window you're in (Windows: on top of
+    // everything, topmost windows too).
+    #[cfg(windows)]
+    crate::coach::show_quietly(&w);
+    #[cfg(not(windows))]
     let _ = w.show();
 }
 
@@ -408,6 +558,9 @@ fn fly(app: &AppHandle, dir: &str, id: u32, rect: (f64, f64, f64, f64), bubble: 
             std::thread::sleep(Duration::from_millis(15));
         }
         if let Some(w) = a.get_webview_window("drift-fx") {
+            #[cfg(windows)]
+            crate::coach::show_quietly(&w);
+            #[cfg(not(windows))]
             let _ = w.show();
         }
         let _ = a.emit_to("drift-fx", "ck://drift-fly", payload);
@@ -427,10 +580,24 @@ pub fn drift_fx_done(app: AppHandle) {
     }
 }
 
-/// A bubble back to its window: the window flies out of it.
+/// A bubble back to its window: the window flies out of it, where it was or next to the
+/// bubble (the setting, unless the menu said which).
 fn back(id: u32) {
+    back_as(id, None);
+}
+
+fn back_as(id: u32, beside: Option<bool>) {
     let Some(app) = app_handle() else { return };
-    let Some(b) = take(id) else { return };
+    let Some(mut b) = take(id) else { return };
+    let beside = beside.unwrap_or_else(|| settings().open == "beside");
+    let mut at = None;
+    if beside {
+        if let Some(r) = beside_rect(&b) {
+            b.rect = r;
+            at = Some((r, b.border));
+        }
+    }
+    crate::log(&format!("drift: {} comes back {}", b.app, if at.is_some() { "next to its bubble" } else { "where it was" }));
     remember();
     let _ = app.emit_to(format!("drift-{id}").as_str(), "ck://drift-burst", ());
     if !alive(b.key) {
@@ -446,7 +613,98 @@ fn back(id: u32) {
     let key = b.key;
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(300));
-        show_target(key);
+        show_target_at(key, at);
+    });
+}
+
+/// Next to the bubble, on the side of it with the most room, at the window's own size (as
+/// much of it as fits).
+fn beside_rect(b: &Bubble) -> Option<(f64, f64, f64, f64)> {
+    let scr = crate::win::screen_at(b.x + b.side / 2.0, b.y + b.side / 2.0)?;
+    let k = if cfg!(windows) { scr.scale } else { 1.0 };
+    let wa = scr.work;
+    let gap = 12.0 * k;
+    let w = b.rect.2.min(wa.w * 0.92);
+    let h = b.rect.3.min(wa.h * 0.92);
+    let (bx, by, s) = (b.x, b.y, b.side);
+    let room = [
+        ("right", wa.x + wa.w - (bx + s)),
+        ("left", bx - wa.x),
+        ("down", wa.y + wa.h - (by + s)),
+        ("up", by - wa.y),
+    ];
+    let side = room.iter().max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))?.0;
+    let (cx, cy) = (bx + s / 2.0, by + s / 2.0);
+    let (mut x, mut y) = match side {
+        "right" => (bx + s + gap, cy - h / 2.0),
+        "left" => (bx - gap - w, cy - h / 2.0),
+        "down" => (cx - w / 2.0, by + s + gap),
+        _ => (cx - w / 2.0, by - gap - h),
+    };
+    x = x.max(wa.x).min(wa.x + wa.w - w);
+    y = y.max(wa.y).min(wa.y + wa.h - h);
+    Some((x, y, w, h))
+}
+
+/// Every bubble floats over everything (other always-on-top windows too), and goes when its
+/// window came back some other way: the switcher, the taskbar or the Dock, the app itself.
+fn watch_bubbles() {
+    static ON: AtomicBool = AtomicBool::new(false);
+    if ON.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut n = 0u32;
+        loop {
+            std::thread::sleep(Duration::from_millis(350));
+            n = n.wrapping_add(1);
+            let list: Vec<(u32, i64, String, Instant)> = BUBBLES.lock().unwrap().iter().map(|b| (b.id, b.key, b.app.clone(), b.born)).collect();
+            if list.is_empty() {
+                continue;
+            }
+            let Some(app) = app_handle() else { continue };
+            for (id, key, name, born) in list {
+                if born.elapsed() < Duration::from_millis(1500) {
+                    continue;
+                }
+                if !alive(key) {
+                    if take(id).is_some() {
+                        remember();
+                        crate::log(&format!("drift: {name} was closed while it floated"));
+                        let _ = app.emit_to(format!("drift-{id}").as_str(), "ck://drift-burst", ());
+                        close_bubble(&app, id, 180);
+                    }
+                    continue;
+                }
+                #[cfg(windows)]
+                let reopened = unsafe {
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindowVisible};
+                    let h = key as usize as windows_sys::Win32::Foundation::HWND;
+                    IsWindowVisible(h) != 0 && IsIconic(h) == 0
+                };
+                #[cfg(target_os = "macos")]
+                let reopened = !crate::mac_switch::is_hidden(key as i32);
+                #[cfg(not(any(windows, target_os = "macos")))]
+                let reopened = false;
+                if reopened && take(id).is_some() {
+                    remember();
+                    crate::log(&format!("drift: {name} was opened another way; its bubble goes"));
+                    let _ = app.emit_to(format!("drift-{id}").as_str(), "ck://drift-burst", ());
+                    close_bubble(&app, id, 180);
+                    continue;
+                }
+                // Over everything, now and then (a new always-on-top window can come over it).
+                #[cfg(windows)]
+                if n % 3 == 0 {
+                    if let Some(w) = app.get_webview_window(&format!("drift-{id}")) {
+                        if let Ok(h) = w.hwnd() {
+                            use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+                            unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+                        }
+                    }
+                }
+            }
+        }
     });
 }
 
@@ -652,7 +910,9 @@ pub fn drift_menu(app: AppHandle, id: u32) {
     let name = BUBBLES.lock().unwrap().iter().find(|b| b.id == id).map(|b| b.app.clone()).unwrap_or_default();
     let many = BUBBLES.lock().unwrap().len() > 1;
     let mut m = MenuBuilder::new(&app)
-        .item(&MenuItemBuilder::with_id(format!("drift:open:{id}"), format!("Bring {name} back")).build(&app).unwrap())
+        .item(&MenuItemBuilder::with_id(format!("drift:there:{id}"), format!("Bring {name} back where it was")).build(&app).unwrap())
+        .item(&MenuItemBuilder::with_id(format!("drift:beside:{id}"), "Open it next to the bubble").build(&app).unwrap())
+        .item(&PredefinedMenuItem::separator(&app).unwrap())
         .item(&MenuItemBuilder::with_id(format!("drift:close:{id}"), if cfg!(windows) { "Close the window" } else { "Show it to close" }).build(&app).unwrap());
     if many {
         m = m.item(&PredefinedMenuItem::separator(&app).unwrap()).item(&MenuItemBuilder::with_id("drift:all:0", "Bring them all back").build(&app).unwrap());
@@ -734,39 +994,67 @@ fn watch_dots(app: &AppHandle) {
         let mut shown_at: Option<(i32, i32)> = None;
         let mut near_since: Option<Instant> = None;
         let mut away_since: Option<Instant> = None;
+        let mut lit = false;
+        let hide = |shown_at: &mut Option<(i32, i32)>| {
+            if shown_at.take().is_some() {
+                if let Some(w) = app.get_webview_window("drift-dots") {
+                    let _ = w.hide();
+                }
+            }
+        };
         loop {
             std::thread::sleep(Duration::from_millis(110));
             let s = settings();
             let want = if s.on && s.dots { dots_spot() } else { None };
+            let always = s.button != "hover";
             let pointer = crate::win::pointer();
-            // Anywhere on the window's top bar (its title, its tabs): the button shows.
+            // Anywhere on the window's top bar (its title, its tabs).
             let near = match (want, pointer) {
-                (Some((_, y, k, left, right)), Some((px, py))) => px >= left && px <= right && py >= y - 8.0 * k && py <= y + 34.0 * k,
+                (Some((_, _, y, k, left, right)), Some((px, py))) => px >= left && px <= right && py >= y - 8.0 * k && py <= y + 34.0 * k,
                 _ => false,
             };
+            let on_dots = matches!((shown_at, pointer), (Some((x, y)), Some((px, py))) if px >= x as f64 - 6.0 && px <= x as f64 + BTN_W * 2.0 + 6.0 && py >= y as f64 - 6.0 && py <= y as f64 + BTN_H * 2.0);
+            // Always: on the window you're in, faded, and lit while you point at its top bar.
+            if always {
+                match want {
+                    Some((key, x, y, k, _, _)) => {
+                        let spot = ((x - BTN_W / 2.0 * k).round() as i32, y.round() as i32);
+                        if shown_at != Some(spot) && !(on_dots && shown_at.is_some()) {
+                            DOTS_ON.store(key, Ordering::SeqCst);
+                            show_dots(&app, spot, k);
+                            shown_at = Some(spot);
+                        }
+                    }
+                    None if !on_dots => hide(&mut shown_at),
+                    None => {}
+                }
+                let now_lit = near || on_dots;
+                if now_lit != lit {
+                    lit = now_lit;
+                    let _ = app.emit_to("drift-dots", "ck://drift-lit", lit);
+                }
+                continue;
+            }
             if near {
                 away_since = None;
                 let since = *near_since.get_or_insert_with(Instant::now);
                 if since.elapsed() > Duration::from_millis(160) {
-                    if let Some((x, y, k, _, _)) = want {
+                    if let Some((key, x, y, k, _, _)) = want {
                         let spot = ((x - BTN_W / 2.0 * k).round() as i32, y.round() as i32);
                         if shown_at != Some(spot) {
+                            DOTS_ON.store(key, Ordering::SeqCst);
                             show_dots(&app, spot, k);
                             shown_at = Some(spot);
+                            let _ = app.emit_to("drift-dots", "ck://drift-lit", true);
                         }
                     }
                 }
             } else {
                 near_since = None;
-                // The pointer may be on the dots themselves (just above the spot).
-                let on_dots = matches!((shown_at, pointer), (Some((x, y)), Some((px, py))) if px >= x as f64 - 6.0 && px <= x as f64 + BTN_W * 2.0 + 6.0 && py >= y as f64 - 6.0 && py <= y as f64 + BTN_H * 2.0);
                 if shown_at.is_some() && !on_dots {
                     let since = *away_since.get_or_insert_with(Instant::now);
                     if since.elapsed() > Duration::from_millis(350) {
-                        if let Some(w) = app.get_webview_window("drift-dots") {
-                            let _ = w.hide();
-                        }
-                        shown_at = None;
+                        hide(&mut shown_at);
                     }
                 }
             }
@@ -780,10 +1068,10 @@ const BTN_H: f64 = 24.0;
 
 /// Where the bubble button goes on the window in front: (x of its middle, y of its top, scale,
 /// the window's left and right edges).
-fn dots_spot() -> Option<(f64, f64, f64, f64, f64)> {
+fn dots_spot() -> Option<(i64, f64, f64, f64, f64, f64)> {
     #[cfg(windows)]
     {
-        let (_, r) = front_rect()?;
+        let (key, r) = front_rect()?;
         let scr = crate::win::screen_at(r.0 + r.2 / 2.0, r.1 + 4.0)?;
         let f = scr.full;
         // Full screen (a game, a film): nothing.
@@ -796,15 +1084,15 @@ fn dots_spot() -> Option<(f64, f64, f64, f64, f64)> {
         if x < r.0 + 120.0 * k {
             return None;
         }
-        Some((x, r.1.max(f.y) + 3.0 * k, k, r.0, r.0 + r.2))
+        Some((key, x, r.1.max(f.y) + 3.0 * k, k, r.0, r.0 + r.2))
     }
     #[cfg(target_os = "macos")]
     {
-        let (_, r) = front_rect()?;
+        let (key, r) = front_rect()?;
         if r.2 < 260.0 {
             return None;
         }
-        Some((r.0 + r.2 / 2.0, r.1 + 3.0, 1.0, r.0, r.0 + r.2))
+        Some((key, r.0 + r.2 / 2.0, r.1 + 3.0, 1.0, r.0, r.0 + r.2))
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     None
@@ -832,6 +1120,8 @@ fn show_dots(app: &AppHandle, spot: (i32, i32), k: f64) {
             let Ok(w) = b.build() else { return };
             #[cfg(windows)]
             {
+                // Its shape from here, so it never starts cut to nothing (the page refines it).
+                crate::shape::rounded(&w, 0.0, 0.0, BTN_W, BTN_H, 12.0);
                 crate::dock_drop::tool_window(&w);
                 if let Ok(h) = w.hwnd() {
                     use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE};
@@ -849,10 +1139,16 @@ fn show_dots(app: &AppHandle, spot: (i32, i32), k: f64) {
     };
     let _ = k;
     #[cfg(windows)]
-    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+    {
+        let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+        // Never the focus: the window under it stays the one in front.
+        crate::coach::show_quietly(&w);
+    }
     #[cfg(not(windows))]
-    let _ = w.set_position(tauri::LogicalPosition::new(spot.0 as f64, spot.1 as f64));
-    let _ = w.show();
+    {
+        let _ = w.set_position(tauri::LogicalPosition::new(spot.0 as f64, spot.1 as f64));
+        let _ = w.show();
+    }
 }
 
 /// The dots were clicked: drift the window they sit on.
@@ -861,5 +1157,77 @@ pub fn drift_dots_click(app: AppHandle) {
     if let Some(w) = app.get_webview_window("drift-dots") {
         let _ = w.hide();
     }
-    std::thread::spawn(drift_front);
+    let key = DOTS_ON.load(Ordering::SeqCst);
+    std::thread::spawn(move || drift_window(Some(key)));
+}
+
+// ------------------------------------------------------------------ the build's own check (Windows)
+
+/// The window in front, as Drift sees it.
+#[cfg(windows)]
+pub fn ci_front() -> Option<(i64, (f64, f64, f64, f64))> {
+    front_rect()
+}
+
+/// The bubbles: id, the window it holds, where the bubble is and its side.
+#[cfg(windows)]
+pub fn ci_bubbles() -> Vec<(u32, i64, f64, f64, f64)> {
+    BUBBLES.lock().unwrap().iter().map(|b| (b.id, b.key, b.x, b.y, b.side)).collect()
+}
+
+/// A click on a bubble (where it was, or next to the bubble).
+#[cfg(windows)]
+pub fn ci_back(id: u32, beside: bool) {
+    back_as(id, Some(beside));
+}
+
+/// The Drift button: is it showing, and on which window.
+#[cfg(windows)]
+pub fn ci_button() -> (bool, i64) {
+    let shown = app_handle().and_then(|a| a.get_webview_window("drift-dots")).and_then(|w| w.hwnd().ok()).map(|h| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(h.0 as _) != 0 }).unwrap_or(false);
+    (shown, DOTS_ON.load(Ordering::SeqCst))
+}
+
+/// The Drift button clicked.
+#[cfg(windows)]
+pub fn ci_button_click() {
+    drift_window(Some(DOTS_ON.load(Ordering::SeqCst)));
+}
+
+/// A window, as a line: showing, minimised, in front, where.
+#[cfg(windows)]
+pub fn ci_window(key: i64) -> String {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible};
+    let h = key as usize as windows_sys::Win32::Foundation::HWND;
+    unsafe {
+        format!(
+            "showing {}, minimised {}, in front {}, at {:?}",
+            IsWindowVisible(h) != 0,
+            IsIconic(h) != 0,
+            GetForegroundWindow() == h,
+            rect_of(key).map(|r| (r.0 as i32, r.1 as i32, r.2 as i32, r.3 as i32))
+        )
+    }
+}
+
+/// A bubble's own window, as a line: showing, its shape (Windows' region), on top of everything.
+#[cfg(windows)]
+pub fn ci_bubble(label: &str) -> String {
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, IsWindowVisible, GWL_EXSTYLE, WS_EX_TOPMOST};
+    let Some(w) = app_handle().and_then(|a| a.get_webview_window(label)) else { return "no window".into() };
+    let Ok(h) = w.hwnd() else { return "no handle".into() };
+    unsafe {
+        let h = h.0 as windows_sys::Win32::Foundation::HWND;
+        let rgn = CreateRectRgn(0, 0, 0, 0);
+        // 0 none set (the whole window), 1 empty, 2 one box, 3 a shape.
+        let kind = GetWindowRgn(h, rgn);
+        DeleteObject(rgn as _);
+        let shape = match kind {
+            1 => "cut to nothing",
+            2 | 3 => "shaped",
+            _ => "whole window",
+        };
+        format!("showing {}, {shape}, on top {}", IsWindowVisible(h) != 0, GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0)
+    }
 }

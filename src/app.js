@@ -543,7 +543,7 @@ const SETTINGS_NAV = [
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
-  ['drift', 'Drift', 'drift', 'Tuck any window away as a little bubble floating on your screen, and click the bubble to get it back. Handy for a window you need often but not all the time.'],
+  ['drift', 'Drift', 'drift', 'Tuck any window away as a little bubble floating on your screen, and click the bubble to get it back. Handy for a window you need often but not all the time. Drift is in beta: it may not always work yet.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
   ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: our paintings of the meme cats (one follows your cat), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
@@ -560,6 +560,8 @@ const PREFS = ['general', 'appearance', 'island', 'appdock', 'drift', 'widgets',
 /** Things the cat does for you (in the sidebar above the settings). */
 const TOOLS = ['island', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
+/** Parts still being finished: they wear a Beta tag (in the sidebar and on their page). */
+const BETA = new Set(['drift']);
 const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island', profile: 'warrior' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
 let FIND = '';
@@ -582,7 +584,8 @@ function renderSide() {
   box.textContent = '';
   const cur = sectionOf(S.view).id;
   const item = (sec) => h('button', { class: 'side-item', type: 'button', 'aria-current': cur === sec.id ? 'page' : null, title: sec.label,
-    onclick: () => { FIND = ''; setView(sec.pages[0][0]); } }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { class: 'lbl', text: sec.label }));
+    onclick: () => { FIND = ''; setView(sec.pages[0][0]); } }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { class: 'lbl', text: sec.label }),
+    BETA.has(sec.id) ? h('span', { class: 'beta', text: 'Beta' }) : null);
   const find = h('input', { id: 'side-find', type: 'search', placeholder: 'Search settings', autocomplete: 'off', spellcheck: 'false', value: FIND, 'aria-label': 'Search settings',
     oninput: (e) => { FIND = e.target.value; if (FIND.trim()) { if (S.view !== 'search') setView('search'); else renderSettings(); } else if (S.view === 'search') setView('general'); },
     onkeydown: (e) => { if (e.key === 'Escape') { FIND = ''; e.target.value = ''; if (S.view === 'search') setView('general'); } } });
@@ -2948,6 +2951,7 @@ function renderSettings() {
   }
   const nav = SETTINGS_NAV.find(([id]) => id === page);
   $('#st-title', d).textContent = page === 'search' ? `“${FIND.trim()}”` : nav?.[1] || 'Settings';
+  if (BETA.has(page)) $('#st-title', d).append(h('span', { class: 'beta big', text: 'Beta', title: 'Still being finished: it may not always work yet' }));
   $('.drawer-head .tbtn', d)?.remove();
   $('.drawer-head', d).prepend(h('div', { class: 'eyebrow', text: page === 'search' ? 'Search' : TOOLS.includes(page) ? 'Tools' : 'Settings' }));
   $('.drawer-head', d).append(h('p', { class: 'hint', text: page === 'search'
@@ -2959,7 +2963,7 @@ function renderSettings() {
 // ---- The Cat Island
 const islandNow = () => ({ on: true, style: 'notch', slim: true, music: true, hideFullscreen: true, ears: true, opensOn: 'last', volume: true, notices: true, ...(S.config.settings.island || {}) });
 const setIsland = (p) => commitSettings({ island: { ...islandNow(), ...p } });
-const driftNow = () => ({ on: true, dots: true, opacity: 94, size: 'm', ...(S.config.settings.drift || {}) });
+const driftNow = () => ({ on: true, dots: true, opacity: 94, size: 'm', button: 'always', open: 'there', ...(S.config.settings.drift || {}) });
 const setDrift = (p) => commitSettings({ drift: { ...driftNow(), ...p } });
 function driftSection() {
   const d = driftNow();
@@ -2981,15 +2985,19 @@ function driftSection() {
   const step = (n, t, d2) => h('li', {}, h('b', { class: 'dd-n', text: String(n) }), h('div', {}, h('b', { text: t }), h('span', { text: d2 })));
   const how = h('div', { class: 'drift-how' }, demo,
     h('ol', { class: 'dd-steps' },
-      step(1, 'Point at the top of any window', mac ? 'A small Drift button with a bubble shows up at the top of it.' : 'A small Drift button with a bubble shows up on its top bar, just left of its – ▢ ✕ buttons.'),
-      step(2, 'Click Drift', mac ? 'The app flies into a bubble floating on your screen. Drag it anywhere, or throw it: it swims.' : 'The window flies into a bubble floating on your screen (and off the taskbar). Drag it anywhere, or throw it: it swims.'),
-      step(3, 'Click the bubble', 'The window flies back out, just where it was. Right-click a bubble for more.')));
+      step(1, 'Find the Drift button', mac ? 'A small Drift button with a bubble sits at the top of the window you’re in (faded until you point at it).' : 'A small Drift button with a bubble sits on the top bar of the window you’re in, just left of its – ▢ ✕ buttons (faded until you point at it).'),
+      step(2, 'Click Drift', mac ? 'The app flies into a bubble floating on your screen. Drag it anywhere, or throw it: it swims.' : 'The window flies into a bubble floating over everything (its taskbar button stays). Drag it anywhere, or throw it: it swims.'),
+      step(3, 'Click the bubble', mac ? 'The app flies back out: where it was, or next to the bubble (your pick below; right-click a bubble for the other). Open it from the Dock or Cmd+Tab instead and the bubble goes by itself.' : 'The window flies back out: where it was, or next to the bubble (your pick below; right-click a bubble for the other). Open it from the taskbar or Alt+Tab instead and the bubble goes by itself.')));
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Drift', style: { marginBottom: '4px' } }),
     how,
     settingRow('Drift', 'On: windows can become bubbles. Off: no button, and every bubble comes back.',
       switchEl(d.on, 'Drift', () => setDrift({ on: !d.on }))),
-    settingRow('The Drift button on windows', mac ? 'The little button at the top of the window you point at. Off: only a shortcut drifts a window.' : 'The little button on the top bar of the window you point at. Never over full-screen apps. Off: only a shortcut drifts a window.',
+    settingRow('The Drift button on windows', mac ? 'The little button at the top of the window you’re in. Off: only a shortcut drifts a window.' : 'The little button on the top bar of the window you’re in, just left of its buttons. Never over full-screen apps. Off: only a shortcut drifts a window.',
       switchEl(d.dots !== false, 'The Drift button on windows', () => setDrift({ dots: d.dots === false }))),
+    d.dots !== false ? settingRow('When the button shows', 'Always: faded on the window you’re in, and lit when you point at its top. When I point: only while the pointer is on the window’s top bar.',
+      seg('When the button shows', d.button === 'hover' ? 'hover' : 'always', [['always', 'Always'], ['hover', 'When I point']], (v) => setDrift({ button: v }))) : null,
+    settingRow('Clicking a bubble', 'Where the window comes back: where it was, at its own size, or next to the bubble, on the side with the most room. (Right-click a bubble for the other one.)',
+      seg('Clicking a bubble', d.open === 'beside' ? 'beside' : 'there', [['there', 'Where it was'], ['beside', 'Next to the bubble']], (v) => setDrift({ open: v }))),
     settingRow('Bubble size', 'They take your cat’s colour, on black glass.',
       seg('Bubble size', d.size, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], (v) => setDrift({ size: v }))),
     settingRow('How solid', 'From see-through to solid. A bubble is solid while you point at it.', op),

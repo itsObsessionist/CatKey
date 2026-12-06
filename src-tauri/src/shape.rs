@@ -81,6 +81,17 @@ pub fn shape_window(window: WebviewWindow, shapes: Vec<Shape>, seq: Option<u64>)
     drop(last);
 }
 
+/// Shape a window as one circle, from here (a Drift bubble: its shape never waits for the
+/// page to measure it, so it can't be cut to nothing).
+pub fn circle(window: &WebviewWindow, x: f64, y: f64, d: f64) {
+    rounded(window, x, y, d, d, d);
+}
+
+/// Shape a window as one rounded box, from here (before its page has measured itself).
+pub fn rounded(window: &WebviewWindow, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    shape_window(window.clone(), vec![Shape { x, y, w, h, r }], Some(0));
+}
+
 /// A shaped window moved or came up (Mac): look at where it is now.
 #[cfg_attr(not(target_os = "macos"), allow(unused_variables, dead_code))]
 pub fn moved(w: &WebviewWindow) {

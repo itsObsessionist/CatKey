@@ -27,7 +27,9 @@ if (q.get('dots')) {
   b.innerHTML = '<span class="bb" aria-hidden="true"></span><span class="bt">Drift</span>';
   b.onclick = () => invoke('drift_dots_click');
   root.append(b);
-  autoShape([['.dots-b', 3]]);
+  autoShape([['.dots-b', 3]], { never_empty: true });
+  // Faded until you point at the window's top bar (or at it).
+  T?.event.listen('ck://drift-lit', (e) => b.classList.toggle('lit', !!e.payload));
 } else {
   const id = Number(q.get('id'));
   const bub = document.createElement('div');
@@ -35,7 +37,7 @@ if (q.get('dots')) {
   bub.setAttribute('role', 'button');
   root.append(bub);
   // Clipped to the circle: clicks around it go to what's under it.
-  const shape = autoShape([['.bub', 5, true]]);
+  const shape = autoShape([['.bub', 5, true]], { never_empty: true });
   const look = (s) => {
     if (!s) return;
     const d = s.size === 's' ? 58 : s.size === 'l' ? 92 : 74;

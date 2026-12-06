@@ -154,7 +154,7 @@ function redraw(parts, id = '__redraw') {
 
 // One count for the whole page (a page can shape itself from more than one place).
 let SEQ = Date.now() * 1000; // a reloaded page starts above where it left off
-export function autoShape(parts, { follow = false, fps = 30 } = {}) {
+export function autoShape(parts, { follow = false, fps = 30, never_empty = false } = {}) {
   if (!ON) return { now() {} };
   let last = '';
   let until = 0;
@@ -166,6 +166,9 @@ export function autoShape(parts, { follow = false, fps = 30 } = {}) {
   // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.
   const apply = (shapes) => T.core.invoke('shape_window', { shapes, seq: (SEQ = SEQ * 1 + 1) }).catch(() => {});
   const send = (shapes) => {
+    // Some windows are only ever their one thing (a Drift bubble): measured as nothing (not
+    // drawn yet, mid-animation), they keep the shape they have rather than vanish.
+    if (never_empty && !shapes.length) return;
     const key = JSON.stringify(shapes);
     if (key === last) return;
     last = key;
