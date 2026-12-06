@@ -201,7 +201,9 @@ fn default_system_volume() -> u32 {
 
 impl Default for KeySounds {
     fn default() -> Self {
-        Self { on: true, volume: default_key_volume(), per_key: Default::default(), system: true, system_volume: default_system_volume() }
+        // A new install starts quiet: the typing sounds are off until you turn them on (the copy
+        // and paste clicks stay on). Installs already set up keep whatever they chose.
+        Self { on: false, volume: default_key_volume(), per_key: Default::default(), system: true, system_volume: default_system_volume() }
     }
 }
 
@@ -312,7 +314,8 @@ fn wall_quality() -> String {
 
 impl Default for WallpaperSettings {
     fn default() -> Self {
-        Self { on: false, source: wall_source(), quality: wall_quality(), pause_covered: true, pause_focus: false, rain: true, life: true, grain: true }
+        // A new install starts with the cat's painting as a live wallpaper, synced with the cat.
+        Self { on: true, source: wall_source(), quality: wall_quality(), pause_covered: true, pause_focus: false, rain: true, life: true, grain: true }
     }
 }
 
@@ -1543,6 +1546,15 @@ mod tests {
         assert_eq!(cfg.settings.theme, "auto");
         let c = compile(&cfg);
         assert_eq!(c.remaps[0x14].len(), 1);
+    }
+
+    #[test]
+    fn a_new_install_starts_with_the_live_cat_wallpaper_and_quiet_typing() {
+        let s = Settings::default();
+        assert!(s.wallpaper.on);
+        assert_eq!(s.wallpaper.source, "art:cat");
+        assert!(!s.key_sounds.on);
+        assert!(s.key_sounds.system);
     }
 
     #[test]

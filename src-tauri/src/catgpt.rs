@@ -1909,7 +1909,7 @@ pub fn ci_test() {
     if let Some(m) = &main {
         let _ = m.unminimize();
     }
-    crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings::default());
+    crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: false, ..Default::default() });
     crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into() });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));
@@ -2160,7 +2160,7 @@ fn ci_clicks() {
         std::thread::sleep(Duration::from_secs(7));
         crate::log(&format!("catgpt: clicks: painting wallpaper: {}", shown("wallpaper")));
         ci_picture("wallpaper-art");
-        crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings::default());
+        crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: false, ..Default::default() });
         if let Some(m) = a.get_webview_window("main") {
             let _ = m.unminimize();
         }
