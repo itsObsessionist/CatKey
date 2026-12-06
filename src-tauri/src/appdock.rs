@@ -23,7 +23,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// How deep the window is (CSS pixels), how far it reaches from its edge: the bar, the icons rising over it, and room
@@ -469,8 +469,84 @@ fn window_aumid_cached(id: &str) -> String {
     v
 }
 
+/// Pointed at the edge while the bar was away: it shows until the pointer leaves it.
+static PEEK: AtomicBool = AtomicBool::new(false);
+
 /// Should the dock tuck itself away right now (a maximized window or a game in front)?
 fn should_tuck(s: &AppDockSettings) -> bool {
+    if PEEK.load(Ordering::SeqCst) {
+        return false;
+    }
+    tuck_wanted(s)
+}
+
+/// The edge the bar is on: is the pointer at it (within a couple of pixels of the screen's
+/// edge), and how far from it is it? On the screen the bar is on only.
+fn at_edge(s: &AppDockSettings) -> Option<(bool, f64, f64)> {
+    let (x, y) = crate::win::pointer()?;
+    let scr = crate::win::screen_at(x, y)?;
+    // The bar's screen: the one its window is on.
+    let w = app_handle()?.get_webview_window("appdock")?;
+    let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
+    #[cfg(target_os = "macos")]
+    let (cx, cy) = {
+        let k = w.scale_factor().unwrap_or(1.0);
+        ((pos.x as f64 + size.width as f64 / 2.0) / k, (pos.y as f64 + size.height as f64 / 2.0) / k)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let (cx, cy) = (pos.x as f64 + size.width as f64 / 2.0, pos.y as f64 + size.height as f64 / 2.0);
+    let f = scr.full;
+    if cx < f.x || cx >= f.x + f.w || cy < f.y || cy >= f.y + f.h {
+        return None;
+    }
+    let dist = match s.edge.as_str() {
+        "left" => x - f.x,
+        "right" => f.x + f.w - 1.0 - x,
+        _ => f.y + f.h - 1.0 - y,
+    };
+    Some((dist <= 2.0 * scr.scale.max(1.0), dist, scr.scale.max(1.0)))
+}
+
+/// Brings a tucked-away bar back when you point at its edge, and lets it go again when the
+/// pointer has left it. The page sees the pointer only where the bar's window takes it, and a
+/// tucked-away bar's window lets it through (on a Mac all of it): so the edge is watched here.
+fn watch_edge() {
+    std::thread::Builder::new()
+        .name("catkey-appdock-edge".into())
+        .spawn(|| {
+            let mut away_since: Option<Instant> = None;
+            loop {
+                let peeking = PEEK.load(Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(if peeking { 80 } else { 50 }));
+                let s = settings();
+                if !s.on {
+                    PEEK.store(false, Ordering::SeqCst);
+                    continue;
+                }
+                let Some((at, dist, k)) = at_edge(&s) else { continue };
+                if !peeking {
+                    if at && tuck_wanted(&s) {
+                        PEEK.store(true, Ordering::SeqCst);
+                        away_since = None;
+                        push(true);
+                    }
+                    continue;
+                }
+                // Still over the bar (it reaches about this far from the edge)?
+                if dist <= 96.0 * k {
+                    away_since = None;
+                } else if away_since.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(450) {
+                    PEEK.store(false, Ordering::SeqCst);
+                    away_since = None;
+                    push(true);
+                }
+            }
+        })
+        .ok();
+}
+
+/// Should the dock tuck itself away right now, leaving aside being pointed at?
+fn tuck_wanted(s: &AppDockSettings) -> bool {
     #[cfg(windows)]
     unsafe {
         if s.replace {
@@ -565,6 +641,7 @@ fn watch() {
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
+    watch_edge();
     std::thread::Builder::new()
         .name("catkey-appdock".into())
         .spawn(|| {

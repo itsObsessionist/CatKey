@@ -28,6 +28,8 @@ mod wallpaper;
 mod updater;
 #[cfg(windows)]
 mod dock_drop;
+#[cfg(windows)]
+mod drop_catch;
 #[cfg(target_os = "macos")]
 mod mac_paws;
 #[cfg(windows)]

@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.19.4",
+  "date": "2026-12-06",
+  "lines": [
+   "Windows, admin mode: dropping files and pictures on the island works",
+   "The Record card stops saying Recording once a recording stops",
+   "A tucked-away bar comes back when you point at its edge",
+   "The island closes sooner when you move away"
+  ]
+ },
+ {
   "version": "2.19.3",
   "date": "2026-12-06",
   "lines": [

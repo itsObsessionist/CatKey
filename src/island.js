@@ -185,7 +185,7 @@ isl.addEventListener('pointerenter', () => {
 isl.addEventListener('pointerleave', () => {
   S.hover = false;
   clearTimeout(openTimer);
-  if (S.open && !S.drag && !S.holding && !typing()) closeTimer = setTimeout(() => setOpen(false), 420);
+  if (S.open && !S.drag && !S.holding && !typing()) closeTimer = setTimeout(() => setOpen(false), 200);
 });
 
 // Typing on the island (Ask about it, the web address, a note). The island normally can't
@@ -197,7 +197,7 @@ document.addEventListener('focusin', (e) => { if (e.target.matches?.(TEXT)) keys
 document.addEventListener('focusout', () => setTimeout(() => {
   if (typing()) return;
   keys(false);
-  if (S.open && !S.hover && !S.drag && !S.holding) { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(false), 420); }
+  if (S.open && !S.hover && !S.drag && !S.holding) { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(false), 200); }
 }, 0));
 window.addEventListener('blur', () => { if (keysOn) { keysOn = false; invoke('island_keys', { on: false }).catch(() => {}); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
@@ -1345,6 +1345,12 @@ async function boot() {
     if (S.open) renderCard();
   });
   listen('ck://island-open', (e) => openFromKeys(e.payload));
+  listen('ck://recording', (e) => {
+    const on = !!e.payload;
+    if (!!S.ai?.recording === on) return;
+    S.ai = { ...(S.ai || { apps: [], items: [] }), recording: on };
+    if (S.open && S.tab === 'ai') renderCard();
+  });
   listen('ck://catgpt', (e) => { if (S.ai) { S.ai = { ...S.ai, items: e.payload || [] }; if (S.open && S.tab === 'ai') renderCard(); } });
   listen('ck://vitals', (e) => {
     const was = (S.vitals?.cpu ?? 0) >= 85;

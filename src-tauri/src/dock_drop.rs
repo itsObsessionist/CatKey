@@ -191,6 +191,7 @@ unsafe extern "system" fn dropped_files(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
 fn catch_drops(w: &tauri::WebviewWindow) {
     let to: &'static str = if w.label() == "island" { "island" } else { "dock" };
     let admin = crate::win::is_elevated();
+    let island_top = w.hwnd().ok().map(|h| h.0 as isize);
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         unsafe {
@@ -219,6 +220,13 @@ fn catch_drops(w: &tauri::WebviewWindow) {
             }
             let _ = RevokeDragDrop(parent);
             catch_files_as_admin(parent, to);
+            if to == "island" {
+                // What's under the pointer on the island is the web view's window (another
+                // process's), where Windows stops: a window of Cat Key's own catches instead.
+                if let Some(top) = island_top {
+                    crate::drop_catch::start(top);
+                }
+            }
             return;
         }
         // The window itself too: OLE asks the parents of a window that has no drop target.

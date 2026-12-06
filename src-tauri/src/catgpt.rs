@@ -1166,6 +1166,9 @@ fn pill_raise() {
 /// side, the microphone, the pen and Stop on the other (or all on one side).
 fn pill(on: bool) {
     let Some(a) = app() else { return };
+    // Every window that shows it (the island's Record card) follows, however it started or
+    // stopped: its own card, these controls, a shortcut, or the time running out.
+    let _ = a.emit("ck://recording", on);
     if !on {
         // Finished: the controls stop their clock and the microphone's level before going.
         if let Some(w) = a.get_webview_window("rec") {
