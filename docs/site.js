@@ -2,10 +2,10 @@
 // colour. The cats, the island, the taskbar, the clocks and the eyes are drawn live here,
 // mostly with the app's own code (the mascot and the cat clock), not pictures of them.
 
-import { Mascot, CATS, catGroup, POSES } from './js/mascot.js?v=cfc78e99f7';
-import { paletteVars } from './js/theme.js?v=cfc78e99f7';
-import { catClock, startCatClock } from './js/catclock.js?v=cfc78e99f7';
-import { depthPicture } from './js/depthpic.js?v=cfc78e99f7';
+import { Mascot, CATS, catGroup, POSES } from './js/mascot.js?v=2ca6b114d5';
+import { paletteVars } from './js/theme.js?v=2ca6b114d5';
+import { catClock, startCatClock } from './js/catclock.js?v=2ca6b114d5';
+import { depthPicture } from './js/depthpic.js?v=2ca6b114d5';
 
 const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
@@ -324,7 +324,7 @@ function show(k) {
 // The web card's mini browser: it drops out of the island like a phone and loads a page.
 const islSec = $('#island');
 const miniEl = document.createElement('div');
-miniEl.className = 'mini';
+miniEl.className = 'minib';
 miniEl.setAttribute('aria-hidden', 'true');
 isl.parentElement.append(miniEl);
 let miniT = 0;
