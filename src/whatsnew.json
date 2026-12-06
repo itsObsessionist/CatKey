@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.19.3",
+  "date": "2026-12-06",
+  "lines": [
+   "Mac: signed with Cat Key's own certificate. Allow the permissions one last time after this update; later updates keep them"
+  ]
+ },
+ {
   "version": "2.19.2",
   "date": "2026-12-06",
   "lines": [

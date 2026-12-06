@@ -1,7 +1,11 @@
-## Cat Key 2.19.2: drops on the island in admin mode, and Mac permissions that stay
+## Cat Key 2.19.3: the Mac version keeps its permissions from now on
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Better**
+- **Mac: signed with Cat Key's own certificate.** This is the first Mac version signed the same way every time, so macOS knows every update after it is still Cat Key and keeps what you allowed. After this update, allow Cat Key's permissions one last time (Settings › Permissions in Cat Key shows which ones); from then on, updates leave them alone.
+
+### Also in 2.19.2: drops on the island in admin mode, and Mac permissions that stay
 **Fixed**
 - **Dropping files on the island works on Windows when Cat Key runs as administrator** (admin mode). Windows lets no ordinary drag-and-drop reach an app that runs as administrator, so the island (and the Cat Taskbar) now take dropped files the older way Windows still allows then. Files and pictures come through; dragged text and links need admin mode off.
 - **Check for updates finds a new version on the first click.** The check always asks GitHub for the newest note, never a stored copy, and tries once more if the network stumbles.
