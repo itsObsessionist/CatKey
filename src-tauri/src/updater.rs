@@ -92,13 +92,25 @@ struct Note {
 
 /// The newest version for this computer, from its note on the "updates" release.
 fn channel_note() -> Result<Note, String> {
-    let url = format!("https://github.com/{REPO}/releases/download/updates/{CHANNEL}.json");
-    let out = curl()
-        .args(["-sS", "-L", "--fail", "-m", "20", &url])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("couldn't run curl: {e}"))?;
+    // Never a stored copy: a cache along the way (or the download servers') could still hold
+    // the note from before a release, and then a check finds nothing new until it's gone.
+    let fetch = || {
+        let fresh = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let url = format!("https://github.com/{REPO}/releases/download/updates/{CHANNEL}.json?fresh={fresh}");
+        curl()
+            .args(["-sS", "-L", "--fail", "-m", "20", "-H", "Cache-Control: no-cache", "-H", "Pragma: no-cache", &url])
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("couldn't run curl: {e}"))
+    };
+    // Once more after a moment when the network stumbled.
+    let mut out = fetch()?;
     if !out.status.success() {
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        out = fetch()?;
+    }
+    if !out.status.success() {
+        crate::log(&format!("update: the {CHANNEL} note didn't come ({})", String::from_utf8_lossy(&out.stderr).trim()));
         return Err("No update note yet.".into());
     }
     let n: Note = serde_json::from_slice(&out.stdout).map_err(|_| "The update note didn't make sense.".to_string())?;

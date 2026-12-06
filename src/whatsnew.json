@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.19.2",
+  "date": "2026-12-06",
+  "lines": [
+   "Windows: dropping files on the island works in admin mode",
+   "Check for updates finds a new version on the first click",
+   "Mac: the versions after this one are signed with Cat Key's own certificate, so permissions stay through updates",
+   "Mac: one permission question at the start (Accessibility), not three"
+  ]
+ },
+ {
   "version": "2.19.1",
   "date": "2026-12-05",
   "lines": [

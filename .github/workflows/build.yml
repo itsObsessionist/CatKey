@@ -150,10 +150,13 @@ jobs:
       - name: Build the Mac app (Apple Silicon and Intel in one)
         run: npx tauri build --target universal-apple-darwin --bundles app --config src-tauri/tauri.release.json -- --locked
       - name: Disk image and zip
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
         run: |
           set -e
           APP="target/universal-apple-darwin/release/bundle/macos/Cat Key.app"
-          codesign --verify --verbose "$APP" || codesign --force --deep --sign - "$APP"
+          scripts/mac-sign.sh "$APP"
           mkdir -p out dmg
           cp -R "$APP" dmg/
           ln -s /Applications dmg/Applications

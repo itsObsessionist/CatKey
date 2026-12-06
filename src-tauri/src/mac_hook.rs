@@ -55,8 +55,10 @@ extern "C" {
     fn CGEventSourceSetLocalEventsSuppressionInterval(source: CGEventSourceRef, seconds: f64);
     fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
     fn CGEventSourceFlagsState(state: i32) -> u64;
+    #[allow(dead_code)]
     fn CGRequestListenEventAccess() -> bool;
     fn CGRequestPostEventAccess() -> bool;
+    fn CGPreflightPostEventAccess() -> bool;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -534,9 +536,13 @@ pub fn ask_permission() -> bool {
     unsafe {
         let key = CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt as _);
         let dict = CFDictionary::from_CFType_pairs(&[(key.as_CFType(), CFBoolean::true_value().as_CFType())]);
+        // Accessibility is the one Cat Key needs (its keyboard tap changes keys, and that kind
+        // only needs Accessibility). Input Monitoring is asked for from its own row, when
+        // you want it; sending keys comes with Accessibility, asked for only if it didn't.
         let ok = AXIsProcessTrustedWithOptions(dict.as_concrete_TypeRef() as *const c_void);
-        let _ = CGRequestListenEventAccess();
-        let _ = CGRequestPostEventAccess();
+        if ok && !CGPreflightPostEventAccess() {
+            let _ = CGRequestPostEventAccess();
+        }
         ok
     }
 }

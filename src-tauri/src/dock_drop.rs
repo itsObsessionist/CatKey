@@ -14,7 +14,9 @@ use windows::Win32::System::Ole::{
     DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
-use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+use windows::Win32::Foundation::{LRESULT, WPARAM};
+use windows::Win32::UI::Shell::{DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, SetWindowSubclass, HDROP};
+use windows::Win32::UI::WindowsAndMessaging::{ChangeWindowMessageFilterEx, MSGFLT_ALLOW, WM_COPYDATA, WM_DROPFILES};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
@@ -138,8 +140,57 @@ pub fn attach(w: &tauri::WebviewWindow) {
     });
 }
 
+/// Cat Key runs as administrator (admin mode): Windows lets no drag-and-drop from Explorer
+/// (or any app that doesn't run as administrator) reach it, the usual way. The older way still
+/// does when the window says so: files, sent to the window itself as WM_DROPFILES.
+unsafe fn catch_files_as_admin(top: HWND, to: &'static str) {
+    const WM_COPYGLOBALDATA: u32 = 0x0049;
+    if TARGETS.with(|t| t.borrow().iter().any(|(k, _)| *k == top.0 as isize)) || ADMIN_TO.with(|m| m.borrow().iter().any(|(k, _)| *k == top.0 as isize)) {
+        return;
+    }
+    for m in [WM_DROPFILES, WM_COPYDATA, WM_COPYGLOBALDATA] {
+        let _ = ChangeWindowMessageFilterEx(top, m, MSGFLT_ALLOW, None);
+    }
+    DragAcceptFiles(top, true);
+    if SetWindowSubclass(top, Some(dropped_files), 0xCA7D, 0).as_bool() {
+        ADMIN_TO.with(|m| m.borrow_mut().push((top.0 as isize, to)));
+        crate::log(&format!("drops: Cat Key runs as administrator; the {to} takes dropped files the way Windows allows then (not text or links)"));
+    }
+}
+
+thread_local! {
+    /// The windows that take dropped files the older way, and where their drops go.
+    static ADMIN_TO: RefCell<Vec<(isize, &'static str)>> = const { RefCell::new(Vec::new()) };
+}
+
+unsafe extern "system" fn dropped_files(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _id: usize, _data: usize) -> LRESULT {
+    if msg != WM_DROPFILES {
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+    let h = HDROP(wp.0 as _);
+    let n = DragQueryFileW(h, u32::MAX, None);
+    let mut paths = Vec::new();
+    for i in 0..n.min(500) {
+        let len = DragQueryFileW(h, i, None) as usize;
+        let mut buf = vec![0u16; len + 1];
+        DragQueryFileW(h, i, Some(&mut buf));
+        paths.push(String::from_utf16_lossy(&buf[..len]));
+    }
+    DragFinish(h);
+    let to = ADMIN_TO.with(|m| m.borrow().iter().find(|(k, _)| *k == hwnd.0 as isize).map(|(_, t)| *t)).unwrap_or("dock");
+    if !paths.is_empty() {
+        std::thread::spawn(move || {
+            crate::dock::drag_phase("enter", to);
+            crate::dock::dropped(paths, String::new());
+            crate::dock::drag_phase("drop", to);
+        });
+    }
+    LRESULT(0)
+}
+
 fn catch_drops(w: &tauri::WebviewWindow) {
     let to: &'static str = if w.label() == "island" { "island" } else { "dock" };
+    let admin = crate::win::is_elevated();
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         unsafe {
@@ -160,6 +211,16 @@ fn catch_drops(w: &tauri::WebviewWindow) {
         }
         let mut kids: Vec<HWND> = Vec::new();
         let _ = EnumChildWindows(Some(parent), Some(collect), LPARAM(&mut kids as *mut Vec<HWND> as isize));
+        if admin {
+            // No drop targets of the usual kind anywhere in it (Windows would stop there and
+            // refuse), then the window itself takes the files.
+            for kid in &kids {
+                let _ = RevokeDragDrop(*kid);
+            }
+            let _ = RevokeDragDrop(parent);
+            catch_files_as_admin(parent, to);
+            return;
+        }
         // The window itself too: OLE asks the parents of a window that has no drop target.
         kids.push(parent);
         let mut caught = 0;

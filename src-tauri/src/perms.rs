@@ -110,6 +110,27 @@ pub fn permissions_list() -> Vec<Perm> {
     list()
 }
 
+/// Mac: is this copy signed with Cat Key's certificate (then macOS keeps its permissions
+/// through updates), or ad hoc (each version looks new to macOS)? Always true elsewhere.
+#[tauri::command]
+pub fn permissions_kept() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let Ok(exe) = std::env::current_exe() else { return false };
+        // …/Cat Key.app/Contents/MacOS/CatKey → the app
+        let Some(app) = exe.ancestors().nth(3) else { return false };
+        match std::process::Command::new("/usr/bin/codesign").arg("-dv").arg(app).stdin(std::process::Stdio::null()).output() {
+            Ok(o) => {
+                let info = String::from_utf8_lossy(&o.stderr);
+                o.status.success() && !info.contains("Signature=adhoc") && info.contains("Authority=")
+            }
+            Err(_) => false,
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    true
+}
+
 /// Let one in: macOS's own prompt where there is one, the right page of System Settings, and
 /// (for the lists you add apps to) the guide that shows how to drag Cat Key in.
 #[tauri::command]

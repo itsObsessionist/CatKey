@@ -1,7 +1,16 @@
-## Cat Key 2.19.1: smooth recordings, and Draw on a part of the screen
+## Cat Key 2.19.2: drops on the island in admin mode, and Mac permissions that stay
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Dropping files on the island works on Windows when Cat Key runs as administrator** (admin mode). Windows lets no ordinary drag-and-drop reach an app that runs as administrator, so the island (and the Cat Taskbar) now take dropped files the older way Windows still allows then. Files and pictures come through; dragged text and links need admin mode off.
+- **Check for updates finds a new version on the first click.** The check always asks GitHub for the newest note, never a stored copy, and tries once more if the network stumbles.
+
+**Better**
+- **Mac: permissions are getting ready to stay through updates.** The Mac versions after this one are signed with Cat Key's own certificate, so macOS knows each update is still Cat Key and keeps what you allowed (once more after the first signed one, then never again). The Permissions page says which kind your copy is.
+- **Mac: one question at the start, not three.** Cat Key asks only for Accessibility, the one it needs. Input Monitoring and the others are on the Permissions page, asked for when you want them.
+
+### Also in 2.19.1: smooth recordings, and Draw on a part of the screen
 **Better**
 - **Recordings are smooth now** (Windows): 30 frames a second instead of 8, at your screen's own size, sharp while things move, and timed by the clock, so a busy moment never makes the video run fast. The graphics card's video encoder does the work when your PC has one.
 - **Draw: Screen or Area.** The Draw card has the two buttons too: Area lets you drag out a part of the screen, dims the rest, and keeps only that part when you save.

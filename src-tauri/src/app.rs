@@ -693,6 +693,7 @@ pub fn run(args: Vec<String>) {
             crate::island::island_notch,
             crate::island::island_room,
             crate::perms::permissions_list,
+            crate::perms::permissions_kept,
             crate::perms::permission_allow,
             crate::perms::permission_revoke,
             crate::permit::guide_ready,

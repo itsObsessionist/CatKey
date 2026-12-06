@@ -5869,6 +5869,7 @@ function renderPerms() {
   const box = $('#perms-page');
   if (!box) return;
   if (!PERMS.list) { permsLoad().then(() => { if (S.view === 'perms') renderPerms(); }); }
+  if (PERMS.kept === undefined) { PERMS.kept = null; invoke('permissions_kept').then((k) => { PERMS.kept = k; if (S.view === 'perms') renderPerms(); }).catch(() => {}); }
   const list = PERMS.list || [];
   const mac = PLAT() === 'mac';
   const ess = list.filter((p) => p.essential), opt = list.filter((p) => !p.essential);
@@ -5877,7 +5878,7 @@ function renderPerms() {
     h('section', { class: 'wr-card' },
       h('h2', { class: 'display', text: 'Permissions' }),
       h('p', { class: 'hint', text: mac
-        ? 'What macOS lets Cat Key do. Green is allowed. Allow opens the right page of System Settings; if Cat Key isn’t in its list, drag it in from the little card that comes up at the bottom of the screen (or press + and pick Cat Key in Applications). Every update needs them once more: macOS sees each new version as a new app.'
+        ? `What macOS lets Cat Key do. Green is allowed. Only Accessibility is needed for Cat Key to work; the others switch on one part each, and you can leave them off. Allow brings up macOS’s own question, or the right page of System Settings; if Cat Key isn’t in its list, drag it in from the little card at the bottom of the screen. ${PERMS.kept === false ? 'This copy of Cat Key isn’t signed with its certificate, so macOS sees each new version as a new app and asks again after an update.' : 'They stay through updates: every version is signed the same way, so macOS knows it’s still Cat Key.'}`
         : 'What Windows lets Cat Key do. Green is allowed.' }),
       // macOS only sees a permission switched on once the app starts again.
   mac ? h('div', { class: 'perm-restart' },
