@@ -21,6 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Version marks on the site's scripts and styles (?v=...), so a browser that kept older
+      # copies loads the new ones together, never a mix (which loses the cats).
+      - name: Mark the site's files with their version
+        run: scripts/stamp-site.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
