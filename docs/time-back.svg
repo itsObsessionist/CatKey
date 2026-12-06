@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="150" viewBox="0 0 820 150" role="img" aria-label="35 hours a year: what 300 shortcuts a workday save you over the mouse. Work out yours.">
+  <title>35 hours a year: what 300 shortcuts a workday save you over the mouse</title>
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0" spreadMethod="repeat">
+      <stop offset="0" stop-color="#FF8CC6"/><stop offset=".5" stop-color="#B79CFF"/><stop offset="1" stop-color="#FF8CC6"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0; 1 0" dur="4s" repeatCount="indefinite"/>
+    </linearGradient>
+    <linearGradient id="num" x1="0" y1="0" x2="1" y2="0" spreadMethod="repeat">
+      <stop offset="0" stop-color="#FF8CC6"/><stop offset=".45" stop-color="#FF8CC6"/><stop offset=".5" stop-color="#FFE1F0"/><stop offset=".55" stop-color="#FF8CC6"/><stop offset="1" stop-color="#FF8CC6"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0; 1 0" dur="3s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="30%" cy="40%" r="80%"><stop offset="0" stop-color="#22121c"/><stop offset="1" stop-color="#0b0b0e"/></radialGradient>
+    <filter id="glow" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="10"/></filter>
+    <style>
+      .t { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+      .big { font-weight: 800; font-size: 50px; letter-spacing: -1px; }
+      .unit { font-weight: 750; font-size: 24px; fill: #FFFFFF; }
+      .sub { font-weight: 500; font-size: 15px; fill: #C9C9D3; }
+      .go { font-weight: 700; font-size: 15px; fill: #FF8CC6; }
+      .hand { animation: spin 4s linear infinite; transform-origin: 92px 79px; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .nudge { animation: nudge 1.2s ease-in-out infinite; }
+      @keyframes nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+      @media (prefers-reduced-motion: reduce) { .hand, .nudge { animation: none; } }
+    </style>
+  </defs>
+  <rect x="2" y="2" width="816" height="146" rx="26" fill="url(#bg)"/>
+  <rect x="2" y="2" width="816" height="146" rx="26" fill="none" stroke="url(#edge)" stroke-width="2.5"/>
+  <!-- a stopwatch -->
+  <circle cx="92" cy="79" r="40" fill="#FF8CC6" opacity=".35" filter="url(#glow)"/>
+  <circle cx="92" cy="79" r="36" fill="#0b0b0e" stroke="#FF8CC6" stroke-width="4"/>
+  <rect x="84" y="31" width="16" height="9" rx="3" fill="#FF8CC6"/>
+  <line x1="122" y1="49" x2="128" y2="43" stroke="#FF8CC6" stroke-width="4" stroke-linecap="round"/>
+  <g class="hand"><line x1="92" y1="79" x2="92" y2="55" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/></g>
+  <circle cx="92" cy="79" r="4.5" fill="#FFFFFF"/>
+  <!-- the hook -->
+  <text class="t big" x="160" y="76" fill="url(#num)">35 hours a year</text>
+  <text class="t sub" x="162" y="104">back in your hands: what 300 shortcuts a workday save you over the mouse.</text>
+  <text class="t sub" x="162" y="126">More than 4 working days, every year.</text>
+  <g class="nudge"><text class="t go" x="650" y="126">Work out yours →</text></g>
+</svg>
