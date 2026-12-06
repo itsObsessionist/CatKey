@@ -143,18 +143,25 @@ fn download(name: &str, to: &Path) -> Result<(), String> {
         Some(t) => format!("https://github.com/{REPO}/releases/download/{t}/{name}"),
         None => format!("https://github.com/{REPO}/releases/latest/download/{name}"),
     };
-    let st = curl()
-        .args(["-sS", "-L", "--fail", "-m", "600", "-o"])
-        .arg(to)
-        .arg(&url)
-        .stdin(Stdio::null())
-        .status()
-        .map_err(|e| format!("couldn't run curl: {e}"))?;
-    let size = std::fs::metadata(to).map(|m| m.len()).unwrap_or(0);
-    if !st.success() || size < 500_000 {
-        return Err("The download didn't finish.".into());
+    // A few tries: right after a release, or on a shaky connection, the first can fail.
+    let mut last = String::new();
+    for attempt in 1..=4 {
+        let out = curl()
+            .args(["-sS", "-L", "--fail", "--retry", "2", "--retry-delay", "2", "-m", "600", "-o"])
+            .arg(to)
+            .arg(&url)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("couldn't run curl: {e}"))?;
+        let size = std::fs::metadata(to).map(|m| m.len()).unwrap_or(0);
+        if out.status.success() && size >= 500_000 {
+            return Ok(());
+        }
+        last = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        crate::log(&format!("update: {name}, try {attempt}: didn't finish ({} bytes; {last})", size));
+        std::thread::sleep(std::time::Duration::from_secs(3 * attempt));
     }
-    Ok(())
+    Err(if last.is_empty() { "The download didn't finish.".into() } else { format!("The download didn't finish ({last}).") })
 }
 
 /// How the update is getting on, for the window: "download", "unpack", "restart".
