@@ -8,7 +8,7 @@
 
 **Better**
 - **The Drift button is always there**, faded, on the top bar of the window you're in, and lights up when you point at it. Rather have it only when you point at the top bar? Settings › Drift › When the button shows.
-- **Click a bubble and the window comes back where it was, at its size**, or next to the bubble on the side with the most room: your pick in Settings › Drift › Clicking a bubble. Right-click a bubble for the other one.
+- **Click a bubble and the window comes back where it was, at its size**, or next to the bubble on the side with the most room (smaller if that side is short, so it never covers the bubble): your pick in Settings › Drift › Clicking a bubble. Right-click a bubble for the other one.
 - **Bubbles float over everything**, other always-on-top windows too.
 - **Open the app any other way and its bubble goes by itself**: the taskbar or Alt+Tab on Windows (a window in a bubble keeps its taskbar button now), the Dock or Cmd+Tab on a Mac, Cat Key's switcher, or the app itself.
 - **Drift is marked Beta** while it settles in.

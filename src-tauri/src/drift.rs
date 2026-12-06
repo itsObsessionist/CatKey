@@ -633,7 +633,10 @@ fn beside_rect(b: &Bubble) -> Option<(f64, f64, f64, f64)> {
         ("down", wa.y + wa.h - (by + s)),
         ("up", by - wa.y),
     ];
-    let side = room.iter().max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))?.0;
+    let &(side, space) = room.iter().max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))?;
+    // As big as it was, or as big as fits on that side (it never covers the bubble).
+    let fit = (space - gap).max(160.0 * k);
+    let (w, h) = if matches!(side, "right" | "left") { (w.min(fit), h) } else { (w, h.min(fit)) };
     let (cx, cy) = (bx + s / 2.0, by + s / 2.0);
     let (mut x, mut y) = match side {
         "right" => (bx + s + gap, cy - h / 2.0),
@@ -1167,6 +1170,12 @@ pub fn drift_dots_click(app: AppHandle) {
 #[cfg(windows)]
 pub fn ci_front() -> Option<(i64, (f64, f64, f64, f64))> {
     front_rect()
+}
+
+/// Where a window is (what you see of it), if it's showing and not minimised.
+#[cfg(windows)]
+pub fn ci_rect(key: i64) -> Option<(f64, f64, f64, f64)> {
+    rect_of(key)
 }
 
 /// The bubbles: id, the window it holds, where the bubble is and its side.

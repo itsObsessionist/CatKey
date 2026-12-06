@@ -2033,12 +2033,7 @@ fn ci_clicks() {
             crate::log(&format!("catgpt: clicks: drift: in front {} ({:?})", crate::win::front_window(), first));
             if let Some((key, r0)) = first {
                 let near = |a: (f64, f64, f64, f64), b: (i32, i32, i32, i32)| (a.0 as i32 - b.0).abs() <= 2 && (a.1 as i32 - b.1).abs() <= 2 && (a.2 as i32 - b.2).abs() <= 2 && (a.3 as i32 - b.3).abs() <= 2;
-                let rect = |k: i64| -> Option<(i32, i32, i32, i32)> {
-                    let line = ci_window(k);
-                    let t = line.split("at Some(").nth(1)?.trim_end_matches(')');
-                    let n: Vec<i32> = t.split(',').filter_map(|v| v.trim().parse().ok()).collect();
-                    (n.len() == 4).then(|| (n[0], n[1], n[2], n[3]))
-                };
+                let rect = |k: i64| crate::drift::ci_rect(k).map(|r| (r.0 as i32, r.1 as i32, r.2 as i32, r.3 as i32));
                 wait(800);
                 let (btn, on) = ci_button();
                 crate::log(&format!("catgpt: clicks: drift: the button shows {btn}, on this window {}", on == key));
