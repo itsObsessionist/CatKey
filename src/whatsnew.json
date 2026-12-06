@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.19.5",
+  "date": "2026-12-06",
+  "lines": [
+   "Windows, admin mode: no question from Windows every time you open Cat Key or it updates",
+   "Updates try again when a download doesn't finish"
+  ]
+ },
+ {
   "version": "2.19.4",
   "date": "2026-12-06",
   "lines": [

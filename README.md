@@ -4,7 +4,9 @@
 
 # Cat Key
 
-### Your desktop, but it's a cat.
+### Learn keyboard shortcuts, make your own, and give your desktop a cat makeover.
+
+**Cat Key is a free app for Windows and Mac that helps you do things faster with your keyboard.** Make your own shortcuts (open an app, a website or a folder, type a piece of text, swap one key for another), see every shortcut of the app you're in, and practise them until your fingers know them. It also gives your whole desktop a new look, in the cat you pick:
 
 **The Cat Island** hangs from the top of your screen (on a Mac, it sits in your notch). **The Cat Taskbar** takes Windows' taskbar's place (on a Mac, **the Cat Dock** takes the Dock's), with ears, a wave of apps and a tail that shows the desktop. **Cat Start** blinks at you, **Cat Finder** keeps your files in black, a **cat clock** watches your mouse, and **live wallpapers** rain behind your icons. Underneath it all: the app that gets **shortcuts** into your hands. Forty cats, and each one dresses all of it in its colour.
 

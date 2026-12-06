@@ -345,6 +345,17 @@ pub async fn set_admin_mode(app: AppHandle, enabled: bool) -> Result<String, Str
     // Save first so the admin copy starts with admin mode on.
     let dir = app.state::<AppState>().dir.clone();
     app::save_config_file(&dir, &cfg)?;
+    // Allowed before: the task starts it as administrator, and Windows needn't ask.
+    #[cfg(windows)]
+    {
+        let note = dir.join("handoff.json");
+        let _ = std::fs::write(&note, format!("{{\"pid\":{},\"show\":true}}", std::process::id()));
+        if win::start_through_now_task() {
+            app.exit(0);
+            return Ok("relaunching".into());
+        }
+        let _ = std::fs::remove_file(&note);
+    }
     match win::relaunch_elevated(&format!("--wait-pid {}", std::process::id())) {
         Ok(()) => {
             app.exit(0);

@@ -135,5 +135,19 @@ fn main() {
             win::wait_for_pid(pid, 15_000);
         }
     }
+    // Started as administrator by the "when opened" task: the copy that started it left a
+    // note (which copy to wait for, and whether you opened Cat Key yourself).
+    let mut args = args;
+    if args.iter().any(|a| a == "--from-task") {
+        let note = app::config_dir().join("handoff.json");
+        let v: serde_json::Value = std::fs::read(&note).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let _ = std::fs::remove_file(&note);
+        if let Some(pid) = v.get("pid").and_then(|p| p.as_u64()) {
+            win::wait_for_pid(pid as u32, 15_000);
+        }
+        if !v.get("show").and_then(|s| s.as_bool()).unwrap_or(true) {
+            args.push("--hidden".into());
+        }
+    }
     app::run(args);
 }

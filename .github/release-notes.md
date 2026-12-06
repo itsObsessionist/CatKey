@@ -1,7 +1,12 @@
-## Cat Key 2.19.4: drops on the island in admin mode, take two
+## Cat Key 2.19.5: admin mode without Windows asking every time
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Better**
+- **Admin mode asks once** (Windows). When you open Cat Key, or an update restarts it, it starts as administrator through a task of its own, and Windows' question doesn't come back each time. Windows asks when you first switch admin mode on (or once more, the first time after this update); switch admin mode off and the task goes.
+- **Updates try again** when a download doesn't finish (right after a release, or on a shaky connection), up to four times, before giving up.
+
+### Also in 2.19.4: drops on the island in admin mode, take two
 **Fixed**
 - **Dropping files and pictures on the island, on Windows in admin mode.** The window under the pointer on the island belongs to the web view, and Windows stopped the drop there. Now, while you drag something to the island, the island opens and a window of Cat Key's own lies over it to take the files.
 - **The Record card no longer stays on "Recording" after you stop.** However a recording stops (the controls beside the island, a shortcut, the card, the time limit), the island hears about it.

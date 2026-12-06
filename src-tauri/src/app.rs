@@ -527,7 +527,7 @@ fn start_dispatcher(app: AppHandle, rx: Receiver<Effect>) {
 }
 
 pub fn run(args: Vec<String>) {
-    let autostart = args.iter().any(|a| a == "--autostart");
+    let autostart = args.iter().any(|a| a == "--autostart" || a == "--hidden");
     // For automated testing only: keys typed by other programs count as real presses.
     let beside_exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("catkey-test-keys")));
     if args.iter().any(|a| a == "--test-keys") || beside_exe.map(|f| f.exists()).unwrap_or(false) {
@@ -548,13 +548,26 @@ pub fn run(args: Vec<String>) {
         seeded_now = true;
     }
 
-    if autostart && !cfg.settings.launch_at_startup {
+    if args.iter().any(|a| a == "--autostart") && !cfg.settings.launch_at_startup {
         // Started by a leftover startup entry after the user turned it off.
         let _ = apply_startup(&cfg.settings);
         return;
     }
     // A second copy only wakes the first one up (single-instance plugin) and exits.
     let second = win::another_instance_running();
+    // Admin mode, but this copy has no admin rights (you opened Cat Key, or an update
+    // restarted it): the "when opened" task starts it as administrator without Windows
+    // asking, and this copy steps aside.
+    #[cfg(windows)]
+    if !second && cfg.settings.admin_mode && !win::is_elevated() && !args.iter().any(|a| a == "--no-elevate") {
+        let note = dir.join("handoff.json");
+        let _ = std::fs::write(&note, format!("{{\"pid\":{},\"show\":{}}}", std::process::id(), !autostart));
+        if win::start_through_now_task() {
+            crate::log("admin mode: started as administrator through its task (Windows didn't need to ask)");
+            return;
+        }
+        let _ = std::fs::remove_file(&note);
+    }
     if second {
         // We were started by the user, so we may hand the foreground to the first copy.
         win::allow_any_foreground();
@@ -1046,6 +1059,17 @@ pub fn run(args: Vec<String>) {
             std::thread::spawn(move || {
                 if let Err(e) = apply_startup(&settings) {
                     crate::log(&format!("startup setting: {e}"));
+                }
+                // Admin mode: the task that spares you Windows' question next time.
+                #[cfg(windows)]
+                if win::is_elevated() {
+                    if settings.admin_mode {
+                        if let Err(e) = win::ensure_now_task() {
+                            crate::log(&format!("admin mode: couldn't make its task ({e}); Windows will ask each time"));
+                        }
+                    } else {
+                        win::delete_now_task();
+                    }
                 }
             });
             if !autostart {

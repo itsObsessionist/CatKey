@@ -919,7 +919,8 @@ pub fn relaunch_elevated(args: &str) -> Result<(), String> {
 pub fn relaunch_unelevated_after_exit() {
     let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
     // The new copy waits for this one to close by itself (--wait-pid), so nothing else is needed.
-    let _ = run_as_user(&exe, &format!("--wait-pid {}", std::process::id()));
+    // --no-elevate: this copy leaves admin mode, and mustn't be handed straight back to it.
+    let _ = run_as_user(&exe, &format!("--wait-pid {} --no-elevate", std::process::id()));
 }
 
 // ------------------------------------------------------------------- start with Windows
@@ -927,6 +928,10 @@ pub fn relaunch_unelevated_after_exit() {
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_NAME: &str = "CatKey";
 pub const TASK_NAME: &str = "CatKey (admin)";
+/// The other task: no schedule of its own; Cat Key starts it when it opens without admin
+/// rights in admin mode (you opened it, or an update restarted it), so Windows asks once,
+/// when admin mode is switched on, and not each time.
+pub const TASK_NOW: &str = "CatKey (admin, when opened)";
 
 pub fn autostart_command() -> String {
     let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
@@ -1071,6 +1076,83 @@ fn forget_task_cache() {
 
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// The "when opened" task, made or remade (an admin copy only) when it's missing or starts
+/// another copy of Cat Key.
+pub fn ensure_now_task() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().to_string();
+    if now_task_command().map(|c| c.eq_ignore_ascii_case(&exe)).unwrap_or(false) {
+        return Ok(());
+    }
+    let user = match (std::env::var("USERDOMAIN"), std::env::var("USERNAME")) {
+        (Ok(d), Ok(u)) => format!("{d}\\{u}"),
+        (_, Ok(u)) => u,
+        _ => return Err("unknown user".into()),
+    };
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Cat Key starts this when you open it in admin mode, so Windows doesn't ask for admin rights each time.</Description></RegistrationInfo>
+  <Triggers />
+  <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>4</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{exe}</Command><Arguments>--from-task</Arguments></Exec></Actions>
+</Task>
+"#,
+        user = xml_escape(&user),
+        exe = xml_escape(&exe)
+    );
+    let path = std::env::temp_dir().join("catkey-task-now.xml");
+    let mut bytes: Vec<u8> = vec![0xFF, 0xFE];
+    for u in xml.encode_utf16() {
+        bytes.extend_from_slice(&u.to_le_bytes());
+    }
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    let p = path.to_string_lossy().to_string();
+    let r = schtasks(&["/Create", "/TN", TASK_NOW, "/XML", &p, "/F"]).map(|_| ());
+    let _ = std::fs::remove_file(&path);
+    if r.is_ok() {
+        crate::log("admin mode: Windows won't ask again when you open Cat Key (it starts as administrator by itself)");
+    }
+    r
+}
+
+/// The program the "when opened" task starts (asked of Windows, so a copy without admin
+/// rights can see it too).
+fn now_task_command() -> Option<String> {
+    let xml = schtasks(&["/Query", "/TN", TASK_NOW, "/XML", "ONE"]).ok()?;
+    task_command_from_xml(&xml)
+}
+
+/// Start Cat Key as administrator through the "when opened" task, when it's there and starts
+/// this very copy. False when it isn't (then only Windows' own question will do).
+pub fn start_through_now_task() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    match now_task_command() {
+        Some(cmd) if cmd.eq_ignore_ascii_case(&exe.to_string_lossy()) => schtasks(&["/Run", "/TN", TASK_NOW]).is_ok(),
+        _ => false,
+    }
+}
+
+pub fn delete_now_task() {
+    if schtasks(&["/Query", "/TN", TASK_NOW]).is_ok() {
+        let _ = schtasks(&["/Delete", "/TN", TASK_NOW, "/F"]);
+    }
 }
 
 /// A logon task that starts Cat Key with admin rights (needs an admin process).
