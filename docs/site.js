@@ -2,10 +2,10 @@
 // colour. The cats, the island, the taskbar, the clocks and the eyes are drawn live here,
 // mostly with the app's own code (the mascot and the cat clock), not pictures of them.
 
-import { Mascot, CATS, catGroup, POSES } from './js/mascot.js';
-import { paletteVars } from './js/theme.js';
-import { catClock, startCatClock } from './js/catclock.js';
-import { depthPicture } from './js/depthpic.js';
+import { Mascot, CATS, catGroup, POSES } from './js/mascot.js?v=cfc78e99f7';
+import { paletteVars } from './js/theme.js?v=cfc78e99f7';
+import { catClock, startCatClock } from './js/catclock.js?v=cfc78e99f7';
+import { depthPicture } from './js/depthpic.js?v=cfc78e99f7';
 
 const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
