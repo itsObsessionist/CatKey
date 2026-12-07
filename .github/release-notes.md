@@ -1,9 +1,9 @@
-## Cat Key 2.19.9: Cat Key's own Alt+Tab, one small row (Windows)
+## Cat Key 2.19.10: Cat Key's own Alt+Tab, one small row with a live peek (Windows)
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
 **New**
-- **Cat Key's own Alt+Tab** (Windows). Hold Alt and press Tab: your open windows' icons in one compact row in the middle of the screen, the one you're on lit, its name underneath. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away, or click an icon. A quick Alt+Tab flips straight to the window before, without showing anything. Rather keep Windows' own? Settings › App Switcher › Cat Key's own Alt+Tab.
+- **Cat Key's own Alt+Tab** (Windows). Hold Alt and press Tab: your open windows' icons in one compact row in the middle of the screen, the one you're on lit, its name underneath, and a live peek of that window above the row (Windows draws it straight from the window, so it costs next to nothing). Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away, or click an icon. A quick Alt+Tab flips straight to the window before, without showing anything. Rather keep Windows' own? Settings › App Switcher › Cat Key's own Alt+Tab.
 
 **Fixed**
 - **The paws never show among your apps in Alt+Tab** (Windows), in Cat Key's row or Windows' own. They were only marked as "not an app", and Windows could drop that mark for a moment. They now belong to an unseen window of Cat Key's, and Windows never lists a window that belongs to another. The same goes for the island, the Drift bubbles and Cat Key's other little windows.

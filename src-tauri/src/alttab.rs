@@ -1,5 +1,6 @@
 //! Cat Key's own Alt+Tab (Windows): one compact row of your open windows' icons, in the
-//! middle of the screen, like a Mac's. Hold Alt and press Tab to walk along it (Shift+Tab
+//! middle of the screen, like a Mac's, with a live peek of the window you're on above it
+//! (Windows draws the peek itself, straight from the window: nothing is copied). Hold Alt and press Tab to walk along it (Shift+Tab
 //! or the left arrow walks back), let go of Alt to switch; Esc puts it away.
 //!
 //! The keyboard hook only decides, in a few integer checks, whether a key belongs to the
@@ -20,6 +21,11 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 const CELL: f64 = 76.0;
 const PAD: f64 = 14.0;
 const H: f64 = 124.0;
+/// The peek of the window you're on, above the row: its room, and the gap over it.
+const PEEK: f64 = 168.0;
+const TOP: f64 = 12.0;
+/// The peek Windows is drawing into the row's window right now (its handle), or 0.
+static THUMB: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static ON: AtomicBool = AtomicBool::new(false);
@@ -157,7 +163,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     }
     let b = WebviewWindowBuilder::new(app, "alttab", WebviewUrl::App("alttab.html".into()))
         .title("Switch apps")
-        .inner_size(400.0, H)
+        .inner_size(400.0, TOP + PEEK + H)
         .decorations(false)
         .shadow(false)
         .always_on_top(true)
@@ -183,6 +189,54 @@ struct Session {
     sel: usize,
     began: Instant,
     shown: bool,
+    /// The row's width (CSS pixels) and the screen's scale, for placing the peek.
+    w_css: f64,
+    k: f64,
+}
+
+fn drop_peek() {
+    let old = THUMB.swap(0, Ordering::SeqCst);
+    if old != 0 {
+        unsafe { windows_sys::Win32::Graphics::Dwm::DwmUnregisterThumbnail(old) };
+    }
+}
+
+/// Show the window you're on, live, above the row: as big as fits, never bigger than it is.
+fn peek(w: &WebviewWindow, ses: &Session) {
+    use windows_sys::Win32::Foundation::{RECT, SIZE};
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY, DWM_TNP_RECTDESTINATION,
+        DWM_TNP_VISIBLE,
+    };
+    drop_peek();
+    let Some(it) = ses.items.get(ses.sel) else { return };
+    let (Ok(dest), Ok(src)) = (w.hwnd(), it.id.parse::<usize>()) else { return };
+    unsafe {
+        let mut t: isize = 0;
+        if DwmRegisterThumbnail(dest.0 as _, src as _, &mut t) != 0 || t == 0 {
+            return;
+        }
+        let mut size = SIZE { cx: 0, cy: 0 };
+        if DwmQueryThumbnailSourceSize(t, &mut size) != 0 || size.cx <= 0 || size.cy <= 0 {
+            DwmUnregisterThumbnail(t);
+            return;
+        }
+        let k = ses.k;
+        let (aw, ah) = ((ses.w_css - 2.0 * PAD) * k, PEEK * k);
+        let f = (aw / size.cx as f64).min(ah / size.cy as f64).min(1.0);
+        let (tw, th) = (size.cx as f64 * f, size.cy as f64 * f);
+        let (x, y) = (PAD * k + (aw - tw) / 2.0, TOP * k + (ah - th) / 2.0);
+        let mut p: DWM_THUMBNAIL_PROPERTIES = std::mem::zeroed();
+        p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
+        p.rcDestination = RECT { left: x.round() as i32, top: y.round() as i32, right: (x + tw).round() as i32, bottom: (y + th).round() as i32 };
+        p.opacity = 255;
+        p.fVisible = 1;
+        if DwmUpdateThumbnailProperties(t, &p) != 0 {
+            DwmUnregisterThumbnail(t);
+            return;
+        }
+        THUMB.store(t, Ordering::SeqCst);
+    }
 }
 
 fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
@@ -206,13 +260,16 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     let from = items.iter().position(|i| i.front).map(|i| i as i32).unwrap_or(-1);
                     let sel = if from < 0 { if d > 0 { 0 } else { n - 1 } } else { (from + d).rem_euclid(n) };
                     alt_gone = 0;
-                    s = Some(Session { items, sel: sel as usize, began: Instant::now(), shown: false });
+                    s = Some(Session { items, sel: sel as usize, began: Instant::now(), shown: false, w_css: 0.0, k: 1.0 });
                 }
                 Some(ses) => {
                     let n = ses.items.len() as i32;
                     ses.sel = (ses.sel as i32 + d).rem_euclid(n) as usize;
                     if ses.shown {
                         let _ = app.emit_to("alttab", "ck://alttab-sel", ses.sel);
+                        if let Some(w) = app.get_webview_window("alttab") {
+                            peek(&w, ses);
+                        }
                     } else {
                         // A second Tab: you're choosing, so show it now.
                         show(&app, ses);
@@ -293,13 +350,17 @@ fn show(app: &AppHandle, ses: &mut Session) {
     let n = cells.len().max(1) as f64;
     let max_w = sw / k * 0.92;
     let cell = CELL.min(((max_w - 2.0 * PAD) / n).floor()).max(30.0);
-    let w_css = (n * cell + 2.0 * PAD).max(220.0).min(max_w);
-    let (pw, ph) = ((w_css * k).round(), (H * k).round());
+    let w_css = (n * cell + 2.0 * PAD).max(340.0).min(max_w);
+    let h_css = TOP + PEEK + H;
+    ses.w_css = w_css;
+    ses.k = k;
+    let (pw, ph) = ((w_css * k).round(), (h_css * k).round());
     let _ = w.set_size(tauri::PhysicalSize::new(pw as u32, ph as u32));
     let _ = w.set_position(tauri::PhysicalPosition::new((cx - pw / 2.0).round() as i32, (cy - ph / 2.0).round() as i32));
-    crate::shape::rounded(&w, 0.0, 0.0, w_css, H, 22.0);
+    crate::shape::rounded(&w, 0.0, 0.0, w_css, h_css, 22.0);
     let _ = w.emit("ck://alttab", Row { items: cells, sel: ses.sel, icons });
     crate::coach::show_quietly(&w);
+    peek(&w, ses);
     if let Ok(h) = w.hwnd() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
         unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
@@ -323,6 +384,7 @@ fn show(app: &AppHandle, ses: &mut Session) {
 
 fn finish(app: &AppHandle, ses: Session, go: bool) {
     ACTIVE.store(false, Ordering::SeqCst);
+    drop_peek();
     if ses.shown {
         if let Some(w) = app.get_webview_window("alttab") {
             let _ = w.hide();
@@ -353,8 +415,8 @@ pub fn pick(index: usize) {
 
 // ------------------------------------------------------------------ the build's own check
 
-/// Is the row's window showing, and is a row up?
-pub fn ci_state() -> (bool, bool) {
+/// Is the row's window showing, is a row up, and is Windows drawing a peek into it?
+pub fn ci_state() -> (bool, bool, bool) {
     let shown = APP.lock().ok().and_then(|a| a.clone()).and_then(|a| a.get_webview_window("alttab")).and_then(|w| w.is_visible().ok()).unwrap_or(false);
-    (shown, ACTIVE.load(Ordering::SeqCst))
+    (shown, ACTIVE.load(Ordering::SeqCst), THUMB.load(Ordering::SeqCst) != 0)
 }
