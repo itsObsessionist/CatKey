@@ -328,7 +328,11 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 .aip { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 .aip::before { content: ''; position: absolute; inset: -30px -18px -16px; pointer-events: none; z-index: -1;
   background: radial-gradient(240px 120px at 18% 0%, color-mix(in srgb, var(--ac) 18%, transparent), transparent 70%), radial-gradient(260px 130px at 85% 10%, rgba(120,110,255,.14), transparent 70%); }
-.ai-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ai-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1.4fr)) repeat(2, minmax(0, .75fr)); gap: 8px; }
+/* the one-step ones (OCR, Files): the icon over its name */
+.ai-act.mini { grid-template-columns: 1fr; grid-template-rows: auto auto; justify-items: center; text-align: center; row-gap: 5px; padding: 9px 6px; }
+.ai-act.mini .ai-ic { grid-row: auto; }
+.ai-act.mini > span:last-child { display: none; }
 .ai-act { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: auto auto; column-gap: 9px; align-items: center; text-align: left; padding: 9px 10px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line);
   transition: background .15s, transform .25s var(--spring), box-shadow .2s; }
 .ai-act:hover { background: var(--s2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 40%, transparent); }

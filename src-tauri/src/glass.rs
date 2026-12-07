@@ -150,6 +150,51 @@ pub async fn glass_grab(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -
     }
 }
 
+/// The screen in a rectangle (physical pixels on the whole desktop), as blue, green, red and
+/// a spare byte per pixel, top row first.
+#[cfg(windows)]
+pub fn screen_bgra(px: i32, py: i32, pw: i32, ph: i32) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+        DIB_RGB_COLORS, SRCCOPY,
+    };
+    if pw < 1 || ph < 1 {
+        return None;
+    }
+    unsafe {
+        let screen = GetDC(std::ptr::null_mut());
+        if screen.is_null() {
+            return None;
+        }
+        let mem = CreateCompatibleDC(screen);
+        let mut bmi: BITMAPINFO = std::mem::zeroed();
+        bmi.bmiHeader = BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: pw,
+            biHeight: -ph,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            ..std::mem::zeroed()
+        };
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let dib = CreateDIBSection(mem, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        if dib.is_null() || bits.is_null() {
+            DeleteDC(mem);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            return None;
+        }
+        let old = SelectObject(mem, dib);
+        BitBlt(mem, 0, 0, pw, ph, screen, px, py, SRCCOPY);
+        let out = std::slice::from_raw_parts(bits as *const u8, (pw * ph * 4) as usize).to_vec();
+        SelectObject(mem, old);
+        DeleteObject(dib);
+        DeleteDC(mem);
+        ReleaseDC(std::ptr::null_mut(), screen);
+        Some(out)
+    }
+}
+
 #[cfg(windows)]
 fn grab(px: i32, py: i32, pw: i32, ph: i32) -> Vec<u8> {
     use windows_sys::Win32::Graphics::Gdi::{

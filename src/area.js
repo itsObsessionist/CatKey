@@ -27,7 +27,20 @@ function rectTo(e) {
   const x = Math.min(from.x, e.clientX), y = Math.min(from.y, e.clientY);
   return { x, y, w: Math.abs(e.clientX - from.x), h: Math.abs(e.clientY - from.y) };
 }
+const shades = ['#s-t', '#s-b', '#s-l', '#s-r'].map((s) => $(s));
+const place = (el, x, y, w, h) => { el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.width = `${Math.max(0, w)}px`; el.style.height = `${Math.max(0, h)}px`; };
+let pending = null;
 function paint(r) {
+  // One paint per frame, however fast the pointer reports.
+  if (!pending) requestAnimationFrame(() => { const q = pending; pending = null; if (q) draw(q); });
+  pending = r;
+}
+function draw(r) {
+  const W = innerWidth, H = innerHeight;
+  place(shades[0], 0, 0, W, r.y);
+  place(shades[1], 0, r.y + r.h, W, H - r.y - r.h);
+  place(shades[2], 0, r.y, r.x, r.h);
+  place(shades[3], r.x + r.w, r.y, W - r.x - r.w, r.h);
   Object.assign(box.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
   box.classList.toggle('low', r.y < 40);
   const k = window.devicePixelRatio || 1;

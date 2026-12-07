@@ -307,7 +307,7 @@ pub fn island_slim() -> bool {
 pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let w = app.get_webview_window("island");
-        let step_aside = what == "shot" || what == "draw" || what == "draw-area" || what == "shot-area" || what == "record-area";
+        let step_aside = what == "shot" || what == "draw" || what == "draw-area" || what == "shot-area" || what == "record-area" || what == "ocr";
         CAPTURE.store(true, Ordering::SeqCst);
         if step_aside {
             if let Some(w) = &w {

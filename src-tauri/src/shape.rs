@@ -264,7 +264,8 @@ mod mac {
             for (w, label, at) in tell {
                 let _ = w.emit_to(label.as_str(), "ck://hover", at);
             }
-            std::thread::sleep(Duration::from_millis(if near { 16 } else { 60 }));
+            // Over a window: about 120 times a second, so the Dock's wave keeps up with the pointer.
+            std::thread::sleep(Duration::from_millis(if near { 8 } else { 33 }));
         }
     }
 }

@@ -313,9 +313,11 @@ function stepWave() {
   const els = [...appsEl.querySelectorAll('.app')];
   const magnify = S.settings.magnify !== false && !S.calm;
   let moving = false;
-  for (const el of els) {
-    const r = el.getBoundingClientRect();
-    const c = vertical() ? r.top + r.height / 2 : r.left + r.width / 2;
+  // Measure every icon first, then change them: measuring after each change made the page
+  // lay itself out again once per icon, every frame (a Mac felt it as lag).
+  const centers = els.map((el) => { const r = el.getBoundingClientRect(); return vertical() ? r.top + r.height / 2 : r.left + r.width / 2; });
+  els.forEach((el, i) => {
+    const c = centers[i];
     let goal = 1;
     if (magnify && wave.x != null) {
       const d = wave.x - c;
@@ -330,7 +332,7 @@ function stepWave() {
     wave.cur.set(key, v);
     el.style.setProperty('--s', v.toFixed(3));
     if (!done) moving = true;
-  }
+  });
   drawSwell(els);
   if (moving) wave.raf = requestAnimationFrame(stepWave);
   // While icons grow, the row grows too: keep how far it can scroll up to date.

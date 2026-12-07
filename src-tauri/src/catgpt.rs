@@ -644,6 +644,42 @@ fn shot_of(area: Option<(i32, i32, i32, i32)>) -> Result<Item, String> {
     }))
 }
 
+/// A screenshot of an area you drag around. On a Mac, macOS's own picker (the crosshair, with
+/// its loupe and sizes); on Windows, Cat Key's. False when it was called off.
+fn shot_area() -> Result<bool, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let path = folder("shots").join(format!("Screenshot {}.jpg", stamp()));
+        let tmp = path.with_extension("pick.png");
+        if !crate::cg::pick_picture(&tmp)? {
+            return Ok(false);
+        }
+        let r = crate::cg::shrink_picture(&tmp, &path, 1920, 82);
+        let _ = std::fs::remove_file(&tmp);
+        let (w, h) = r?;
+        let p = path.to_string_lossy().to_string();
+        add(Item {
+            id: new_id(),
+            kind: "shot".into(),
+            name: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+            bytes: size_of(&p),
+            path: p,
+            added: now_ms() / 1000,
+            w,
+            h,
+            ..Default::default()
+        });
+        Ok(true)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        match pick_area()? {
+            Some(a) => shot_of(Some(a)).map(|_| true),
+            None => Ok(false),
+        }
+    }
+}
+
 fn hide_window(label: &str) {
     if let Some(w) = app().and_then(|a| a.get_webview_window(label)) {
         crate::shape::hide(&w);
@@ -837,10 +873,11 @@ pub fn from_island(what: &str) -> Result<(), String> {
                 record_start()
             }
         }
-        "shot-area" => match pick_area()? {
-            Some(a) => shot_of(Some(a)).map(|_| notify_as("shot", "Screenshot of the area in the basket")),
-            None => Ok(()),
-        },
+        "shot-area" => shot_area().map(|got| {
+            if got {
+                notify_as("shot", "Screenshot of the area in the basket")
+            }
+        }),
         "record-area" => {
             if RECORDING.lock().map(|r| r.is_some()).unwrap_or(false) {
                 return record_stop().map(|_| ());
@@ -850,8 +887,42 @@ pub fn from_island(what: &str) -> Result<(), String> {
                 None => Ok(()),
             }
         }
+        "ocr" => ocr_area(),
         other => Err(format!("CatGPT can't do “{other}” from the island.")),
     }
+}
+
+/// OCR: drag around some text on the screen; the words in it go on the clipboard.
+fn ocr_area() -> Result<(), String> {
+    #[cfg(windows)]
+    let text = {
+        let Some((x, y, w, h)) = pick_area()? else { return Ok(()) };
+        crate::ocr::read_area(x, y, w, h)?
+    };
+    #[cfg(target_os = "macos")]
+    let text = {
+        let tmp = folder("shots").join(format!(".ocr-{}.png", stamp()));
+        let picked = crate::cg::pick_picture(&tmp)?;
+        if !picked {
+            return Ok(());
+        }
+        let t = crate::ocr::read_picture(&tmp);
+        let _ = std::fs::remove_file(&tmp);
+        t?
+    };
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let text = String::new();
+    let text = text.trim().to_string();
+    if text.is_empty() {
+        notify_as("warn", "No text found there");
+        return Ok(());
+    }
+    if !crate::ocr::copy(&text) {
+        return Err("Couldn't put the text on the clipboard.".into());
+    }
+    let words = text.split_whitespace().count();
+    notify_as("paw", &format!("Copied {words} word{}", if words == 1 { "" } else { "s" }));
+    Ok(())
 }
 
 /// A short message from CatGPT: the island says it (growing from the notch and back), and
@@ -1267,11 +1338,7 @@ pub async fn catgpt_shot(area: Option<bool>) -> Result<Option<Item>, String> {
         }
         std::thread::sleep(Duration::from_millis(if hub.is_some() { 320 } else { 170 }));
         let r = if area.unwrap_or(false) {
-            match pick_area() {
-                Ok(Some(a)) => shot_of(Some(a)).map(Some),
-                Ok(None) => Ok(None),
-                Err(e) => Err(e),
-            }
+            shot_area().map(|got| if got { items().into_iter().next() } else { None })
         } else {
             shot_blocking().map(Some)
         };
@@ -1314,6 +1381,10 @@ fn pick_area() -> Result<Option<(i32, i32, i32, i32)>, String> {
     let _ = w.set_size(ms);
     #[cfg(target_os = "macos")]
     crate::cg::float_above_all(&a, &w, 102);
+    // A Mac gives the keys and the first click to the app in front: make that Cat Key, so the
+    // drag starts on the first press and Esc works.
+    #[cfg(target_os = "macos")]
+    crate::mac_switch::raise_prompt(std::process::id() as i32);
     let _ = w.emit("ck://area", WHEEL_SEQ.fetch_add(1, Ordering::SeqCst) + 1);
     let _ = w.show();
     focus_hard(&w);

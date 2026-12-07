@@ -65,6 +65,7 @@ const I = {
   warn: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.1"/>',
   mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   screen: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>',
+  ocr: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8.5 9h7M12 9v6.5"/>',
   area: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" stroke-dasharray="2 2"/>',
   phones: '<path d="M4 15.5v-3.5a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.8"/>',
   spk: '<rect x="6" y="3.5" width="12" height="17" rx="2.5"/><circle cx="12" cy="14.5" r="3"/><circle cx="12" cy="8" r="1.1"/>',
@@ -686,7 +687,7 @@ async function aiDo(what) {
   if (what === 'shot' && area) what = 'shot-area';
   if (what === 'record' && area && !S.ai?.recording) what = 'record-area';
   if (what === 'draw' && area) what = 'draw-area';
-  if (what === 'shot' || what === 'draw' || what.endsWith('-area')) setOpen(false);
+  if (what === 'shot' || what === 'draw' || what === 'ocr' || what.endsWith('-area')) setOpen(false);
   await new Promise((r) => setTimeout(r, what === 'record' ? 0 : 260));
   try {
     await invoke('island_catgpt', { what });
@@ -886,7 +887,7 @@ function aiPane() {
   const info = S.ai || { apps: [], items: [], recording: false };
   const p = cgPrefs();
   const fresh = aiPicked(info).size;
-  const act = (what, label, ic, sub) => h('button', { class: `ai-act${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', onclick: () => aiDo(what) },
+  const act = (what, label, ic, sub) => h('button', { class: `ai-act mini${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', title: sub, onclick: () => aiDo(what) },
     h('span', { class: 'ai-ic', html: icon(ic) }), h('b', { text: label }), h('span', { text: sub }));
   // Screenshot, Draw and Record: the card takes the last kind you picked; inside it, Screen and Area
   // take that kind straight away (and the card remembers it).
@@ -920,6 +921,7 @@ function aiPane() {
       act2('shot', 'Screenshot', 'camera'),
       act2('draw', 'Draw', 'pen'),
       act2('record', 'Record', 'rec'),
+      act('ocr', 'OCR', 'ocr', 'Copy text'),
       act('files', 'Files', 'files', 'Add some')),
     aiRecent(info),
     h('div', { class: 'ai-row' }, ask, split),

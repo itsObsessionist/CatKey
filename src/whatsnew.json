@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.21.2",
+  "date": "2026-12-07",
+  "lines": [
+   "OCR on the island: drag around text and it's copied",
+   "The Mac Dock's wave keeps up with the pointer",
+   "Mac: area screenshots use macOS's own crosshair",
+   "Mac: recordings and the area picker no longer stutter"
+  ]
+ },
+ {
   "version": "2.21.1",
   "date": "2026-12-07",
   "lines": [

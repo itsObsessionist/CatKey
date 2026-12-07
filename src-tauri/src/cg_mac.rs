@@ -160,6 +160,23 @@ pub fn screenshot_area(out: &Path, max_w: u32, quality: u8, area: Option<(i32, i
     r
 }
 
+/// macOS's own area picker (the crosshair): the picture lands in `out` (PNG). False when it
+/// was called off with Esc.
+pub fn pick_picture(out: &Path) -> Result<bool, String> {
+    if !can_record() {
+        ask_for_screen();
+        return Err(NEEDS_PERMISSION.into());
+    }
+    let o = out.to_string_lossy().to_string();
+    let _ = Command::new("/usr/sbin/screencapture").args(["-i", "-s", "-x", "-t", "png", &o]).stdin(Stdio::null()).status().map_err(|e| format!("screencapture: {e}"))?;
+    Ok(out.exists() && std::fs::metadata(out).map(|m| m.len() > 0).unwrap_or(false))
+}
+
+/// A picture made small, as a JPEG. Returns (width, height).
+pub fn shrink_picture(src: &Path, out: &Path, max_w: u32, quality: u8) -> Result<(u32, u32), String> {
+    shrink(src, out, max_w, quality)
+}
+
 pub const NEEDS_PERMISSION: &str = "macOS needs your OK to see the screen. System Settings is open at Screen & System Audio Recording: switch Cat Key on, let macOS reopen it, and try again.";
 
 // ------------------------------------------------------------------ light screen recording
@@ -236,20 +253,22 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
     let stills = std::thread::spawn(move || {
         let mut out = Vec::new();
         let start = Instant::now();
-        let mut next = Duration::from_millis(600);
+        let mut next = Duration::from_millis(1500);
         while !stop2.load(Ordering::SeqCst) && out.len() < 40 {
             if start.elapsed() >= next {
                 let full = dir.join(format!("still{:02}.jpg", out.len() + 1));
                 let p = dir.join(format!("frame{:02}.jpg", out.len() + 1));
                 let f = full.to_string_lossy().to_string();
-                let mut a: Vec<&str> = vec!["-x", "-C", "-t", "jpg"];
+                // A still beside the recording: quietly, at low priority, so the recording
+                // itself never stutters for it.
+                let mut a: Vec<&str> = vec!["-n", "15", "/usr/sbin/screencapture", "-x", "-t", "jpg"];
                 a.extend(num.iter().map(|s| s.as_str()));
                 a.push(&f);
-                if run("/usr/sbin/screencapture", &a).is_ok() && shrink(&full, &p, 1600, 72).is_ok() {
+                if run("/usr/bin/nice", &a).is_ok() && shrink(&full, &p, 1600, 72).is_ok() {
                     out.push(p.to_string_lossy().to_string());
                 }
                 let _ = std::fs::remove_file(&full);
-                next += Duration::from_secs(3);
+                next += Duration::from_secs(5);
             }
             std::thread::sleep(Duration::from_millis(150));
         }

@@ -1,7 +1,17 @@
-## Cat Key 2.21.1: real liquid glass on the island and the taskbar, and the cat is whole again
+## Cat Key 2.21.2: OCR on the island, and a smoother Mac
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **OCR** on the island's CatGPT card. Press it, drag around any text on the screen, and the words are on your clipboard, ready to paste. The reading happens on your computer, by the system's own text recognition (Windows' OCR, or macOS's Vision); nothing is sent anywhere.
+
+**Fixed**
+- **The Mac Dock's wave keeps up with the pointer.** Cat Key watches the pointer twice as often over the Dock, and the wave no longer makes the page lay itself out again for every icon on every frame.
+- **Capturing an area on a Mac** uses macOS's own crosshair (with its loupe and sizes), smooth and instant.
+- **Picking an area to record** is quicker to draw on big screens, and on a Mac the first press starts the drag and Esc works straight away.
+- **Recordings on a Mac don't stutter**: the stills taken beside them for the AI come less often and at low priority.
+
+### Also in 2.21.1: real liquid glass on the island and the taskbar, and the cat is whole again
 **New**
 - **Liquid glass you can see through** (Appearance › Background › Liquid glass, Windows). The island and the taskbar now show the screen just behind them, softly blurred, its colours lifted and bent at the rim the way thick glass bends what's behind it, with a lit edge and a breath of your cat's colour. The taskbar, its swell and the curved corners at the screen's edge are one piece of glass with one rim. To read the screen behind themselves without seeing themselves, the island and the taskbar stay out of screenshots, recordings and screen sharing while Liquid glass is on. On a Mac they are smoky glass for now.
 

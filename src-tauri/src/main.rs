@@ -45,6 +45,7 @@ mod perms;
 mod nap;
 mod switcher;
 mod glass;
+mod ocr;
 #[cfg(windows)]
 mod alttab;
 #[cfg(windows)]

@@ -3,7 +3,11 @@
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; cursor: crosshair; user-select: none; -webkit-user-select: none; font-family: Geist, system-ui, sans-serif; }
 #dim { position: fixed; inset: 0; background: rgba(4, 4, 8, .42); transition: opacity .12s; }
 body.drag #dim { opacity: 0; }
-#box { position: fixed; border: 1.5px solid var(--ac); border-radius: 3px; box-shadow: 0 0 0 100vmax rgba(4, 4, 8, .42), 0 0 22px color-mix(in srgb, var(--ac) 45%, transparent); pointer-events: none; }
+/* While dragging: four plain panels dim around the box (cheap to move, even on a big
+   Retina screen; a huge shadow round the box had to be repainted on every move). */
+.shade { position: fixed; left: 0; top: 0; width: 0; height: 0; background: rgba(4, 4, 8, .42); display: none; pointer-events: none; }
+body.drag .shade { display: block; }
+#box { position: fixed; border: 1.5px solid var(--ac); border-radius: 3px; pointer-events: none; }
 #box::before, #box::after { content: ''; position: absolute; width: 10px; height: 10px; border: 2.5px solid var(--ac); }
 #box::before { left: -5px; top: -5px; border-right: 0; border-bottom: 0; border-radius: 4px 0 0 0; }
 #box::after { right: -5px; bottom: -5px; border-left: 0; border-top: 0; border-radius: 0 0 4px 0; }
