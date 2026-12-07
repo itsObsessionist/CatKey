@@ -97,3 +97,112 @@ pub fn glass_here(window: WebviewWindow, on: bool, radius: Option<f64>, still: O
     }
     ok
 }
+
+// ---------------------------------------------------------------------- live glass
+// The island and the Cat Taskbar cut their windows to their outline, so Windows' own blur
+// can't sit behind them (it fills the whole window box). They draw their glass themselves:
+// they keep their own window out of screen capture, read the bit of screen just behind
+// them a couple of dozen times a second, and blur and bend it in the page. The cost: while
+// Liquid glass is on, they don't show in screenshots, recordings or screen sharing.
+
+/// Keep this window out of screenshots, recordings and screen sharing (`on`), or not. Also
+/// what lets it read the screen behind itself without seeing itself. True if Windows agreed.
+#[tauri::command]
+pub fn glass_hide_from_capture(window: WebviewWindow, on: bool) -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::SetWindowDisplayAffinity;
+        let Ok(h) = window.hwnd() else { return false };
+        // WDA_EXCLUDEFROMCAPTURE (Windows 10 2004 and later); WDA_NONE
+        let ok = unsafe { SetWindowDisplayAffinity(h.0 as _, if on { 0x11 } else { 0 }) } != 0;
+        static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if on && !SAID.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            crate::log(&format!("glass: {} reads the screen behind it ({})", window.label(), if ok { "kept out of capture" } else { "Windows refused: smoky glass instead" }));
+        }
+        ok
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, on);
+        false
+    }
+}
+
+/// The screen just behind a part of this window, at half size: `x`, `y`, `w`, `h` in the
+/// page's pixels from the window's top-left corner. Answers 8 bytes (width and height,
+/// little-endian) and then the pixels, red, green, blue and alpha.
+#[tauri::command]
+pub async fn glass_grab(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> tauri::ipc::Response {
+    #[cfg(windows)]
+    {
+        let sf = window.scale_factor().unwrap_or(1.0);
+        let Ok(at) = window.inner_position() else { return tauri::ipc::Response::new(vec![0; 8]) };
+        let px = at.x + (x * sf).round() as i32;
+        let py = at.y + (y * sf).round() as i32;
+        let pw = ((w * sf).round() as i32).clamp(2, 4096) & !1;
+        let ph = ((h * sf).round() as i32).clamp(2, 2048) & !1;
+        tauri::ipc::Response::new(grab(px, py, pw, ph))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, x, y, w, h);
+        tauri::ipc::Response::new(vec![0; 8])
+    }
+}
+
+#[cfg(windows)]
+fn grab(px: i32, py: i32, pw: i32, ph: i32) -> Vec<u8> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+        DIB_RGB_COLORS, SRCCOPY,
+    };
+    let (ow, oh) = (pw / 2, ph / 2);
+    let mut out = Vec::with_capacity(8 + (ow * oh * 4) as usize);
+    out.extend_from_slice(&(ow as u32).to_le_bytes());
+    out.extend_from_slice(&(oh as u32).to_le_bytes());
+    unsafe {
+        let screen = GetDC(std::ptr::null_mut());
+        if screen.is_null() {
+            return vec![0; 8];
+        }
+        let mem = CreateCompatibleDC(screen);
+        let mut bmi: BITMAPINFO = std::mem::zeroed();
+        bmi.bmiHeader = BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: pw,
+            biHeight: -ph,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            ..std::mem::zeroed()
+        };
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let dib = CreateDIBSection(mem, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        if dib.is_null() || bits.is_null() {
+            DeleteDC(mem);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            return vec![0; 8];
+        }
+        let old = SelectObject(mem, dib);
+        BitBlt(mem, 0, 0, pw, ph, screen, px, py, SRCCOPY);
+        let src = std::slice::from_raw_parts(bits as *const u8, (pw * ph * 4) as usize);
+        // Half size: each pixel the average of four (blue, green, red in; red, green, blue out).
+        let row = (pw * 4) as usize;
+        for y in 0..oh as usize {
+            for x in 0..ow as usize {
+                let i = (2 * y) * row + (2 * x) * 4;
+                let j = i + row;
+                for c in [2usize, 1, 0] {
+                    let s = src[i + c] as u32 + src[i + 4 + c] as u32 + src[j + c] as u32 + src[j + 4 + c] as u32;
+                    out.push((s / 4) as u8);
+                }
+                out.push(255);
+            }
+        }
+        SelectObject(mem, old);
+        DeleteObject(dib);
+        DeleteDC(mem);
+        ReleaseDC(std::ptr::null_mut(), screen);
+    }
+    out
+}

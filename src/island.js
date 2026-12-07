@@ -5,7 +5,7 @@
 // the music and runs the shelf; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
-import { glassLook } from './glass.js';
+import { glassLook, liveGlass } from './glass.js';
 import { macHover } from './machover.js';
 import { furOf, lum } from './fur.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
@@ -127,8 +127,18 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 // The app also says so straight away when your cat or its colour changes (a window that's
 // hidden can miss the storage event), and a window that comes up checks again.
 window.__TAURI__?.event.listen('ck://look', () => dress());
-// Liquid glass (Appearance → Background): the island paints its glass itself.
-glassLook();
+// Liquid glass (Appearance → Background): the screen behind the island, blurred and bent at
+// its rim (Windows); smoky glass where that can't be.
+const LG_PAD = 24;
+const lgBody = document.getElementById('body');
+const lg = liveGlass(document.getElementById('lg'), () => {
+  const r = lgBody.getBoundingClientRect();
+  if (r.width < 4) return null;
+  const notch = document.getElementById('isl')?.classList.contains('notch');
+  return { x: r.left - LG_PAD, y: r.top - LG_PAD, w: r.width + 2 * LG_PAD, h: r.height + 2 * LG_PAD, pad: LG_PAD,
+    r: parseFloat(getComputedStyle(lgBody).borderBottomLeftRadius) || 16, flat: notch ? 'top' : null };
+});
+glassLook((live) => lg.set(live));
 
 // ------------------------------------------------------------------ open and close
 

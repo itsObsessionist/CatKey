@@ -668,6 +668,8 @@ pub fn run(args: Vec<String>) {
             crate::commands::read_clipboard,
             crate::commands::own_keys,
             crate::glass::glass_here,
+            crate::glass::glass_grab,
+            crate::glass::glass_hide_from_capture,
             crate::commands::focus_window,
             crate::commands::set_tracked,
             crate::commands::tracked_counts,

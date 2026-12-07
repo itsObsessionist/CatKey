@@ -1,13 +1,12 @@
-## Cat Key 2.21.1: real liquid glass under the taskbar, and the cat is whole again
+## Cat Key 2.21.1: real liquid glass on the island and the taskbar, and the cat is whole again
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
 **New**
-- **The taskbar's Liquid glass is real glass now.** Behind the taskbar there is only ever your desktop, and Cat Key draws your desktop (the live wallpaper). So the wallpaper itself bends its picture under the bar's exact outline, the way a thick glass lens does: clear in the middle, pulled inward at the rim, a touch of colour and blur. The bar, its swell and the fillets at the edge are one piece of glass with one lit rim. Without the live wallpaper on, the taskbar is smoky glass instead.
-- **The island's glass is smoky glass with lit edges**, since it sits over your windows.
+- **Liquid glass you can see through** (Appearance › Background › Liquid glass, Windows). The island and the taskbar now show the screen just behind them, softly blurred, its colours lifted and bent at the rim the way thick glass bends what's behind it, with a lit edge and a breath of your cat's colour. The taskbar, its swell and the curved corners at the screen's edge are one piece of glass with one rim. To read the screen behind themselves without seeing themselves, the island and the taskbar stay out of screenshots, recordings and screen sharing while Liquid glass is on. On a Mac they are smoky glass for now.
 
 **Fixed**
-- **No more blurred box over the desktop.** 2.21.0 asked Windows to blur behind the island and the taskbar, and Windows blurred their whole window box, not just what they show. They don't ask for that any more.
+- **No more blurred box over the desktop.** 2.21.0 asked Windows to blur behind the island and the taskbar, and Windows blurred their whole window box, not just what they show. They draw their own glass now.
 - **The cat's ears and tail are back** on the taskbar, the tail on the right where it belongs (2.21.0 pulled them into the row of icons).
 - **A clicked app shakes where it stands** instead of jumping up and down.
 

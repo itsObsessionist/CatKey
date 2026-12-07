@@ -5,7 +5,7 @@
 // and clips the window to the bar; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
-import { glassLook } from './glass.js';
+import { glassLook, liveGlass } from './glass.js';
 import { macHover } from './machover.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
@@ -750,29 +750,21 @@ boot();
 if (MOCK) window.__dock = { S, take, render, renderTiles, renderSys, openMenu, openList, openTray, wave, kickWave, setHover, scroll, scrollTo, fitApps };
 
 // ------------------------------------------------------------------ Liquid glass under the bar
-// Behind the taskbar there is only ever the desktop, and Cat Key draws the desktop (the live
-// wallpaper). So with Liquid glass on, the wallpaper itself bends and lights the picture
-// under the bar's exact outline (its corners, the swell, the fillets at the edge), the way
-// a lens would: real refraction, not a blur over the screen. This page sends that outline,
-// in screen coordinates, whenever it changes; the bar then only paints its rims and sheen.
-// Without the wallpaper on, the bar falls back to smoky glass it paints itself.
+// With Liquid glass on (Windows), the bar, its swell and the fillets at the edge are one piece
+// of glass: the screen just behind them, blurred and bent at the rim (glass.js), cut to their
+// one outline, with one lit rim round it. This keeps that outline, the picture's place and
+// the rim in step with the bar as it moves.
 const rimPath = document.querySelector('#rim path');
-// (the page preview collects what it would send)
-const ugEmit = (n, p) => (T ? T.event.emit(n, p) : Promise.resolve((window.__emits ||= []).push([n, p])));
+const lgCanvas = document.getElementById('lg');
+const LG_PAD = 24;
 const under = {
-  wall: false, last: '', until: 0, raf: 0, asked: 0,
-  on() { return document.documentElement.classList.contains('glassy') && this.wall && !(S.tucked && !S.hover); },
-  check() {
-    if (!T) return;
-    if (!document.documentElement.classList.contains('glassy')) { this.set(false); return; }
-    this.asked = Date.now();
-    ugEmit('ck://under-ask', null).catch(() => {});
-    setTimeout(() => { if (Date.now() - this.asked >= 1400 && this.wall && !this.heard) this.set(false); this.heard = false; }, 1500);
-  },
-  set(wall) {
-    this.wall = wall;
-    document.documentElement.classList.toggle('under', this.on());
+  live: false, last: '', until: 0, raf: 0, box: null,
+  on() { return this.live && !(S.tucked && !S.hover); },
+  check() {},
+  set(live) {
+    this.live = live;
     this.last = '';
+    lgGlass.set(live);
     this.kick();
   },
   kick(ms = 900) {
@@ -785,13 +777,9 @@ const under = {
     if (performance.now() < this.until) this.raf = requestAnimationFrame(() => this.step());
   },
   send() {
-    if (!T && !window.__underTest) return;
     const on = this.on();
     document.documentElement.classList.toggle('under', on);
-    if (!on) {
-      if (this.last !== 'off') { this.last = 'off'; ugEmit('ck://under', { on: false }).catch(() => {}); }
-      return;
-    }
+    if (!on) { this.box = null; return; }
     const b = bar.getBoundingClientRect();
     if (b.width < 4) return;
     const edge = S.settings.edge || 'bottom';
@@ -827,23 +815,21 @@ const under = {
     }
     d += ` L${f(L)},${f(Tp + c.tl)} A${c.tl} ${c.tl} 0 0 1 ${f(L + c.tl)},${f(Tp)} Z`;
     rimPath.setAttribute('d', d);
-    const ox = window.screenX, oy = window.screenY;
-    const box = { x: ox + left, y: oy + top, w: right - left, h: B - top };
-    // the outline relative to that box
-    const local = d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => `${f(+x - left)},${f(+y - top)}`);
+    // The picture's place: the outline's box and a margin for the blur to fade in.
+    const box = { x: left - LG_PAD, y: top - LG_PAD, w: right - left + 2 * LG_PAD, h: B - top + 2 * LG_PAD, pad: LG_PAD, r: R, flat: sq || null };
+    const local = d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => `${f(+x - box.x)},${f(+y - box.y)}`);
     const key = `${f(box.x)},${f(box.y)},${f(box.w)},${f(box.h)}|${local}`;
+    this.box = box;
     if (key === this.last) return;
     this.last = key;
-    ugEmit('ck://under', { on: true, ...box, path: local,
-      lens: { x: L - left, y: Tp - top, w: b.width, h: b.height, r: R, flat: sq || null } }).catch(() => {});
+    Object.assign(lgCanvas.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, clipPath: `path('${local}')` });
   },
 };
-listen('ck://under-ready', (e) => { under.heard = true; if (!!e.payload !== under.wall) under.set(!!e.payload); });
 window.addEventListener('resize', () => under.kick());
 bar.addEventListener('transitionend', () => under.kick(300));
-setInterval(() => { if (under.wall || document.documentElement.classList.contains('glassy')) under.kick(50); }, 1500);
-setInterval(() => under.check(), 6000);
+setInterval(() => { if (under.live) under.kick(50); }, 1500);
+const lgGlass = liveGlass(lgCanvas, () => under.box);
 // Liquid glass (Appearance → Background) turns the glass under the bar on and off.
-glassLook(() => under.check());
+glassLook((live) => under.set(live));
 function underKick() { try { under.kick(); } catch { /* not set up yet */ } }
 if (MOCK) window.__dock.under = under;

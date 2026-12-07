@@ -729,3 +729,20 @@ html.glassy .isl.open .body { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18),
 html.glassy .isl.notch.open .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.18), inset 0 -1.5px 0 rgba(255,255,255,.32), inset 0 -4px 8px -4px color-mix(in srgb, var(--ac) 60%, transparent), 0 0 70px -30px var(--glow); }
 /* the ears and tail are glass too; their inner ear and tail tip keep the cat's colour */
 html.glassy .ear .o { fill: var(--bg); stroke: rgba(255,255,255,.26); }
+/* live glass (Windows): the screen behind, blurred and bent at the rim. Over it a light tint,
+   the sheen and the lit rim (the body's own background and rim would sit under the picture). */
+.lg, .lg-tint { position: absolute; z-index: -1; display: none; pointer-events: none; }
+.lg { left: -24px; top: -24px; width: calc(100% + 48px); height: calc(100% + 48px); }
+.lg-tint { inset: 0; border-radius: inherit; }
+html.glass-live .lg.lg-on, html.glass-live .lg.lg-on + .lg-tint { display: block; }
+html.glass-live .body { isolation: isolate; background: rgba(12,12,20,.55); }
+html.glass-live .lg-tint {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 32%, rgba(255,255,255,0) 58%),
+    radial-gradient(140% 90% at 50% 130%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 60%),
+    rgba(10,10,18,.22);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 color-mix(in srgb, var(--ac) 50%, transparent); }
+html.glass-live .isl.notch .lg-tint { box-shadow: inset 1px 0 0 rgba(255,255,255,.2), inset -1px 0 0 rgba(255,255,255,.2), inset 0 -1.5px 0 rgba(255,255,255,.38), inset 0 -4px 8px -4px color-mix(in srgb, var(--ac) 60%, transparent); }
+html.glass-live .sh path { fill: rgba(12,12,20,.62); }
+html.glass-live .ear .o { fill: rgba(12,12,20,.5); }
+html.glass-live .tail .tl { stroke: rgba(12,12,20,.6); }
