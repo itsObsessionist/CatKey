@@ -91,17 +91,6 @@ function run(argv) {
 
 /// Put the words on the clipboard. True when it worked.
 pub fn copy(text: &str) -> bool {
-    #[cfg(windows)]
-    {
-        crate::win::clipboard_write_text(text)
-    }
-    #[cfg(target_os = "macos")]
-    {
-        crate::macos::clipboard_write_text(text)
-    }
-    #[cfg(not(any(windows, target_os = "macos")))]
-    {
-        let _ = text;
-        false
-    }
+    // (On a Mac, macos.rs is the `win` module: the same name on both.)
+    crate::win::clipboard_write_text(text)
 }
