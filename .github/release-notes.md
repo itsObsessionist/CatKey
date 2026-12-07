@@ -11,6 +11,7 @@
 - **Click a bubble and the window comes back where it was, at its size**, or next to the bubble on the side with the most room (smaller if that side is short, so it never covers the bubble): your pick in Settings › Drift › Clicking a bubble. Right-click a bubble for the other one.
 - **Bubbles float over everything**, other always-on-top windows too.
 - **Open the app any other way and its bubble goes by itself**: the taskbar or Alt+Tab on Windows (a window in a bubble keeps its taskbar button now), the Dock or Cmd+Tab on a Mac, Cat Key's switcher, or the app itself.
+- **A new install starts with the live cat wallpaper**, synced with your cat, **and the typing sounds off** (the copy and paste clicks stay on). Already set up? Nothing changes.
 - **Drift is marked Beta** while it settles in. Every release is now checked on Windows for each Drift step: into a bubble, back where it was, next to the bubble, from the Drift button, and gone when the window's opened another way.
 
 ### Also in 2.19.6: Drift you can find, and a line on every page
