@@ -42,6 +42,9 @@ static TX: Mutex<Option<Sender<Msg>>> = Mutex::new(None);
 
 enum Msg {
     Step(i32),
+    /// A touchpad swipe (through its two shortcuts): a step with no Alt held, so the row
+    /// switches by itself a moment after the last swipe.
+    Swipe(i32),
     Commit,
     Cancel,
     Pick(usize),
@@ -143,6 +146,7 @@ pub fn start(app: &AppHandle, on: bool, peek: bool, glass: bool) {
     let (tx, rx) = channel::<Msg>();
     *TX.lock().unwrap() = Some(tx);
     ON.store(on, Ordering::SeqCst);
+    swipe_keys();
     let app = app.clone();
     std::thread::Builder::new()
         .name("catkey-alttab".into())
@@ -152,6 +156,31 @@ pub fn start(app: &AppHandle, on: bool, peek: bool, glass: bool) {
                 build(&app);
             }
             worker(app, rx);
+        })
+        .ok();
+}
+
+/// The two shortcuts a touchpad swipe can press (Windows' touchpad settings let a
+/// three-finger swipe press a shortcut): Ctrl+Alt+Shift+F11 is the window before,
+/// Ctrl+Alt+Shift+F12 the next one. Registered with Windows, so they work whoever types them.
+fn swipe_keys() {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_SHIFT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+    std::thread::Builder::new()
+        .name("catkey-swipe".into())
+        .spawn(|| unsafe {
+            let mods = MOD_CONTROL | MOD_ALT | MOD_SHIFT;
+            let a = RegisterHotKey(std::ptr::null_mut(), 1, mods, 0x7A) != 0;
+            let b = RegisterHotKey(std::ptr::null_mut(), 2, mods, 0x7B) != 0;
+            if !(a && b) {
+                crate::log("alt+tab: another program has Ctrl+Alt+Shift+F11 or F12; a touchpad swipe can't use the row");
+            }
+            let mut m: MSG = std::mem::zeroed();
+            while GetMessageW(&mut m, std::ptr::null_mut(), 0, 0) > 0 {
+                if m.message == WM_HOTKEY && ON.load(Ordering::Relaxed) {
+                    send(Msg::Swipe(if m.wParam == 1 { -1 } else { 1 }));
+                }
+            }
         })
         .ok();
 }
@@ -233,6 +262,8 @@ struct Session {
     sel: usize,
     began: Instant,
     shown: bool,
+    /// Started by a swipe: when the last swipe was (no Alt is held to let go of).
+    swiped: Option<Instant>,
     /// The row's width (CSS pixels) and the screen's scale, for placing the peek.
     w_css: f64,
     k: f64,
@@ -291,6 +322,14 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
         // hook never saw must not leave the row hanging), and show the row once the hold is
         // long enough to be a look and not a quick flip.
         let msg = if s.is_some() { rx.recv_timeout(Duration::from_millis(40)).ok() } else { rx.recv().ok() };
+        // A swipe is a step that carries its own letting-go.
+        let (msg, swipe) = match msg {
+            Some(Msg::Swipe(d)) => {
+                ACTIVE.store(true, Ordering::SeqCst);
+                (Some(Msg::Step(d)), true)
+            }
+            m => (m, false),
+        };
         match msg {
             Some(Msg::Step(d)) => match s.as_mut() {
                 None => {
@@ -304,7 +343,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     let from = items.iter().position(|i| i.front).map(|i| i as i32).unwrap_or(-1);
                     let sel = if from < 0 { if d > 0 { 0 } else { n - 1 } } else { (from + d).rem_euclid(n) };
                     alt_gone = 0;
-                    let mut ses = Session { items, sel: sel as usize, began: Instant::now(), shown: false, w_css: 0.0, k: 1.0 };
+                    let mut ses = Session { items, sel: sel as usize, began: Instant::now(), shown: false, swiped: swipe.then(Instant::now), w_css: 0.0, k: 1.0 };
                     // Up at once: a wait before it shows reads as lag.
                     show(&app, &mut ses);
                     s = Some(ses);
@@ -312,6 +351,9 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                 Some(ses) => {
                     let n = ses.items.len() as i32;
                     ses.sel = (ses.sel as i32 + d).rem_euclid(n) as usize;
+                    if swipe {
+                        ses.swiped = Some(Instant::now());
+                    }
                     if ses.shown {
                         let _ = app.emit_to("alttab", "ck://alttab-sel", ses.sel);
                         if PEEK_ON.load(Ordering::SeqCst) {
@@ -325,6 +367,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     }
                 }
             },
+            Some(Msg::Swipe(_)) => {}
             Some(Msg::Pick(i)) => {
                 if let Some(mut ses) = s.take() {
                     if i < ses.items.len() {
@@ -347,6 +390,15 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
             }
             None => {
                 let Some(ses) = s.as_mut() else { continue };
+                if let Some(at) = ses.swiped {
+                    // Swiped there: go, once the fingers have been still for a moment.
+                    if at.elapsed() > Duration::from_millis(650) {
+                        if let Some(ses) = s.take() {
+                            finish(&app, ses, true);
+                        }
+                    }
+                    continue;
+                }
                 if alt_held() {
                     alt_gone = 0;
                 } else {

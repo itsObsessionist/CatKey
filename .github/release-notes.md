@@ -1,4 +1,4 @@
-## Cat Key 2.19.11: Alt+Tab comes up at once, with or without the peek, and a glass row (Windows)
+## Cat Key 2.19.12: Alt+Tab at once, with or without the peek, a glass row, and touchpad swipes (Windows)
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
@@ -7,6 +7,7 @@
 - **The peek is yours to turn off**: Settings › App Switcher › A peek of the window. Off, the row is only the icons and the name.
 
 **New**
+- **Swipe through the row on a touchpad.** Windows' own three-finger swipe opens Windows' switcher, and nothing can take that over; but Windows lets a swipe press a shortcut. In Windows' touchpad settings › Advanced gestures, set three-finger swipe left to Ctrl+Alt+Shift+F11 and right to Ctrl+Alt+Shift+F12 (Settings › App Switcher has the button). Each swipe moves along Cat Key's row; hold still a moment and it switches.
 - **Glass row** (off unless you turn it on): Settings › App Switcher › Glass row. The row becomes a sheet of frosted glass, your screen showing through it, blurred. It makes the graphics card work a little harder while the row is up, and needs "Transparency effects" on in Windows.
 
 ### Also in 2.19.10: Cat Key's own Alt+Tab, one small row with a live peek (Windows)

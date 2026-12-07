@@ -1,11 +1,12 @@
 [
  {
-  "version": "2.19.11",
+  "version": "2.19.12",
   "date": "2026-12-07",
   "lines": [
    "The Alt+Tab row comes up the moment you press Tab (Windows)",
    "Turn its peek off in Settings › App Switcher",
-   "New: a glass row, your screen blurred behind it (off unless you turn it on)"
+   "New: a glass row, your screen blurred behind it (off unless you turn it on)",
+   "Swipe through the row on a touchpad (set the swipe's shortcut in Windows)"
   ]
  },
  {

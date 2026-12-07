@@ -2128,6 +2128,18 @@ fn ci_clicks() {
                     crate::log(&format!("catgpt: clicks: alt+tab: with a peek {peek}"));
                     crate::log(&format!("catgpt: clicks: alt+tab: the last row {}", crate::alttab::ci_last()));
                     crate::log(&format!("catgpt: clicks: alt+tab: switched back {}", after == key && !row_after && !up_after));
+                    // A touchpad swipe (the shortcut it presses): the row comes up, and switches by
+                    // itself once the fingers are still.
+                    for (vk, up) in [(0xA2, false), (0xA4, false), (0xA0, false), (0x7B, false), (0x7B, true), (0xA0, true), (0xA4, true), (0xA2, true)] {
+                        real(vk, up);
+                    }
+                    wait(350);
+                    let (row, up, _) = crate::alttab::ci_state();
+                    wait(1500);
+                    let now = ci_front().map(|f| f.0).unwrap_or(0);
+                    let (row_after, _, _) = crate::alttab::ci_state();
+                    crate::log(&format!("catgpt: clicks: alt+tab: a swipe: the row showing {row} (up {up}), then showing {row_after}, in front {}; the last row {}", crate::win::front_window(), crate::alttab::ci_last()));
+                    crate::log(&format!("catgpt: clicks: alt+tab: a swipe switches {}", row && !row_after && now == before && now != key));
                     let _ = other.kill();
                     wait(400);
                 }
