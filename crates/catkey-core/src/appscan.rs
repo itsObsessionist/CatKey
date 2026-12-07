@@ -26,6 +26,23 @@ pub fn skip_folder(name: &str) -> bool {
     SKIP_FOLDERS.contains(&name.trim().to_lowercase().as_str())
 }
 
+/// Is this Start-menu name something other than an app (an uninstaller, a read-me, a website…)?
+pub fn skip_name(name: &str) -> bool {
+    let lname = name.trim().to_lowercase();
+    lname.is_empty() || SKIP_PHRASES.iter().any(|p| lname.contains(p)) || lname.split(|c: char| !c.is_alphanumeric()).any(|w| SKIP_WORDS.contains(&w))
+}
+
+/// Is this entry of Windows' Apps folder (its ID) an app, and not a document or a web link
+/// that an installer put in the Start menu?
+pub fn app_id_is_app(id: &str) -> bool {
+    let l = id.trim().to_lowercase();
+    !(l.is_empty()
+        || l.starts_with("http://")
+        || l.starts_with("https://")
+        || [".url", ".chm", ".txt", ".htm", ".html", ".pdf", ".rtf", ".ini", ".log", ".bat", ".cmd", ".msc"].iter().any(|e| l.ends_with(e))
+        || SKIP_EXES.iter().any(|e| l.ends_with(&format!("\\{e}"))))
+}
+
 /// A shortcut's name, target and arguments → the app's name and exe (lower case), or `None`
 /// when it isn't an app (an uninstaller, a help file, a web link…).
 pub fn from_shortcut(name: &str, target: &str, args: &str) -> Option<(String, String)> {
@@ -67,6 +84,18 @@ fn squirrel_exe(args: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_apps_folder_keeps_apps_and_drops_the_rest() {
+        assert!(app_id_is_app("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+        assert!(app_id_is_app("{6D809377-6AF0-444B-8957-A3773F02200E}\\NotchPixel\\NotchPixel.exe"));
+        assert!(app_id_is_app("com.squirrel.Discord.Discord"));
+        assert!(!app_id_is_app("{6D809377-6AF0-444B-8957-A3773F02200E}\\Thing\\unins000.exe"));
+        assert!(!app_id_is_app("C:\\Program Files\\Thing\\Read me.txt"));
+        assert!(!app_id_is_app("https://example.com/"));
+        assert!(skip_name("Uninstall Thing"));
+        assert!(!skip_name("Media Player"));
+    }
 
     #[test]
     fn apps_are_kept_with_their_exe() {

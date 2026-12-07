@@ -432,6 +432,19 @@ pub fn icon_data_url(path: &str) -> Option<String> {
     if path.is_empty() || path.contains("://") {
         return None;
     }
+    // An app from Windows' own list (a Store app, say): the icon Start shows for it.
+    if path.to_lowercase().starts_with("shell:") {
+        use windows::core::HSTRING;
+        use windows::Win32::Foundation::SIZE;
+        use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY};
+        return unsafe {
+            let item: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path.as_str()), None).ok()?;
+            let bmp = item.GetImage(SIZE { cx: 48, cy: 48 }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK).ok()?;
+            let png = hbitmap_to_png(bmp.0 as HBITMAP);
+            DeleteObject(bmp.0 as _);
+            png.map(|b| format!("data:image/png;base64,{}", base64(&b)))
+        };
+    }
     unsafe {
         let w = wide(&path);
         let mut large: HICON = null_mut();
@@ -2002,6 +2015,25 @@ pub fn tap_key(vk: u16, extended: bool) {
     let keys = [key(false), key(true)];
     unsafe {
         SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32);
+    }
+}
+
+/// Type text into whatever has the keyboard (marked as ours, so the hook lets it through).
+pub fn type_text(text: &str) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE};
+    let mut keys: Vec<INPUT> = Vec::new();
+    for unit in text.encode_utf16() {
+        for up in [false, true] {
+            keys.push(INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: 0, wScan: unit, dwFlags: KEYEVENTF_UNICODE | if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: crate::hook::MARK } },
+            });
+        }
+    }
+    if !keys.is_empty() {
+        unsafe {
+            SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32);
+        }
     }
 }
 

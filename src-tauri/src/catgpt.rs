@@ -1888,6 +1888,13 @@ pub fn ci_test() {
     std::thread::sleep(Duration::from_secs(3));
     colour("catstart");
     ci_picture("catstart");
+    // Cat Start knows every app Windows' own Start lists (Store apps too), with their icons.
+    #[cfg(windows)]
+    {
+        let (all, own, sample, icon) = crate::catstart::ci_apps();
+        crate::log(&format!("catgpt: clicks: cat start has {all} apps, {own} of them from Windows' own list (like {sample}, icon {icon})"));
+        crate::log(&format!("catgpt: clicks: cat start lists Windows' own apps {}", own > 0 && icon));
+    }
     if let Some(a) = app() {
         crate::catstart::catstart_hide(a.clone());
         crate::finder::open(&a, None);

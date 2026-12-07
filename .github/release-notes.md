@@ -1,7 +1,18 @@
-## Cat Key 2.19.7: Drift, in beta: it works on Windows, and bubbles stay on top
+## Cat Key 2.19.8: Cat Start finds every app, and your copy and paste work on the island
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Cat Start finds every app on your computer** (Windows). It only knew apps with a shortcut in the Start-menu folders, so Store apps (Media Player, Sticky Notes…) and some others never came up. It now reads the same list Windows' own Start shows, with their icons.
+- **An app you just installed is there**: the list is read again each time Cat Start opens (it was read once, when Cat Key started).
+- **Your own copy and paste shortcuts work in Cat Key's text boxes**: the island's web box, the little browser's address bar, Cat Start, CatGPT. Windows sometimes hands a key straight to the box, past Cat Key's keyboard listener, and Alt+C or Alt+V then did nothing there. The boxes now do the copy, paste, cut, select all, undo and redo themselves when that happens.
+
+**Better**
+- **Search forgives**: "notch pixel" finds NotchPixel, "code visual" finds Visual Studio Code, and a slip like "notpad" still finds Notepad. Up to eight apps show before files.
+- **Not here? Look in Windows Start**: at the end of every search (Windows). It opens Windows' own Start this once, with what you typed already in it. The **Windows Start** button on Cat Start's first row still opens it empty.
+- The log now says which key Windows kept from Cat Key and over which app, to find out why it happens.
+
+### Also in 2.19.7: Drift, in beta: it works on Windows, and bubbles stay on top
 **Fixed**
 - **Drift works on Windows.** The Drift button and the bubbles were cut to nothing as they came up, so you couldn't see them or click them. They take their shape from Cat Key now, and they come up without taking the focus from the window you're in.
 - **The Drift button drifts the window it sits on**, whatever has the focus.

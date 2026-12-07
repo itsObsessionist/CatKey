@@ -257,6 +257,24 @@ fn all_apps() -> Vec<StartApp> {
             out.push(StartApp { name: name.into(), path: path.into() });
         }
     }
+    // Everything else Windows' own Start lists: Store apps (Media Player, Sticky Notes…) and
+    // apps whose shortcut the Start-menu folders don't hold or share with another app.
+    #[cfg(windows)]
+    {
+        let before = out.len();
+        let mut names: std::collections::HashSet<String> = out.iter().map(|a| a.name.to_lowercase()).collect();
+        for (name, id) in crate::win::start_apps() {
+            let name = name.trim().to_string();
+            if catkey_core::appscan::skip_name(&name) || !catkey_core::appscan::app_id_is_app(&id) || !names.insert(name.to_lowercase()) {
+                continue;
+            }
+            out.push(StartApp { name, path: format!("shell:AppsFolder\\{id}") });
+        }
+        static SAID: AtomicBool = AtomicBool::new(false);
+        if !SAID.swap(true, Ordering::SeqCst) {
+            crate::log(&format!("cat start: {} apps ({} from the Start menu's shortcuts, {} more from Windows' own list)", out.len(), before, out.len() - before));
+        }
+    }
     #[cfg(not(target_os = "macos"))]
     let win = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
     #[cfg(not(target_os = "macos"))]
@@ -571,6 +589,16 @@ fn find_files(q: &str) -> Vec<RecentFile> {
     out
 }
 
+/// For the build's own check: how many apps, how many of them from Windows' own list, one of
+/// those by name, and whether its icon could be read.
+#[cfg(windows)]
+pub fn ci_apps() -> (usize, usize, String, bool) {
+    let apps = all_apps();
+    let own: Vec<&StartApp> = apps.iter().filter(|a| a.path.starts_with("shell:AppsFolder\\")).collect();
+    let icon = own.iter().take(12).any(|a| crate::win::icon_data_url(&a.path).is_some());
+    (apps.len(), own.len(), own.first().map(|a| a.name.clone()).unwrap_or_default(), icon)
+}
+
 // ------------------------------------------------------------------ commands
 
 #[tauri::command]
@@ -615,6 +643,9 @@ pub fn catstart_open(app: AppHandle, path: String) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
+        if let Some(id) = path.strip_prefix("shell:AppsFolder\\") {
+            return crate::win::launch_app_id(id);
+        }
         if path.contains(':') && !path.contains(":\\") {
             return crate::win::open_url(&path);
         }
@@ -761,18 +792,34 @@ pub async fn catstart_files(q: String) -> Vec<RecentFile> {
     tauri::async_runtime::spawn_blocking(move || find_files(&q)).await.unwrap_or_default()
 }
 
-/// Windows' own Start menu, as if the Cat Taskbar weren't there.
+/// Windows' own Start menu, as if the Cat Taskbar weren't there: this once (the Windows key
+/// opens Cat Start again right after). With `q`, what you were looking for is typed into it.
 #[tauri::command]
-pub fn catstart_windows_start(app: AppHandle) {
+pub fn catstart_windows_start(app: AppHandle, q: Option<String>) {
     catstart_hide(app);
-    ALLOW_WIN_START.store(now_ms() + 4000, Ordering::SeqCst);
+    let q = q.unwrap_or_default().trim().chars().take(80).collect::<String>();
+    ALLOW_WIN_START.store(now_ms() + if q.is_empty() { 4000 } else { 6000 }, Ordering::SeqCst);
     #[cfg(windows)]
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(160));
         crate::taskbar::peek();
         std::thread::sleep(Duration::from_millis(60));
         // The Windows key, marked as ours: the keyboard hook lets it through to Windows.
         crate::win::tap_key(0x5B, true);
-        crate::log("cat start: opened Windows' own Start");
+        if !q.is_empty() {
+            // Once Windows' Start has the keyboard, type the search into it.
+            for _ in 0..30 {
+                std::thread::sleep(Duration::from_millis(50));
+                let f = crate::win::front_window().to_lowercase();
+                if f.contains("start") || f.contains("search") {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            crate::win::type_text(&q);
+        }
+        crate::log(if q.is_empty() { "cat start: opened Windows' own Start" } else { "cat start: opened Windows' own Start with the search typed in" });
     });
+    #[cfg(not(windows))]
+    let _ = q;
 }

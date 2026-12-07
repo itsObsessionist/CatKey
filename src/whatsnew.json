@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.19.8",
+  "date": "2026-12-07",
+  "lines": [
+   "Cat Start finds every app on your computer, Store apps too (Windows)",
+   "Apps you just installed show up in Cat Start",
+   "Your own copy and paste shortcuts work in the island's and Cat Start's text boxes",
+   "Search forgives a space or a slip: “notch pixel”, “notpad”",
+   "Not here? Look in Windows Start, with your search typed in"
+  ]
+ },
+ {
   "version": "2.19.7",
   "date": "2026-12-06",
   "lines": [

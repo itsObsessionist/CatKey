@@ -664,6 +664,7 @@ pub fn run(args: Vec<String>) {
             crate::commands::powertoys_rules,
             crate::commands::clipboard_seq,
             crate::commands::read_clipboard,
+            crate::commands::own_keys,
             crate::commands::focus_window,
             crate::commands::set_tracked,
             crate::commands::tracked_counts,

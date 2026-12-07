@@ -223,7 +223,7 @@ function quick() {
   return h('div', { class: 'quick', style: `--n: ${QUICK.length}` }, ...QUICK.map(([ic, text, path]) => h('button', { class: `chip${path === 'win:start' ? ' wstart' : ''}`, type: 'button', title: path === 'win:start' ? 'Windows\u2019 own Start menu' : text,
     html: `${ICON[ic]}<span>${text}</span>`, onclick: () => (path === 'win:start' ? winStart() : open(path)) })));
 }
-function winStart() { sounds.islandTab?.(); invoke('catstart_windows_start').catch(() => {}); }
+function winStart(q) { sounds.islandTab?.(); invoke('catstart_windows_start', { q: typeof q === 'string' ? q : null }).catch(() => {}); }
 
 function home() {
   const v = h('div', { class: 'view' });
@@ -250,14 +250,35 @@ function allApps() {
   return v;
 }
 
+// Letters and digits only, accents off: "notchpixel" finds NotchPixel, "vs code" finds VS Code.
+const flat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+// One letter wrong, missing, extra or swapped still counts (for words of four letters and up).
+function near(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  const ra = a.slice(i), rb = b.slice(i);
+  return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1) || (ra[0] === rb[1] && ra[1] === rb[0] && ra.slice(2) === rb.slice(2));
+}
 function score(name, term) {
   const n = name.toLowerCase();
   if (n === term) return 100;
   if (n.startsWith(term)) return 80;
-  if (n.split(/[\s\-_.&]+/).some((w) => w.startsWith(term))) return 60;
-  const initials = n.split(/[\s\-_.&]+/).map((w) => w[0]).join('');
+  const words = n.split(/[\s\-_.&]+/).filter(Boolean);
+  if (words.some((w) => w.startsWith(term))) return 60;
+  const initials = words.map((w) => w[0]).join('');
   if (initials.startsWith(term)) return 50;
   if (n.includes(term)) return 40;
+  // Spaces and marks aside ("notch pixel" finds NotchPixel).
+  const fn = flat(n), ft = flat(term);
+  if (ft && fn.startsWith(ft)) return 70;
+  // Several words, in any order ("code visual").
+  const parts = term.split(/\s+/).filter(Boolean);
+  if (parts.length > 1 && parts.every((p) => words.some((w) => w.startsWith(p)))) return 58;
+  if (parts.length > 1 && parts.every((p) => n.includes(p))) return 38;
+  if (ft.length > 2 && fn.includes(ft)) return 36;
+  // A slip of the finger ("notpad", "chorme").
+  if (ft.length >= 4 && (words.some((w) => near(flat(w).slice(0, ft.length + 1), ft) || near(flat(w).slice(0, ft.length), ft) || near(flat(w), ft)) || near(fn.slice(0, ft.length), ft))) return 24;
   return 0;
 }
 // A system place matches by its name, or by the other words people use for it
@@ -301,14 +322,14 @@ function search() {
     ...(S.apps || []).filter((a) => !sysNames.has(a.name.toLowerCase())).map((a) => [score(a.name, term), 'app', a]),
     ...S.sys.map((x) => [sysScore(x, term), 'sys', x]),
   ].filter(([sc]) => sc > 0).sort((x, y) => y[0] - x[0] || x[2].name.localeCompare(y[2].name));
-  const apps = ranked.filter((r) => r[1] === 'app').slice(0, 6).map(([, , a]) => ({ kind: 'app', a }));
+  const apps = ranked.filter((r) => r[1] === 'app').slice(0, 8).map(([, , a]) => ({ kind: 'app', a }));
   const sys = ranked.filter((r) => r[1] === 'sys').slice(0, 6).map(([, , a]) => ({ kind: 'sys', a }));
   const done = S.files && S.fileQ === S.q.trim();
   const fileList = done ? S.files : S.recent.filter((f) => f.name.toLowerCase().includes(term));
   const files = fileList.slice(0, 8).map((a) => ({ kind: 'file', a }));
   // The best match first (an app or a system place, whichever fits better), then the rest.
   const top = ranked[0] ? (ranked[0][1] === 'app' ? apps[0] : sys[0]) : null;
-  S.results = [top, ...apps.filter((r) => r !== top), ...sys.filter((r) => r !== top), ...files, { kind: 'web' }].filter(Boolean);
+  S.results = [top, ...apps.filter((r) => r !== top), ...sys.filter((r) => r !== top), ...files, MAC ? null : { kind: 'win' }, { kind: 'web' }].filter(Boolean);
   if (S.sel >= S.results.length) S.sel = 0;
   const selOf = (r) => S.results.indexOf(r) === S.sel;
   if (top) {
@@ -333,6 +354,13 @@ function search() {
     for (const r of files) v.append(row(r.a, `${folderOf(r.a.path)} · ${ago(r.a.ago)}`, { sel: selOf(r) }));
     if (done && !files.length) v.append(h('div', { class: 'empty', text: 'No files with that name.' }));
   }
+  if (!S.apps) v.prepend(h('div', { class: 'hd' }, h('b', { text: 'Apps' }), h('span', { class: 'busy', text: 'Finding your apps…' })));
+  if (!MAC) {
+    const wi = S.results.findIndex((r) => r.kind === 'win');
+    v.append(h('div', { class: 'hd' }, h('b', { text: 'Not here?' })),
+      h('button', { class: `row${wi === S.sel ? ' sel' : ''}`, type: 'button', onclick: () => winStart(S.q.trim()) },
+        h('span', { class: 'ic' }, h('span', { class: 'ph', html: ICON.win })), h('span', { class: 'tx' }, h('b', { text: `Look for “${S.q.trim()}” in Windows Start` }), h('span', { text: 'Opens Windows\u2019 own Start this once, with your search typed in' }))));
+  }
   v.append(h('div', { class: 'hd' }, h('b', { text: 'The web' })),
     h('button', { class: `row${S.results.length - 1 === S.sel ? ' sel' : ''}`, type: 'button', onclick: web },
       h('span', { class: 'ic' }, h('span', { class: 'ph', html: ICON.web })), h('span', { class: 'tx' }, h('b', { text: `Search the web for “${S.q.trim()}”` }), h('span', { text: 'In your browser' }))));
@@ -348,10 +376,16 @@ function show(view) {
   if (view !== 'search') main.scrollTop = 0;
 }
 
+// The list is read again every time Cat Start opens (in the background: what's on screen
+// stays until the new list is in), so an app you just installed is there.
+let appsAt = 0;
 async function loadApps(fresh) {
   if (S.apps && !fresh) return;
-  S.apps = (await invoke('catstart_apps', { fresh: !!fresh }).catch(() => null)) || [];
-  if (S.view === 'all' || S.view === 'search') show(S.view);
+  const got = (await invoke('catstart_apps', { fresh: !!fresh }).catch(() => null)) || [];
+  appsAt = Date.now();
+  const same = S.apps && S.apps.length === got.length && S.apps.every((a, i) => a.path === got[i].path && a.name === got[i].name);
+  S.apps = got;
+  if (!same && (S.view === 'all' || S.view === 'search')) show(S.view);
 }
 
 // ------------------------------------------------------------------ typing, keys
@@ -381,7 +415,7 @@ document.addEventListener('keydown', (e) => {
     }
     if (e.key === 'Enter') {
       const r = S.results[S.sel];
-      if (!r || r.kind === 'web') web(); else open(r.a.path);
+      if (!r || r.kind === 'web') web(); else if (r.kind === 'win') winStart(S.q.trim()); else open(r.a.path);
       return;
     }
   }
@@ -462,7 +496,7 @@ function opened() {
   setTimeout(restPupil, 900);
   q.focus();
   refresh();
-  loadApps();
+  loadApps(!!S.apps && Date.now() - appsAt > 20000);
   loadSys();
   showToolKeys($('#nudge'), { invoke, tool: 'start', name: 'Cat Start', mac: MAC, words: 'opens Cat Start' });
 }

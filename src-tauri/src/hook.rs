@@ -1260,6 +1260,7 @@ unsafe fn watch_check() {
         let Some(ctx) = g.as_mut() else { return };
         let mut missed_press = false;
         let mut missed_release: Vec<(u8, Phys)> = Vec::new();
+        let mut missed_scan: u16 = 0;
         let hook_seen = ctx.watch.hook_seen;
         let mut held = std::mem::take(&mut ctx.watch.held);
         ctx.watch.waiting.retain(|(p, at)| {
@@ -1270,6 +1271,7 @@ unsafe fn watch_check() {
                 // The hook saw nothing at all since: it is gone, not just slow.
                 if (hook_seen.wrapping_sub(*at) as i32) < -100 {
                     missed_press = true;
+                    missed_scan = p.scan;
                 }
             } else if let Some(i) = held.iter().position(|h| h.0 == p.scan && h.1 == p.ext) {
                 missed_release.push((held[i].2, *p));
@@ -1325,9 +1327,13 @@ unsafe fn watch_check() {
             if ctx.reinstall() {
                 WATCH_REINSTALLS.fetch_add(1, Ordering::SeqCst);
                 ctx.watch.calls_at_reinstall = HOOK_CALLS.load(Ordering::Relaxed);
+                // Which key, and over which app: what the misses have in common shows why.
+                let over = ctx.env.foreground_exe().to_string();
                 kb_log(&format!(
-                    "keyboard: Windows stopped calling the hook (missed a key {}); put it back at once",
-                    if missed_press { "press" } else { "release" }
+                    "keyboard: Windows stopped calling the hook (missed a key {}{}, over {}); put it back at once",
+                    if missed_press { "press" } else { "release" },
+                    if missed_press { format!(", key at 0x{missed_scan:02X}") } else { String::new() },
+                    if over.is_empty() { "no window" } else { &over }
                 ));
                 if logging {
                     diag_line("watchdog: the hook was missing keys → installed it again".into());

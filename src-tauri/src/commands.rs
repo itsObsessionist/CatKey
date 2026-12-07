@@ -646,6 +646,26 @@ pub fn clipboard_seq() -> u32 {
     win::clipboard_seq()
 }
 
+/// Your shortcuts that press another shortcut, as (yours, what it presses), while Cat Key is
+/// awake. Cat Key's own text boxes use them for copy, paste and the like when the key reached
+/// the box itself (see ownkeys.js).
+#[tauri::command]
+pub fn own_keys(state: State<AppState>) -> Vec<(String, String)> {
+    let cfg = state.config.lock().unwrap();
+    if !cfg.enabled {
+        return Vec::new();
+    }
+    let text = |s: &catkey_core::keys::Shortcut| serde_json::to_value(s).ok().and_then(|v| v.as_str().map(str::to_string));
+    cfg.rules
+        .iter()
+        .filter(|r| r.enabled)
+        .filter_map(|r| match &r.action {
+            catkey_core::config::Action::Keys { keys } => Some((text(&r.trigger)?, text(keys)?)),
+            _ => None,
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub fn read_clipboard() -> Option<String> {
     win::clipboard_text()
