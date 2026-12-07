@@ -1,7 +1,12 @@
-## Cat Key 2.20.0: Liquid glass, a smoother island, trackpad swipes through Alt+Tab
+## Cat Key 2.20.1: three-finger swipes reach Cat Key's Alt+Tab
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Three-finger swipes on the trackpad now drive Cat Key's row** (Windows). Many trackpads send a three-finger touch in two reports, the second carrying on the first; Cat Key read the second one's empty slots as a finger lifting, so it never saw three fingers at once. It counts them right now.
+- If Windows' own switcher still comes up with it, Windows hasn't taken the new swipe setting yet: sign out and back in once. Cat Key notes it in its log when that happens.
+
+### Also in 2.20.0: Liquid glass, a smoother island, trackpad swipes through Alt+Tab
 **New**
 - **Liquid glass** (Settings › Appearance › Background). Your screen shows through Cat Key, blurred and lit like glass: the main window, Cat Start, the switcher and the Alt+Tab row. Windows uses its own Acrylic; a Mac uses Apple's Liquid Glass on macOS 26 and later. Heads-up: it's the look that costs the most to draw, so a slow or busy computer may feel it. With Windows' "Transparency effects" off, a nearly solid tint stands in.
 - **How things open: Smooth or Springy** (Settings › Appearance › Motion). Smooth is new and the default: the island morphs out of its pill in a fifth of a second, settles with a breath of overshoot, and its inside comes into focus from a blur, the way a notch app does. Springy is the bouncy spring from before.

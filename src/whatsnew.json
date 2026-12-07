@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.20.1",
+  "date": "2026-12-07",
+  "lines": [
+   "Three-finger trackpad swipes now drive Cat Key's Alt+Tab (Windows)"
+  ]
+ },
+ {
   "version": "2.20.0",
   "date": "2026-12-07",
   "lines": [

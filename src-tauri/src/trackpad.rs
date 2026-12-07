@@ -210,6 +210,8 @@ fn listen() {
         // Each finger as last seen: on the pad?, where, when.
         let mut fingers: HashMap<u32, (bool, f32, f32, Instant)> = HashMap::new();
         let mut swipe = Swipe::default();
+        let mut pending: usize = 0;
+        let mut most = 0usize;
         let mut buf: Vec<u8> = Vec::new();
         let mut m: MSG = std::mem::zeroed();
         while GetMessageW(&mut m, std::ptr::null_mut(), 0, 0) > 0 {
@@ -246,14 +248,27 @@ fn listen() {
                 let Some(r) = data.get(i * each..(i + 1) * each) else { break };
                 let r = if (pad.report_len as usize) < r.len() && pad.report_len > 0 { &r[..pad.report_len as usize] } else { r };
                 let (count, got) = read(pad, r);
-                // Only the first `count` fingers of a report are real (0: it carries on the last).
-                let take = if count == 0 { got.len() } else { count as usize };
+                // A trackpad with room for fewer fingers than are down sends one touch in several
+                // reports: the first says how many fingers there are, the rest say 0 and carry
+                // on. Only that many slots are real; the others are leftovers, and reading them
+                // would lift a finger that's still down.
+                if count > 0 {
+                    pending = count as usize;
+                }
+                let take = pending.min(got.len());
+                pending -= take;
                 for &(id, tip, x, y) in got.iter().take(take) {
                     fingers.insert(id, (tip, x, y, now));
                 }
             }
             fingers.retain(|_, f| f.0 && now.duration_since(f.3) < Duration::from_millis(90));
             let down: Vec<(f32, f32)> = fingers.values().map(|f| (f.1, f.2)).collect();
+            if down.len() > most {
+                most = down.len();
+                if most >= 3 {
+                    crate::log(&format!("trackpad: {most} fingers down"));
+                }
+            }
             for o in swipe.feed(&down) {
                 act(o);
             }
@@ -263,7 +278,19 @@ fn listen() {
 
 fn act(o: SwipeOut) {
     match o {
-        SwipeOut::Begin(d) => crate::alttab::pad(Some(d)),
+        SwipeOut::Begin(d) => {
+            crate::alttab::pad(Some(d));
+            // If Windows' own swipe is still on (Windows reads the setting only at sign-in on
+            // some PCs), its switcher comes up too: say so, once.
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(300));
+                let f = crate::win::front_window().to_lowercase();
+                static SAID: AtomicBool = AtomicBool::new(false);
+                if (f.contains("task switching") || f.contains("xamlexplorerhostislandwindow")) && !SAID.swap(true, Ordering::SeqCst) {
+                    crate::log("trackpad: Windows' own switcher came up too: Windows hasn't taken the new swipe setting yet (sign out and in once)");
+                }
+            });
+        }
         SwipeOut::Step(d) => crate::alttab::pad(Some(d)),
         SwipeOut::End => crate::alttab::pad(None),
         // What Windows' own swipe did, while it's aside.
