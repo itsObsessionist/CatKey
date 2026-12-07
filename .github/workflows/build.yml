@@ -180,7 +180,11 @@ jobs:
           if ! pgrep -x CatKey > /dev/null; then cat "$HOME/Library/Application Support/CatKey/catkey.log" || true; echo "::error title=Mac check::Cat Key stopped by itself. The log's last lines: $(tail -n 8 "$HOME/Library/Application Support/CatKey/catkey.log" 2>/dev/null | cut -c1-160 | tr '\n' '|')"; echo "Cat Key stopped by itself"; exit 1; fi
           echo "Still running after 20 s"
           pkill -x CatKey || true
-          sleep 3
+          # Until it has really gone (it puts the Dock and the wallpaper back first): a copy
+          # opened while the old one is still closing would bow out to it.
+          for i in $(seq 1 30); do pgrep -x CatKey > /dev/null || break; sleep 1; done
+          pkill -9 -x CatKey || true
+          sleep 2
           # Again with the Cat Dock, a cat walk, a short focus timer, the paws and the app switcher.
           open "$APP" --args --dock-test
           sleep 48
