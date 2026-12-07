@@ -2834,6 +2834,10 @@ function renderSettings() {
         mac ? null : settingRow('Cat Key\u2019s own Alt+Tab',
           'Hold Alt and press Tab: your open windows in one small row in the middle of the screen. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away. Off, Alt+Tab is Windows\u2019 own.',
           switchEl(switcherNow().altTab !== false, 'Cat Key\u2019s own Alt+Tab', () => setSwitcher({ altTab: switcherNow().altTab === false }))),
+        mac || switcherNow().altTab === false ? null : settingRow('A peek of the window', 'Above the row, a live look at the window you\u2019re on. Off, the row is only the icons and the name.',
+          switchEl(switcherNow().altTabPeek !== false, 'A peek of the window', () => setSwitcher({ altTabPeek: switcherNow().altTabPeek === false }))),
+        mac || switcherNow().altTab === false ? null : settingRow('Glass row', 'The row is a sheet of frosted glass: your screen shows through it, blurred. Heads-up: blurring makes the graphics card work a little harder while the row is up, and it needs \u201cTransparency effects\u201d on in Windows.',
+          switchEl(!!switcherNow().altTabGlass, 'Glass row', () => setSwitcher({ altTabGlass: !switcherNow().altTabGlass }).then(() => { if (switcherNow().altTabGlass) toast('Glass on. It costs the graphics card a little while the row is up.'); }))),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
             : `Rest the pointer in a corner and ${cat()} shows your open windows right there, newest first. Click one to jump to it, middle-click to close it. Move away and it goes. It never takes the keyboard.`,

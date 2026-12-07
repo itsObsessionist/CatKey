@@ -1917,7 +1917,7 @@ pub fn ci_test() {
         let _ = m.unminimize();
     }
     crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: false, ..Default::default() });
-    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true });
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));
     ci_picture("bow");

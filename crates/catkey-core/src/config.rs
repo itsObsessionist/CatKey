@@ -230,6 +230,13 @@ pub struct SwitcherSettings {
     /// Windows' own switcher.
     #[serde(default = "yes")]
     pub alt_tab: bool,
+    /// The row shows a live peek of the window you're on.
+    #[serde(default = "yes")]
+    pub alt_tab_peek: bool,
+    /// The row is a sheet of glass: what's behind it shows through, blurred (costs the
+    /// graphics card a little while the row is up).
+    #[serde(default)]
+    pub alt_tab_glass: bool,
 }
 
 fn default_peek() -> String {
@@ -246,7 +253,7 @@ fn default_switch_delay() -> u32 {
 
 impl Default for SwitcherSettings {
     fn default() -> Self {
-        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true }
+        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false }
     }
 }
 

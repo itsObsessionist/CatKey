@@ -29,6 +29,11 @@ static THUMB: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::n
 
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static ON: AtomicBool = AtomicBool::new(false);
+/// The peek above the row, and the row as a sheet of glass (your settings).
+static PEEK_ON: AtomicBool = AtomicBool::new(true);
+static GLASS: AtomicBool = AtomicBool::new(false);
+/// Whether Windows is blurring what's behind the row right now.
+static GLASS_NOW: AtomicBool = AtomicBool::new(false);
 /// A row is up (or about to be): Tab, the arrows, Esc and Alt's release are its keys.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 /// Keys whose press the row took: their release is the row's too (Tab, Esc, ←, →).
@@ -60,6 +65,8 @@ struct Row {
     items: Vec<Cell>,
     sel: usize,
     icons: HashMap<String, String>,
+    peek: bool,
+    glass: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -129,7 +136,9 @@ pub fn key(vk: u8, down: bool, alt: bool, shift: bool, other: bool) -> Take {
 }
 
 /// Called once at start-up.
-pub fn start(app: &AppHandle, on: bool) {
+pub fn start(app: &AppHandle, on: bool, peek: bool, glass: bool) {
+    PEEK_ON.store(peek, Ordering::SeqCst);
+    GLASS.store(glass, Ordering::SeqCst);
     *APP.lock().unwrap() = Some(app.clone());
     let (tx, rx) = channel::<Msg>();
     *TX.lock().unwrap() = Some(tx);
@@ -148,7 +157,9 @@ pub fn start(app: &AppHandle, on: bool) {
 }
 
 /// The setting changed.
-pub fn set_on(on: bool) {
+pub fn set_on(on: bool, peek: bool, glass: bool) {
+    PEEK_ON.store(peek, Ordering::SeqCst);
+    GLASS.store(glass, Ordering::SeqCst);
     if ON.swap(on, Ordering::SeqCst) != on {
         crate::log(if on { "alt+tab: Cat Key's own row" } else { "alt+tab: Windows' own" });
     }
@@ -165,6 +176,8 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         .title("Switch apps")
         .inner_size(400.0, TOP + PEEK + H)
         .decorations(false)
+        // See-through, so the row can be a sheet of glass (when it isn't, its page is solid).
+        .transparent(true)
         .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
@@ -178,6 +191,37 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     std::thread::sleep(Duration::from_millis(350));
     crate::log("alt+tab: window ready");
     Some(w)
+}
+
+/// Ask Windows to blur what's behind the row (or to stop). False when it won't.
+fn glass(w: &WebviewWindow, on: bool) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    #[repr(C)]
+    struct Accent {
+        state: u32,
+        flags: u32,
+        colour: u32,
+        animation: u32,
+    }
+    #[repr(C)]
+    struct Attr {
+        attr: u32,
+        data: *mut Accent,
+        size: usize,
+    }
+    type Set = unsafe extern "system" fn(windows_sys::Win32::Foundation::HWND, *mut Attr) -> i32;
+    let Ok(h) = w.hwnd() else { return false };
+    unsafe {
+        let user: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+        let Some(f) = GetProcAddress(GetModuleHandleW(user.as_ptr()), c"SetWindowCompositionAttribute".as_ptr() as *const u8) else { return false };
+        let set: Set = std::mem::transmute(f);
+        // 4: the blurred, frosted look, with a dark tint (alpha, blue, green, red); 0: off.
+        let mut a = Accent { state: if on { 4 } else { 0 }, flags: 0, colour: 0x5A14_1210, animation: 0 };
+        let mut d = Attr { attr: 19, data: &mut a, size: std::mem::size_of::<Accent>() };
+        let ok = set(h.0 as _, &mut d) != 0;
+        GLASS_NOW.store(ok && on, Ordering::SeqCst);
+        ok && on
+    }
 }
 
 fn alt_held() -> bool {
@@ -260,15 +304,20 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     let from = items.iter().position(|i| i.front).map(|i| i as i32).unwrap_or(-1);
                     let sel = if from < 0 { if d > 0 { 0 } else { n - 1 } } else { (from + d).rem_euclid(n) };
                     alt_gone = 0;
-                    s = Some(Session { items, sel: sel as usize, began: Instant::now(), shown: false, w_css: 0.0, k: 1.0 });
+                    let mut ses = Session { items, sel: sel as usize, began: Instant::now(), shown: false, w_css: 0.0, k: 1.0 };
+                    // Up at once: a wait before it shows reads as lag.
+                    show(&app, &mut ses);
+                    s = Some(ses);
                 }
                 Some(ses) => {
                     let n = ses.items.len() as i32;
                     ses.sel = (ses.sel as i32 + d).rem_euclid(n) as usize;
                     if ses.shown {
                         let _ = app.emit_to("alttab", "ck://alttab-sel", ses.sel);
-                        if let Some(w) = app.get_webview_window("alttab") {
-                            peek(&w, ses);
+                        if PEEK_ON.load(Ordering::SeqCst) {
+                            if let Some(w) = app.get_webview_window("alttab") {
+                                peek(&w, ses);
+                            }
                         }
                     } else {
                         // A second Tab: you're choosing, so show it now.
@@ -309,7 +358,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     }
                     continue;
                 }
-                if !ses.shown && ses.began.elapsed() > Duration::from_millis(130) {
+                if !ses.shown && ses.began.elapsed() > Duration::from_millis(40) {
                     show(&app, ses);
                 }
             }
@@ -351,16 +400,20 @@ fn show(app: &AppHandle, ses: &mut Session) {
     let max_w = sw / k * 0.92;
     let cell = CELL.min(((max_w - 2.0 * PAD) / n).floor()).max(30.0);
     let w_css = (n * cell + 2.0 * PAD).max(340.0).min(max_w);
-    let h_css = TOP + PEEK + H;
+    let peek_on = PEEK_ON.load(Ordering::SeqCst);
+    let h_css = if peek_on { TOP + PEEK + H } else { H };
     ses.w_css = w_css;
     ses.k = k;
     let (pw, ph) = ((w_css * k).round(), (h_css * k).round());
     let _ = w.set_size(tauri::PhysicalSize::new(pw as u32, ph as u32));
     let _ = w.set_position(tauri::PhysicalPosition::new((cx - pw / 2.0).round() as i32, (cy - ph / 2.0).round() as i32));
     crate::shape::rounded(&w, 0.0, 0.0, w_css, h_css, 22.0);
-    let _ = w.emit("ck://alttab", Row { items: cells, sel: ses.sel, icons });
+    let glass_on = glass(&w, GLASS.load(Ordering::SeqCst));
+    let _ = w.emit("ck://alttab", Row { items: cells, sel: ses.sel, icons, peek: peek_on, glass: glass_on });
     crate::coach::show_quietly(&w);
-    peek(&w, ses);
+    if peek_on {
+        peek(&w, ses);
+    }
     if let Ok(h) = w.hwnd() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
         unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
@@ -433,5 +486,6 @@ pub fn ci_last() -> String {
 /// Is the row's window showing, is a row up, and is Windows drawing a peek into it?
 pub fn ci_state() -> (bool, bool, bool) {
     let shown = APP.lock().ok().and_then(|a| a.clone()).and_then(|a| a.get_webview_window("alttab")).and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    let _ = GLASS_NOW.load(Ordering::SeqCst);
     (shown, ACTIVE.load(Ordering::SeqCst), THUMB.load(Ordering::SeqCst) != 0)
 }

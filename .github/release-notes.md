@@ -1,7 +1,15 @@
-## Cat Key 2.19.10: Cat Key's own Alt+Tab, one small row with a live peek (Windows)
+## Cat Key 2.19.11: Alt+Tab comes up at once, with or without the peek, and a glass row (Windows)
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Better**
+- **The Alt+Tab row is up the moment you press Tab.** It used to wait a beat first (so a quick flip showed nothing), and that read as lag.
+- **The peek is yours to turn off**: Settings › App Switcher › A peek of the window. Off, the row is only the icons and the name.
+
+**New**
+- **Glass row** (off unless you turn it on): Settings › App Switcher › Glass row. The row becomes a sheet of frosted glass, your screen showing through it, blurred. It makes the graphics card work a little harder while the row is up, and needs "Transparency effects" on in Windows.
+
+### Also in 2.19.10: Cat Key's own Alt+Tab, one small row with a live peek (Windows)
 **New**
 - **Cat Key's own Alt+Tab** (Windows). Hold Alt and press Tab: your open windows' icons in one compact row in the middle of the screen, the one you're on lit, its name underneath, and a live peek of that window above the row (Windows draws it straight from the window, so it costs next to nothing). Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away, or click an icon. A quick Alt+Tab flips straight to the window before, without showing anything. Rather keep Windows' own? Settings › App Switcher › Cat Key's own Alt+Tab.
 

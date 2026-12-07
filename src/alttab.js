@@ -66,7 +66,7 @@ function pick(sel) {
   name();
 }
 
-listen('ck://alttab', (e) => { applyUi(); S.items = e.payload.items || []; S.sel = e.payload.sel || 0; Object.assign(S.icons, e.payload.icons || {}); draw(); });
+listen('ck://alttab', (e) => { applyUi(); root.classList.toggle('nopeek', e.payload.peek === false); root.classList.toggle('glass', !!e.payload.glass); S.items = e.payload.items || []; S.sel = e.payload.sel || 0; Object.assign(S.icons, e.payload.icons || {}); draw(); });
 listen('ck://alttab-sel', (e) => pick(Number(e.payload) || 0));
 listen('ck://alttab-icons', (e) => { Object.assign(S.icons, e.payload || {}); draw(); });
 listen('ck://look', applyUi);

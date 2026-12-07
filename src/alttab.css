@@ -1,6 +1,6 @@
 /* Cat Key's Alt+Tab: one row of icons, the one you're on lit, its name underneath.
    The window is exactly the bar (its corners are cut by Cat Key), so the page is the bar. */
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, #17161c); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent !important; }
 #at { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; background: var(--bg);
   color: var(--tx); font: 700 13px/1.3 Nunito, 'Segoe UI', system-ui, sans-serif; user-select: none; -webkit-user-select: none; cursor: default;
   box-shadow: inset 0 0 0 1.5px var(--line); border-radius: 22px; }
@@ -13,6 +13,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, #1
 .at-cell .ph { border-radius: 12px; background: var(--s2, rgba(255,255,255,.12)); display: flex; align-items: center; justify-content: center;
   color: var(--mu); font: 800 18px Fredoka, Nunito, sans-serif; }
 .at-cell.min img { opacity: .55; }
+/* Without the peek, the row alone. */
+#at.nopeek .at-peek { display: none; }
+/* Glass: Windows blurs what's behind the window; the page adds the sheen and the edge. */
+#at.glass { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 38%, rgba(255,255,255,.07)); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 1.5px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.25); text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+#at.glass .at-peek { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+#at.glass .at-cell.sel { background: rgba(255,255,255,.22); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7), 0 6px 18px -8px rgba(0,0,0,.5); }
+#at.glass .at-cell:hover:not(.sel) { background: rgba(255,255,255,.1); }
+#at.glass .at-name span { color: rgba(255,255,255,.72); }
+#at.glass .at-cell .ph { background: rgba(255,255,255,.18); color: #fff; }
 .at-cell.sel { background: var(--acs, rgba(255,255,255,.14)); box-shadow: inset 0 0 0 2px var(--ac, #fff); }
 .at-cell:hover:not(.sel) { background: var(--s1, rgba(255,255,255,.07)); }
 .at-name { flex: none; height: 26px; max-width: calc(100% - 36px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }

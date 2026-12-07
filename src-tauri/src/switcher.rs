@@ -201,7 +201,7 @@ pub fn start(app: &AppHandle, s: &SwitcherSettings) {
     place_bow_later();
     std::thread::Builder::new().name("catkey-switch".into()).spawn(watch).ok();
     #[cfg(windows)]
-    crate::alttab::start(app, s.alt_tab);
+    crate::alttab::start(app, s.alt_tab, s.alt_tab_peek, s.alt_tab_glass);
 }
 
 /// Settings changed in the main window.
@@ -219,7 +219,7 @@ pub fn set_settings(s: &SwitcherSettings) {
     }
     place_bow_later();
     #[cfg(windows)]
-    crate::alttab::set_on(s.alt_tab);
+    crate::alttab::set_on(s.alt_tab, s.alt_tab_peek, s.alt_tab_glass);
 }
 
 /// Make the window ahead of time, so the first pop-up is as quick as the rest.
