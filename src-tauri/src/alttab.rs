@@ -395,11 +395,20 @@ fn finish(app: &AppHandle, ses: Session, go: bool) {
         return;
     }
     if let Some(it) = ses.items.get(ses.sel) {
+        let mut ok = true;
         if !it.front || it.min {
-            let ok = crate::win::switch_to(&it.id, false);
+            ok = crate::win::switch_to(&it.id, false);
+            if !ok {
+                // Windows can say no to the first ask while a key is on its way: once more.
+                std::thread::sleep(Duration::from_millis(60));
+                ok = crate::win::switch_to(&it.id, false);
+            }
             if !ok {
                 crate::log(&format!("alt+tab: Windows didn't bring {} to the front", it.app));
             }
+        }
+        if let Ok(mut l) = LAST.lock() {
+            *l = format!("picked {} of {} ({}), in front after: {ok}; the row: {}", ses.sel + 1, ses.items.len(), it.app, ses.items.iter().map(|i| format!("{}{}", i.app, if i.front { "*" } else { "" })).collect::<Vec<_>>().join(", "));
         }
     }
     static SAID: AtomicBool = AtomicBool::new(false);
@@ -414,6 +423,12 @@ pub fn pick(index: usize) {
 }
 
 // ------------------------------------------------------------------ the build's own check
+
+/// What the last row did (for the build's own check).
+static LAST: Mutex<String> = Mutex::new(String::new());
+pub fn ci_last() -> String {
+    LAST.lock().map(|l| l.clone()).unwrap_or_default()
+}
 
 /// Is the row's window showing, is a row up, and is Windows drawing a peek into it?
 pub fn ci_state() -> (bool, bool, bool) {

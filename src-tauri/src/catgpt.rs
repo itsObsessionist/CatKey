@@ -2094,7 +2094,17 @@ fn ci_clicks() {
                 // letting go of Alt goes back to Notepad.
                 if let Ok(mut other) = std::process::Command::new("charmap.exe").spawn() {
                     wait(2500);
+                    // The other window in front, Notepad right behind it.
+                    let list = crate::win::switch_windows();
+                    let others: Vec<String> = list.iter().filter(|i| i.id != (key as usize).to_string()).map(|i| i.id.clone()).collect();
+                    crate::win::switch_to(&(key as usize).to_string(), false);
+                    wait(500);
+                    if let Some(o) = others.first() {
+                        crate::win::switch_to(o, false);
+                        wait(700);
+                    }
                     let before = ci_front().map(|f| f.0).unwrap_or(0);
+                    crate::log(&format!("catgpt: clicks: alt+tab: windows open: {}", crate::win::switch_windows().iter().map(|i| format!("{}{}", i.app, if i.front { "*" } else { "" })).collect::<Vec<_>>().join(", ")));
                     let real = |vk: u16, up: bool| unsafe {
                         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP};
                         let k = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } } };
@@ -2116,6 +2126,7 @@ fn ci_clicks() {
                     crate::log(&format!("catgpt: clicks: alt+tab: another window in front {}, the row showing {row} (a row up {up}, a peek of the window {peek}); after Alt: showing {row_after}, up {up_after}, in front {}", before != key && before != 0, crate::win::front_window()));
                     crate::log(&format!("catgpt: clicks: alt+tab: the row shows {}", row && up));
                     crate::log(&format!("catgpt: clicks: alt+tab: with a peek {peek}"));
+                    crate::log(&format!("catgpt: clicks: alt+tab: the last row {}", crate::alttab::ci_last()));
                     crate::log(&format!("catgpt: clicks: alt+tab: switched back {}", after == key && !row_after && !up_after));
                     let _ = other.kill();
                     wait(400);

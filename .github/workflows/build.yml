@@ -177,21 +177,21 @@ jobs:
           python3 -c "import json; a = json.load(open('apps.json')); print(f'Your apps would list {len(a)} apps, like:', ', '.join(f\"{x['name']} ({x['exe']})\" for x in a[:12]))"
           open "$APP"
           sleep 20
-          if ! pgrep -x CatKey > /dev/null; then cat "$HOME/Library/Application Support/CatKey/catkey.log" || true; echo "Cat Key stopped by itself"; exit 1; fi
+          if ! pgrep -x CatKey > /dev/null; then cat "$HOME/Library/Application Support/CatKey/catkey.log" || true; echo "::error title=Mac check::Cat Key stopped by itself. The log's last lines: $(tail -n 8 "$HOME/Library/Application Support/CatKey/catkey.log" 2>/dev/null | cut -c1-160 | tr '\n' '|')"; echo "Cat Key stopped by itself"; exit 1; fi
           echo "Still running after 20 s"
           pkill -x CatKey || true
           sleep 3
           # Again with the Cat Dock, a cat walk, a short focus timer, the paws and the app switcher.
           open "$APP" --args --dock-test
           sleep 48
-          if ! pgrep -x CatKey > /dev/null; then cat "$HOME/Library/Application Support/CatKey/catkey.log" || true; echo "Cat Key stopped with the Dock on"; exit 1; fi
+          if ! pgrep -x CatKey > /dev/null; then cat "$HOME/Library/Application Support/CatKey/catkey.log" || true; echo "::error title=Mac check::Cat Key stopped with the Dock on. The log's last lines: $(tail -n 8 "$HOME/Library/Application Support/CatKey/catkey.log" 2>/dev/null | cut -c1-160 | tr '\n' '|')"; echo "Cat Key stopped with the Dock on"; exit 1; fi
           echo "Dock check: still running after 48 s"
           cat "$HOME/Library/Application Support/CatKey/catkey.log" || true
           grep -E "dock:|switch:|coach|catgpt|permissions|shape:|crash|effects|cursor:|key sounds|update" "$HOME/Library/Application Support/CatKey/catkey.log" | sed 's/^/::notice title=Mac log::/' || true
           pkill -x CatKey || true
           # The MCP connection AI apps use: a handshake and the list of tools.
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$APP/Contents/MacOS/CatKey" --mcp > mcp-out.txt
-          grep -q add_shortcut_pack mcp-out.txt || { cat mcp-out.txt; echo "The MCP connection didn't answer"; exit 1; }
+          grep -q add_shortcut_pack mcp-out.txt || { cat mcp-out.txt; echo "::error title=Mac check::The MCP connection didn't answer: $(head -c 300 mcp-out.txt | tr '\n' ' ')"; echo "The MCP connection didn't answer"; exit 1; }
           echo "::notice title=Mac MCP::$(head -c 200 mcp-out.txt | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with:
