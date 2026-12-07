@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "catkey"
-version = "2.21.0"
+version = "2.21.1"
 dependencies = [
  "block2",
  "catkey-core",

@@ -711,24 +711,21 @@ html.calm.m-smooth .card, html.calm.m-smooth .isl.open .card { filter: none; tra
 html.calm .pv-dot { animation: none; }
 
 /* ======================================================================================
-   Liquid glass (Appearance → Background: Liquid glass). Windows blurs what's behind the
-   island (html.glass-live); the page adds a light smoky tint, a sheen across the top, a
-   thin lit rim and, along the lower edge, a breath of the cat's colour, as if light were
-   bending through it. With Windows' transparency effects off (or on a Mac), a deeper tint
-   stands in (html.glass-solid). Black stays the default look. */
-html.glassy { --bg: rgba(16,16,24,.34); --s1: rgba(255,255,255,.06); --s2: rgba(255,255,255,.1); --s3: rgba(255,255,255,.15); --line: rgba(255,255,255,.14); }
-html.glass-solid { --bg: rgba(18,18,26,.86); }
+   Liquid glass (Appearance → Background: Liquid glass). The island sits over your windows,
+   so it is smoky glass: a deep see-through tint, a bright rim that catches the light along
+   its open edges, a sheen across it and, along the lower edge, a breath of the cat's colour,
+   as if light were bending through thick glass. Black stays the default look. */
+html.glassy { --bg: rgba(14,14,22,.8); --s1: rgba(255,255,255,.06); --s2: rgba(255,255,255,.1); --s3: rgba(255,255,255,.15); --line: rgba(255,255,255,.14); }
 html.glassy .body {
   background:
-    linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.02) 34%, rgba(255,255,255,0) 60%),
-    radial-gradient(140% 90% at 50% 125%, color-mix(in srgb, var(--ac) 24%, transparent), transparent 62%),
+    linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 34%, rgba(255,255,255,0) 60%),
+    radial-gradient(140% 90% at 50% 125%, color-mix(in srgb, var(--ac) 22%, transparent), transparent 62%),
     var(--bg);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 color-mix(in srgb, var(--ac) 45%, transparent),
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 color-mix(in srgb, var(--ac) 45%, transparent),
     0 12px 30px -12px rgba(0,0,0,.5); }
 /* the notch sits on the screen's edge: no rim along it */
-html.glassy .isl.notch .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.14), inset -1px 0 0 rgba(255,255,255,.14), inset 0 -1px 0 color-mix(in srgb, var(--ac) 50%, transparent), 0 12px 30px -12px rgba(0,0,0,.5); }
-html.glassy .isl.open .body { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -1px 0 color-mix(in srgb, var(--ac) 55%, transparent), 0 0 70px -30px var(--glow); }
-html.glassy .isl.notch.open .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.16), inset -1px 0 0 rgba(255,255,255,.16), inset 0 -1px 0 color-mix(in srgb, var(--ac) 55%, transparent), 0 0 70px -30px var(--glow); }
+html.glassy .isl.notch .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.16), inset -1px 0 0 rgba(255,255,255,.16), inset 0 -1.5px 0 rgba(255,255,255,.3), inset 0 -3px 6px -3px color-mix(in srgb, var(--ac) 55%, transparent), 0 12px 30px -12px rgba(0,0,0,.5); }
+html.glassy .isl.open .body { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.36), inset 0 -1px 0 color-mix(in srgb, var(--ac) 55%, transparent), 0 0 70px -30px var(--glow); }
+html.glassy .isl.notch.open .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.18), inset 0 -1.5px 0 rgba(255,255,255,.32), inset 0 -4px 8px -4px color-mix(in srgb, var(--ac) 60%, transparent), 0 0 70px -30px var(--glow); }
 /* the ears and tail are glass too; their inner ear and tail tip keep the cat's colour */
-html.glassy .ear .o { fill: var(--bg); stroke: rgba(255,255,255,.22); }
-html.glassy .tail .tl { stroke: color-mix(in srgb, var(--bg) 60%, transparent); }
+html.glassy .ear .o { fill: var(--bg); stroke: rgba(255,255,255,.26); }

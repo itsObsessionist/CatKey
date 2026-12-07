@@ -1,7 +1,17 @@
-## Cat Key 2.21.0: a taskbar that grows out of the screen's edge, and glass everywhere
+## Cat Key 2.21.1: real liquid glass under the taskbar, and the cat is whole again
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **The taskbar's Liquid glass is real glass now.** Behind the taskbar there is only ever your desktop, and Cat Key draws your desktop (the live wallpaper). So the wallpaper itself bends its picture under the bar's exact outline, the way a thick glass lens does: clear in the middle, pulled inward at the rim, a touch of colour and blur. The bar, its swell and the fillets at the edge are one piece of glass with one lit rim. Without the live wallpaper on, the taskbar is smoky glass instead.
+- **The island's glass is smoky glass with lit edges**, since it sits over your windows.
+
+**Fixed**
+- **No more blurred box over the desktop.** 2.21.0 asked Windows to blur behind the island and the taskbar, and Windows blurred their whole window box, not just what they show. They don't ask for that any more.
+- **The cat's ears and tail are back** on the taskbar, the tail on the right where it belongs (2.21.0 pulled them into the row of icons).
+- **A clicked app shakes where it stands** instead of jumping up and down.
+
+### Also in 2.21.0: a taskbar that grows out of the screen's edge, and glass everywhere
 **New**
 - **The taskbar sits on the screen's edge like a notch** (the new default). It no longer floats: its side against the edge is square and its two corners curve outward into the edge, as if the screen's own frame flowed up into it. Prefer it floating? Pick **Island** under Shape on the Cat Taskbar page (and the Cat Dock page on a Mac).
 - **The swell wave** (the new default). Point at an icon and the bar's own edge rises around it like a wave and settles as you move along, so an app grows inside the bar instead of jumping out of it. **Lift**, the wave from before, is one tap away under "How the wave moves".

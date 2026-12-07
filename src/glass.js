@@ -6,7 +6,6 @@
 const T = window.__TAURI__;
 const invoke = (c, a) => (T ? T.core.invoke(c, a) : Promise.resolve(false));
 let SEQ = Date.now() * 1000 + 500;
-const MAC = /Macintosh|Mac OS X/i.test(navigator.userAgent);
 
 export function glassWindow(selector, radius) {
   let on = false;
@@ -38,11 +37,11 @@ export function glassWindow(selector, radius) {
   return { fit, get on() { return on; } };
 }
 
-// Liquid glass for a window that shapes itself (the island, the Cat Taskbar and Dock, the
-// widgets): the blur goes behind it and follows its outline; the page only tints and lights.
-// html.glass-live: the blur is there; html.glass-solid: transparency effects are off, so the
-// page paints a nearly solid tint instead.
-export function glassBehind(radius = 12) {
+// Liquid glass for the windows that cut themselves to their outline (the island, the Cat
+// Taskbar and Dock): no blur from Windows here (it would fill their whole window box, not
+// their outline). html.glassy turns on the glass the page paints: clear, lit rims and a
+// sheen over a smoky tint; the taskbar adds real refraction drawn by the wallpaper.
+export function glassLook(changed = () => {}) {
   let on = null;
   const read = () => {
     try { return (JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}).surface === 'glass'; } catch { return false; }
@@ -51,15 +50,8 @@ export function glassBehind(radius = 12) {
     if (want === on) return;
     on = want;
     document.documentElement.classList.toggle('glassy', want);
-    if (!want) { document.documentElement.classList.remove('glass-live', 'glass-solid'); if (!MAC) invoke('glass_here', { on: false, radius, still: true }).catch(() => {}); return; }
-    // A Mac's glass covers the whole window, not its outline: these windows are bigger than
-    // what they show, so there the page paints the see-through tint itself.
-    if (MAC) { document.documentElement.classList.add('glass-solid'); return; }
-    invoke('glass_here', { on: true, radius, still: true }).then((ok) => {
-      if (!on) return;
-      document.documentElement.classList.toggle('glass-live', !!ok);
-      document.documentElement.classList.toggle('glass-solid', !ok);
-    }).catch(() => {});
+    document.documentElement.classList.remove('glass-live', 'glass-solid');
+    setTimeout(changed, 0);
   };
   set(read());
   window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') set(read()); });

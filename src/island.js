@@ -5,7 +5,7 @@
 // the music and runs the shelf; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
-import { glassBehind } from './glass.js';
+import { glassLook } from './glass.js';
 import { macHover } from './machover.js';
 import { furOf, lum } from './fur.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
@@ -127,8 +127,8 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 // The app also says so straight away when your cat or its colour changes (a window that's
 // hidden can miss the storage event), and a window that comes up checks again.
 window.__TAURI__?.event.listen('ck://look', () => dress());
-// Liquid glass (Appearance → Background): the blur behind the island, its shoulders and tail.
-glassBehind(18);
+// Liquid glass (Appearance → Background): the island paints its glass itself.
+glassLook();
 
 // ------------------------------------------------------------------ open and close
 

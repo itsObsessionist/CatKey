@@ -5,7 +5,7 @@
 // and clips the window to the bar; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
-import { glassBehind } from './glass.js';
+import { glassLook } from './glass.js';
 import { macHover } from './machover.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
@@ -86,8 +86,6 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 // The app also says so straight away when your cat or its colour changes (a window that's
 // hidden can miss the storage event), and a window that comes up checks again.
 window.__TAURI__?.event.listen('ck://look', () => dress());
-// Liquid glass (Appearance → Background): the blur behind the bar, its ears and its swell.
-glassBehind(22);
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
 const shape = autoShape([['#bar', 0], ['#swell.on', 0, 'fine'], ['.notch .flare', 0, 'fine'], ['.app', 0], ['.ear', 0, 'fine'], ['.tail', 0, 'fine'], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
@@ -115,6 +113,7 @@ function iconFor(a) {
 function paintState() {
   dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${tb() ? ' tb' : ''}${MAC ? ' mac' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}${S.settings.attach === 'island' ? '' : ' notch'}${S.settings.wave !== 'lift' ? ' swelling' : ''}`;
   shape.now(900);
+  underKick();
   tellRoom();
 }
 
@@ -278,7 +277,7 @@ function drawSwell(els) {
       hills.push({ c: r.left + r.width / 2 - b.left, w: r.width * 0.62 + 10, h: rise });
     }
   }
-  if (!hills.length) { swellEl.classList.remove('on'); swellPath.setAttribute('d', ''); return; }
+  if (!hills.length) { swellEl.classList.remove('on'); swellPath.setAttribute('d', ''); underKick(); return; }
   const top = Math.max(...hills.map((x) => x.h)) + 2;
   // How far it reaches down into the bar: well in on black; on glass only a hair, so the two
   // see-through layers don't overlap and darken.
@@ -299,6 +298,7 @@ function drawSwell(els) {
   swellEl.setAttribute('viewBox', `0 0 ${Math.max(1, to - from).toFixed(1)} ${top + dip}`);
   swellPath.setAttribute('d', `M0,${top + dip} L${pts.join(' L')} L${(to - from).toFixed(1)},${top + dip} Z`);
   swellEl.classList.add('on');
+  underKick();
 }
 
 const wave = { x: null, raf: 0, cur: new Map() };
@@ -748,3 +748,102 @@ async function boot() {
 boot();
 
 if (MOCK) window.__dock = { S, take, render, renderTiles, renderSys, openMenu, openList, openTray, wave, kickWave, setHover, scroll, scrollTo, fitApps };
+
+// ------------------------------------------------------------------ Liquid glass under the bar
+// Behind the taskbar there is only ever the desktop, and Cat Key draws the desktop (the live
+// wallpaper). So with Liquid glass on, the wallpaper itself bends and lights the picture
+// under the bar's exact outline (its corners, the swell, the fillets at the edge), the way
+// a lens would: real refraction, not a blur over the screen. This page sends that outline,
+// in screen coordinates, whenever it changes; the bar then only paints its rims and sheen.
+// Without the wallpaper on, the bar falls back to smoky glass it paints itself.
+const rimPath = document.querySelector('#rim path');
+// (the page preview collects what it would send)
+const ugEmit = (n, p) => (T ? T.event.emit(n, p) : Promise.resolve((window.__emits ||= []).push([n, p])));
+const under = {
+  wall: false, last: '', until: 0, raf: 0, asked: 0,
+  on() { return document.documentElement.classList.contains('glassy') && this.wall && !(S.tucked && !S.hover); },
+  check() {
+    if (!T) return;
+    if (!document.documentElement.classList.contains('glassy')) { this.set(false); return; }
+    this.asked = Date.now();
+    ugEmit('ck://under-ask', null).catch(() => {});
+    setTimeout(() => { if (Date.now() - this.asked >= 1400 && this.wall && !this.heard) this.set(false); this.heard = false; }, 1500);
+  },
+  set(wall) {
+    this.wall = wall;
+    document.documentElement.classList.toggle('under', this.on());
+    this.last = '';
+    this.kick();
+  },
+  kick(ms = 900) {
+    this.until = Math.max(this.until, performance.now() + ms);
+    if (!this.raf) this.raf = requestAnimationFrame(() => this.step());
+  },
+  step() {
+    this.raf = 0;
+    this.send();
+    if (performance.now() < this.until) this.raf = requestAnimationFrame(() => this.step());
+  },
+  send() {
+    if (!T && !window.__underTest) return;
+    const on = this.on();
+    document.documentElement.classList.toggle('under', on);
+    if (!on) {
+      if (this.last !== 'off') { this.last = 'off'; ugEmit('ck://under', { on: false }).catch(() => {}); }
+      return;
+    }
+    const b = bar.getBoundingClientRect();
+    if (b.width < 4) return;
+    const edge = S.settings.edge || 'bottom';
+    const notch = S.settings.attach !== 'island';
+    const r = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 15;
+    const R = Math.min(r, b.height / 2, b.width / 2);
+    // The silhouette, in this window's pixels: the bar (square on the side against the edge)…
+    const sq = notch ? edge : '';
+    const c = { tl: R, tr: R, br: R, bl: R };
+    if (sq === 'bottom') { c.bl = 0; c.br = 0; }
+    if (sq === 'left') { c.tl = 0; c.bl = 0; }
+    if (sq === 'right') { c.tr = 0; c.br = 0; }
+    const L = b.left, Tp = b.top, Rt = b.right, B = b.bottom;
+    const f = (n) => n.toFixed(1);
+    // One outline round the whole thing, so its rim is one line: along the top, the swell's
+    // hills where they rise; at a notch's foot, the fillets flowing into the edge.
+    let top = Tp, left = L, right = Rt;
+    const edgePts = [];
+    if (swellEl.classList.contains('on')) {
+      const sr = swellEl.getBoundingClientRect();
+      for (const p of (swellPath.getAttribute('d') || '').match(/-?[\d.]+,-?[\d.]+/g) || []) {
+        const [x, y] = p.split(',').map(Number);
+        const X = sr.left + x, Y = Math.min(Tp, sr.top + y);
+        if (X > L + c.tl + 0.5 && X < Rt - c.tr - 0.5) { edgePts.push(`${f(X)},${f(Y)}`); top = Math.min(top, Y); }
+      }
+    }
+    let d = `M${f(L + c.tl)},${f(Tp)}${edgePts.length ? ' L' + edgePts.join(' L') : ''} L${f(Rt - c.tr)},${f(Tp)} A${c.tr} ${c.tr} 0 0 1 ${f(Rt)},${f(Tp + c.tr)}`;
+    if (sq === 'bottom') {
+      d += ` L${f(Rt)},${f(B - 16)} A16 16 0 0 0 ${f(Rt + 16)},${f(B)} L${f(L - 16)},${f(B)} A16 16 0 0 0 ${f(L)},${f(B - 16)}`;
+      left = L - 16; right = Rt + 16;
+    } else {
+      d += ` L${f(Rt)},${f(B - c.br)} A${c.br} ${c.br} 0 0 1 ${f(Rt - c.br)},${f(B)} L${f(L + c.bl)},${f(B)} A${c.bl} ${c.bl} 0 0 1 ${f(L)},${f(B - c.bl)}`;
+    }
+    d += ` L${f(L)},${f(Tp + c.tl)} A${c.tl} ${c.tl} 0 0 1 ${f(L + c.tl)},${f(Tp)} Z`;
+    rimPath.setAttribute('d', d);
+    const ox = window.screenX, oy = window.screenY;
+    const box = { x: ox + left, y: oy + top, w: right - left, h: B - top };
+    // the outline relative to that box
+    const local = d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => `${f(+x - left)},${f(+y - top)}`);
+    const key = `${f(box.x)},${f(box.y)},${f(box.w)},${f(box.h)}|${local}`;
+    if (key === this.last) return;
+    this.last = key;
+    ugEmit('ck://under', { on: true, ...box, path: local,
+      lens: { x: L - left, y: Tp - top, w: b.width, h: b.height, r: R, flat: sq || null } }).catch(() => {});
+  },
+};
+listen('ck://under-ready', (e) => { under.heard = true; if (!!e.payload !== under.wall) under.set(!!e.payload); });
+window.addEventListener('resize', () => under.kick());
+bar.addEventListener('transitionend', () => under.kick(300));
+setInterval(() => { if (under.wall || document.documentElement.classList.contains('glassy')) under.kick(50); }, 1500);
+setInterval(() => under.check(), 6000);
+// Liquid glass (Appearance → Background) turns the glass under the bar on and off.
+glassLook(() => under.check());
+function underKick() { try { under.kick(); } catch { /* not set up yet */ } }
+if (MOCK) window.__dock.under = under;

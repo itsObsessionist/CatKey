@@ -52,13 +52,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .left .app .run { right: -9px; top: 50%; margin-top: -4px; transform: rotate(-90deg); }
 .right .app .run { left: -9px; top: 50%; margin-top: -4px; transform: rotate(90deg); }
 :root { --paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cellipse cx='12' cy='15.5' rx='5.4' ry='4.6'/%3E%3Ccircle cx='5.2' cy='9.4' r='2.5'/%3E%3Ccircle cx='9.6' cy='4.6' r='2.5'/%3E%3Ccircle cx='14.4' cy='4.6' r='2.5'/%3E%3Ccircle cx='18.8' cy='9.4' r='2.5'/%3E%3C/svg%3E"); }
-/* opening: a little pounce (crouch, leap, land) */
-.app.pounce img, .app.pounce .ph { animation: pounce .9s var(--ease) 2; transform-origin: 50% 100%; }
-@keyframes pounce { 0% { transform: none; } 18% { transform: scale(1.12, .8); } 45% { transform: translateY(-22px) scale(.94, 1.08); } 70% { transform: translateY(0) scale(1.08, .9); } 100% { transform: none; } }
-.left .app.pounce img, .left .app.pounce .ph { animation-name: pounce-x; transform-origin: 0 50%; }
-.right .app.pounce img, .right .app.pounce .ph { animation-name: pounce-xr; transform-origin: 100% 50%; }
-@keyframes pounce-x { 0% { transform: none; } 18% { transform: scale(.8, 1.12); } 45% { transform: translateX(22px) scale(1.08, .94); } 70% { transform: translateX(0) scale(.9, 1.08); } 100% { transform: none; } }
-@keyframes pounce-xr { 0% { transform: none; } 18% { transform: scale(.8, 1.12); } 45% { transform: translateX(-22px) scale(1.08, .94); } 70% { transform: translateX(0) scale(.9, 1.08); } 100% { transform: none; } }
+/* opening: it shakes where it stands (a happy wiggle), never leaving its place in the bar */
+.app.pounce img, .app.pounce .ph { animation: pounce .55s var(--ease) 2; transform-origin: 50% 60%; }
+@keyframes pounce { 0%, 100% { transform: none; } 15% { transform: rotate(-11deg) scale(.96); } 32% { transform: rotate(9deg) scale(1.03); } 50% { transform: rotate(-6deg); } 68% { transform: rotate(4deg); } 84% { transform: rotate(-2deg); } }
 .app.dragging { opacity: .35; }
 
 /* between pinned and open apps: a little column of paw prints */
@@ -359,7 +355,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .swell.on { display: block; }
 .swell path { fill: var(--glass); }
 .solid .swell path { fill: #000; }
-.bar > :not(.swell):not(.flare) { position: relative; z-index: 1; }
+.bar > :not(.swell):not(.flare):not(.ear):not(.tail) { z-index: 1; }
 /* With the swell, a growing icon stays the bar's: no shadow lifting it off. */
 .dock.swelling .app img, .dock.swelling .app .ph { filter: none; }
 
@@ -393,26 +389,35 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .notch.bottom.tucked .bar { transform: translate(-50%, calc(100% + 4px)); }
 
 /* ======================================================================================
-   Liquid glass (Appearance → Background: Liquid glass): the bar, its corner fillets, its
-   swell and the ears are see-through and blurred behind (html.glass-live), with a sheen,
-   a lit rim and the cat's colour glowing softly along the edge nearest the apps. A deeper
-   tint stands in when Windows' transparency effects are off (html.glass-solid). */
-html.glassy { --glass: rgba(16,16,24,.34); --line: rgba(255,255,255,.15); --s2: rgba(255,255,255,.08); --s3: rgba(255,255,255,.14); }
-html.glass-solid { --glass: rgba(18,18,26,.86); }
+   Liquid glass (Appearance → Background: Liquid glass).
+   With the live wallpaper on (html.under), the wallpaper itself bends its picture under the
+   bar's outline like a thick glass lens; here the bar is nearly clear and only adds the light:
+   one lit rim round the whole outline (bar, swell and fillets as one piece of glass), a soft
+   sheen across the top and a breath of the cat's colour. Without the wallpaper, smoky glass
+   the bar paints itself. Black stays the default. */
+html.glassy { --glass: rgba(16,16,24,.74); --line: rgba(255,255,255,.15); --s2: rgba(255,255,255,.08); --s3: rgba(255,255,255,.14); }
 html.glassy .bar {
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.02) 38%, rgba(255,255,255,0) 64%),
-    radial-gradient(70% 160% at 50% -40%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 70%),
-    var(--glass);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.3), 0 0 50px -24px var(--glow); }
-/* a notch sits on the edge: lit along its open sides only */
-html.glassy .notch.bottom .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 1px 0 0 rgba(255,255,255,.14), inset -1px 0 0 rgba(255,255,255,.14), 0 0 50px -24px var(--glow); }
-html.glassy .notch.left .bar { box-shadow: inset -1px 0 0 rgba(255,255,255,.26), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.14), 0 0 50px -24px var(--glow); }
-html.glassy .notch.right .bar { box-shadow: inset 1px 0 0 rgba(255,255,255,.26), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.14), 0 0 50px -24px var(--glow); }
-html.glassy .swell path { fill: var(--glass); stroke: rgba(255,255,255,.3); stroke-width: 1; vector-effect: non-scaling-stroke; }
-html.glassy .ear .o { fill: var(--glass); stroke: rgba(255,255,255,.22); }
+  background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,0) 66%), var(--glass);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.32), 0 0 50px -24px var(--glow); }
+html.glassy .notch.bottom .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.32), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), 0 0 50px -24px var(--glow); }
+html.glassy .swell path { fill: var(--glass); }
+html.glassy .ear .o { fill: var(--glass); stroke: rgba(255,255,255,.24); }
 html.glassy .tail .tl { stroke: var(--glass); }
 html.glassy .tile { background: rgba(255,255,255,.07); }
-/* the window's outline follows these rounded corners, so a lifted icon doesn't carry a
-   square of blur with it */
+/* the window's outline follows these rounded corners */
 html.glassy .app { border-radius: 12px; }
+
+/* over the wallpaper's lens */
+html.under { --glass: rgba(255,255,255,.045); }
+html.under .bar, html.under .notch.bottom .bar {
+  background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.02) 45%, rgba(255,255,255,0) 70%), var(--glass);
+  box-shadow: none; }
+html.under .swell path { fill: rgba(255,255,255,.085); }
+html.under .flare path { fill: var(--glass); }
+html.under .ear .o { fill: rgba(14,14,22,.34); stroke: rgba(255,255,255,.4); }
+html.under .tail .tl { stroke: rgba(14,14,22,.5); }
+html.under .tile { background: rgba(255,255,255,.1); }
+#rim { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; pointer-events: none; overflow: visible; z-index: 5;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ac) 40%, transparent)); }
+html.under #rim { display: block; }
+#rim path { fill: none; stroke: url(#rimg); stroke-width: 1.6; stroke-linejoin: round; }
