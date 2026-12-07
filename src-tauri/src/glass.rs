@@ -26,7 +26,18 @@ pub fn available() -> bool {
 }
 
 /// Glass behind this window, or (`on` false) none. `radius`: its corners (Mac).
-pub fn set(w: &WebviewWindow, on: bool, radius: f64) -> bool {
+/// Windows: its Acrylic backdrop. For a window that is never the active one (the island,
+/// the taskbar: Acrylic would go flat there), `still` asks for the blur-behind accent
+/// instead, which stays on whatever has the focus and follows the window's shape.
+pub fn set(w: &WebviewWindow, on: bool, radius: f64, still: bool) -> bool {
+    #[cfg(windows)]
+    if still {
+        let want = on && available();
+        let ok = accent(w, want);
+        return want && ok;
+    }
+    #[cfg(not(windows))]
+    let _ = still;
     if !on {
         let _ = w.set_effects(None::<WindowEffectsConfig>);
         return false;
@@ -46,10 +57,40 @@ pub fn set(w: &WebviewWindow, on: bool, radius: f64) -> bool {
     w.set_effects(cfg).is_ok()
 }
 
+/// Windows' frosted blur behind a window (the accent policy), with a dark tint; or off.
+#[cfg(windows)]
+pub fn accent(w: &WebviewWindow, on: bool) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    #[repr(C)]
+    struct Accent {
+        state: u32,
+        flags: u32,
+        colour: u32,
+        animation: u32,
+    }
+    #[repr(C)]
+    struct Attr {
+        attr: u32,
+        data: *mut Accent,
+        size: usize,
+    }
+    type Set = unsafe extern "system" fn(windows_sys::Win32::Foundation::HWND, *mut Attr) -> i32;
+    let Ok(h) = w.hwnd() else { return false };
+    unsafe {
+        let user: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+        let Some(f) = GetProcAddress(GetModuleHandleW(user.as_ptr()), c"SetWindowCompositionAttribute".as_ptr() as *const u8) else { return false };
+        let set: Set = std::mem::transmute(f);
+        // 4: the blurred, frosted look, with a dark tint (alpha, blue, green, red); 0: off.
+        let mut a = Accent { state: if on { 4 } else { 0 }, flags: 0, colour: 0x5A14_1210, animation: 0 };
+        let mut d = Attr { attr: 19, data: &mut a, size: std::mem::size_of::<Accent>() };
+        set(h.0 as _, &mut d) != 0
+    }
+}
+
 /// A page asks for glass behind its own window. True when the glass is really there.
 #[tauri::command]
-pub fn glass_here(window: WebviewWindow, on: bool, radius: Option<f64>) -> bool {
-    let ok = set(&window, on, radius.unwrap_or(12.0));
+pub fn glass_here(window: WebviewWindow, on: bool, radius: Option<f64>, still: Option<bool>) -> bool {
+    let ok = set(&window, on, radius.unwrap_or(12.0), still.unwrap_or(false));
     static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if on && !SAID.swap(true, std::sync::atomic::Ordering::SeqCst) {
         crate::log(&format!("glass: behind {} ({})", window.label(), if ok { "on" } else { "Windows' transparency effects are off, so a solid tint instead" }));

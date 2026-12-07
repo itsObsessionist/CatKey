@@ -3056,7 +3056,7 @@ function islandSection() {
 }
 
 // ---- The Cat Dock: your apps in a bar along an edge of the screen (Windows)
-const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, tray: true, winNumbers: true, finder: true, desktop: true, windowsPins: false, ...(S.config.settings.appDock || {}) });
+const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, wave: 'swell', attach: 'notch', hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, tray: true, winNumbers: true, finder: true, desktop: true, windowsPins: false, ...(S.config.settings.appDock || {}) });
 const setAppDock = (p) => commitSettings({ appDock: { ...appDockNow(), ...p } });
 function appDockSection() {
   const d = appDockNow();
@@ -3090,6 +3090,10 @@ function appDockSection() {
         seg('Where', d.edge, [['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']], (v) => setAppDock({ edge: v }))),
       settingRow('The wave', 'Icons rise as the pointer slides along the dock, the one under it most.',
         switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
+      settingRow('Shape', 'Notch: it sits on the screen\u2019s edge, its corners curving into it. Island: it floats just off the edge, rounded all round.',
+        seg('Shape', d.attach || 'notch', [['notch', 'Notch'], ['island', 'Island']], (v) => setAppDock({ attach: v }))),
+      d.magnify === false ? null : settingRow('How the wave moves', 'Swell: the bar itself swells up around the icon under the pointer, its edge rising like a wave. Lift: the icons rise up out of the bar.',
+        seg('How the wave moves', d.wave || 'swell', [['swell', 'Swell'], ['lift', 'Lift']], (v) => setAppDock({ wave: v }))),
       settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
         switchEl(d.running !== false, 'Open apps too', () => setAppDock({ running: d.running === false }))),
       settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles after your apps.',
@@ -3123,6 +3127,10 @@ function appDockSection() {
       seg('Tuck it away', d.hide, [['maximized', 'Over full windows'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock({ hide: v }))),
     settingRow('The wave', 'Icons rise as the pointer slides along the bar, the one under it most.',
       switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
+    settingRow('Shape', 'Notch: it sits on the screen\u2019s edge, its corners curving into it. Island: it floats just off the edge, rounded all round.',
+      seg('Shape', d.attach || 'notch', [['notch', 'Notch'], ['island', 'Island']], (v) => setAppDock({ attach: v }))),
+    d.magnify === false ? null : settingRow('How the wave moves', 'Swell: the bar itself swells up around the icon under the pointer, its edge rising like a wave. Lift: the icons rise up out of the bar.',
+      seg('How the wave moves', d.wave || 'swell', [['swell', 'Swell'], ['lift', 'Lift']], (v) => setAppDock({ wave: v }))),
     settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
       switchEl(d.running !== false, 'Open apps too', () => setAppDock({ running: d.running === false }))),
     settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles after your apps.',
@@ -5678,7 +5686,16 @@ function chooseCat(c) {
   if (c.skin) extra.skin = c.skin;
   sounds.mew();
   hero?.knead(1200);
-  return saveLook({ cat: c.id }, extra);
+  // A new cat brings its own colour, everywhere (the app, the island, the taskbar…), even
+  // when a colour was picked by hand before: that one is a tap away to keep.
+  const pinned = lookNow().accent;
+  const was = /^#[0-9a-f]{6}$/i.test(pinned || '') && c.id !== myCat().id ? pinned : null;
+  if (was) extra.look = { ...lookNow(), accent: 'cat' };
+  return saveLook({ cat: c.id }, extra).then(() => {
+    if (was && catAccent(c).toLowerCase() !== was.toLowerCase()) {
+      toast(`The colour follows ${catTitle(c)} now.`, { ms: 7000, action: { label: `Keep ${was.toUpperCase()}`, fn: () => setLook({ accent: was }) } });
+    }
+  });
 }
 function wear(id) {
   const c = myCat();

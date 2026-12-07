@@ -353,3 +353,66 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .dock:not(.mac) .trash svg { width: 34px; height: 34px; }
 .tb .trash { margin-top: 6px; }
 .tb.left .trash, .tb.right .trash { margin-top: 0; }
+
+/* ---------- the swell: the bar's edge rises with the icon under the pointer */
+.swell { position: absolute; display: none; pointer-events: none; overflow: visible; z-index: 0; }
+.swell.on { display: block; }
+.swell path { fill: var(--glass); }
+.solid .swell path { fill: #000; }
+.bar > :not(.swell):not(.flare) { position: relative; z-index: 1; }
+/* With the swell, a growing icon stays the bar's: no shadow lifting it off. */
+.dock.swelling .app img, .dock.swelling .app .ph { filter: none; }
+
+/* ---------- Notch (the default): the bar sits on the screen's edge, its square side against
+   it, and its two corners there curve outward into the edge, as if the screen's own frame
+   flowed up into it. Island: the floating bar, rounded all round. */
+.flare { display: none; position: absolute; width: 16px; height: 16px; pointer-events: none; }
+.notch .flare { display: block; }
+.notch.bottom .bar { bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.notch.left .bar { left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.notch.right .bar { right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.tb.notch.bottom .bar { bottom: 0; height: 51px; padding-bottom: 13px; }
+.tb.notch.left .bar { left: 0; width: 51px; }
+.tb.notch.right .bar { right: 0; width: 51px; }
+.notch .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 50px -24px var(--glow); }
+.solid.notch .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 50px -24px var(--glow); }
+/* the outward curves: a square of the bar's colour with a quarter circle cut out of it */
+.notch.bottom .flare { bottom: 0; }
+.notch.bottom .flare.a { left: -16px; } .notch.bottom .flare.b { right: -16px; }
+.notch.left .flare { left: 0; } .notch.right .flare { right: 0; }
+.notch.left .flare.a, .notch.right .flare.a { top: -16px; }
+.notch.left .flare.b, .notch.right .flare.b { bottom: -16px; }
+/* one fillet, drawn for the bottom edge's left corner, turned for the others */
+.flare svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.flare path { fill: var(--glass); }
+.solid .flare path { fill: #000; }
+.notch.bottom .flare.b svg, .notch.left .flare.a svg { transform: scaleX(-1); }
+.notch.left .flare.b svg { transform: rotate(180deg); }
+.notch.right .flare.b svg { transform: scaleY(-1); }
+/* tucked away, it slides fully off the edge it sits on */
+.notch.bottom.tucked .bar { transform: translate(-50%, calc(100% + 4px)); }
+
+/* ======================================================================================
+   Liquid glass (Appearance → Background: Liquid glass): the bar, its corner fillets, its
+   swell and the ears are see-through and blurred behind (html.glass-live), with a sheen,
+   a lit rim and the cat's colour glowing softly along the edge nearest the apps. A deeper
+   tint stands in when Windows' transparency effects are off (html.glass-solid). */
+html.glassy { --glass: rgba(16,16,24,.34); --line: rgba(255,255,255,.15); --s2: rgba(255,255,255,.08); --s3: rgba(255,255,255,.14); }
+html.glass-solid { --glass: rgba(18,18,26,.86); }
+html.glassy .bar {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.02) 38%, rgba(255,255,255,0) 64%),
+    radial-gradient(70% 160% at 50% -40%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 70%),
+    var(--glass);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.3), 0 0 50px -24px var(--glow); }
+/* a notch sits on the edge: lit along its open sides only */
+html.glassy .notch.bottom .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 1px 0 0 rgba(255,255,255,.14), inset -1px 0 0 rgba(255,255,255,.14), 0 0 50px -24px var(--glow); }
+html.glassy .notch.left .bar { box-shadow: inset -1px 0 0 rgba(255,255,255,.26), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.14), 0 0 50px -24px var(--glow); }
+html.glassy .notch.right .bar { box-shadow: inset 1px 0 0 rgba(255,255,255,.26), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.14), 0 0 50px -24px var(--glow); }
+html.glassy .swell path { fill: var(--glass); stroke: rgba(255,255,255,.3); stroke-width: 1; vector-effect: non-scaling-stroke; }
+html.glassy .ear .o { fill: var(--glass); stroke: rgba(255,255,255,.22); }
+html.glassy .tail .tl { stroke: var(--glass); }
+html.glassy .tile { background: rgba(255,255,255,.07); }
+/* the window's outline follows these rounded corners, so a lifted icon doesn't carry a
+   square of blur with it */
+html.glassy .app { border-radius: 12px; }

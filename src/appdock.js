@@ -5,6 +5,7 @@
 // and clips the window to the bar; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
+import { glassBehind } from './glass.js';
 import { macHover } from './machover.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
@@ -85,9 +86,11 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 // The app also says so straight away when your cat or its colour changes (a window that's
 // hidden can miss the storage event), and a window that comes up checks again.
 window.__TAURI__?.event.listen('ck://look', () => dress());
+// Liquid glass (Appearance → Background): the blur behind the bar, its ears and its swell.
+glassBehind(22);
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
-const shape = autoShape([['#bar', 0], ['.app', 0], ['.ear', 0], ['.tail', 2], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
+const shape = autoShape([['#bar', 0], ['#swell.on', 0, 'fine'], ['.notch .flare', 0, 'fine'], ['.app', 0], ['.ear', 0, 'fine'], ['.tail', 0, 'fine'], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
 const tb = () => !MAC && S.settings.replace !== false;
 const dockName = () => (tb() ? 'Cat Taskbar' : 'Cat Dock');
 
@@ -110,7 +113,7 @@ function iconFor(a) {
 
 /** The dock's edge, and whether it's tucked away or being pointed at. */
 function paintState() {
-  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${tb() ? ' tb' : ''}${MAC ? ' mac' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}`;
+  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${tb() ? ' tb' : ''}${MAC ? ' mac' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}${S.settings.attach === 'island' ? '' : ' notch'}${S.settings.wave !== 'lift' ? ' swelling' : ''}`;
   shape.now(900);
   tellRoom();
 }
@@ -257,6 +260,47 @@ addEventListener('resize', () => fitApps());
 
 // ------------------------------------------------------------------ the wave
 
+// The swell: instead of the icons rising out of the bar, the bar's own edge rises around
+// them, a smooth hill under each growing icon, so the bar and the icon move as one.
+const swellEl = $('#swell');
+const swellPath = swellEl.querySelector('path');
+function drawSwell(els) {
+  const on = S.settings.wave !== 'lift' && !vertical() && S.settings.magnify !== false && !S.calm;
+  const hills = [];
+  if (on) {
+    const b = bar.getBoundingClientRect();
+    for (const el of els) {
+      const v = Number(el.style.getPropertyValue('--s')) || 1;
+      if (v < 1.01) continue;
+      const r = el.getBoundingClientRect();
+      // As high as the icon rose past the bar's top, and a little more, so it sits inside.
+      const rise = Math.max(0, b.top - r.top) + 7 * Math.min(1, (v - 1) / 0.5);
+      hills.push({ c: r.left + r.width / 2 - b.left, w: r.width * 0.62 + 10, h: rise });
+    }
+  }
+  if (!hills.length) { swellEl.classList.remove('on'); swellPath.setAttribute('d', ''); return; }
+  const top = Math.max(...hills.map((x) => x.h)) + 2;
+  // How far it reaches down into the bar: well in on black; on glass only a hair, so the two
+  // see-through layers don't overlap and darken.
+  const dip = document.documentElement.classList.contains('glassy') ? 1 : 18;
+  const from = Math.max(0, Math.min(...hills.map((x) => x.c - x.w * 2.6)));
+  const to = Math.min(bar.clientWidth, Math.max(...hills.map((x) => x.c + x.w * 2.6)));
+  // The edge: the highest of the hills at each point, each a soft bell.
+  const pts = [];
+  for (let x = from; x <= to + 0.1; x += 3) {
+    let y = 0;
+    for (const hl of hills) { const d = (x - hl.c) / hl.w; y = Math.max(y, hl.h * Math.exp(-d * d * 0.9)); }
+    pts.push(`${(x - from).toFixed(1)},${(top - y).toFixed(1)}`);
+  }
+  swellEl.style.left = `${from}px`;
+  swellEl.style.width = `${Math.max(1, to - from)}px`;
+  swellEl.style.top = `${-top + 1}px`;
+  swellEl.style.height = `${top + dip}px`;
+  swellEl.setAttribute('viewBox', `0 0 ${Math.max(1, to - from).toFixed(1)} ${top + dip}`);
+  swellPath.setAttribute('d', `M0,${top + dip} L${pts.join(' L')} L${(to - from).toFixed(1)},${top + dip} Z`);
+  swellEl.classList.add('on');
+}
+
 const wave = { x: null, raf: 0, cur: new Map() };
 const BASE = 48;
 const MAX = 1.72;
@@ -287,6 +331,7 @@ function stepWave() {
     el.style.setProperty('--s', v.toFixed(3));
     if (!done) moving = true;
   }
+  drawSwell(els);
   if (moving) wave.raf = requestAnimationFrame(stepWave);
   // While icons grow, the row grows too: keep how far it can scroll up to date.
   if (scroll.on) {

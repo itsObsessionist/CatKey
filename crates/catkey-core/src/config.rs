@@ -409,6 +409,14 @@ pub struct AppDockSettings {
     /// The wave: icons grow as the pointer slides along.
     #[serde(default = "yes")]
     pub magnify: bool,
+    /// How the wave looks: "swell" (the bar itself swells up around the icon under the
+    /// pointer, its edge rising like a wave) or "lift" (the icons rise out of the bar).
+    #[serde(default = "dock_wave")]
+    pub wave: String,
+    /// Its shape: "notch" (joined to the screen's edge, its corners curving into it) or
+    /// "island" (floating just off the edge, rounded all round).
+    #[serde(default = "dock_attach")]
+    pub attach: String,
     /// When it tucks itself away: "maximized" (a maximized window or a game is in front),
     /// "always" (until you point at the edge) or "never".
     #[serde(default = "dock_hide")]
@@ -468,9 +476,17 @@ fn dock_hide() -> String {
     "maximized".into()
 }
 
+fn dock_attach() -> String {
+    "notch".into()
+}
+
+fn dock_wave() -> String {
+    "swell".into()
+}
+
 impl Default for AppDockSettings {
     fn default() -> Self {
-        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true, tray: true, win_numbers: true, finder: true, desktop: true, windows_pins: false }
+        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, wave: dock_wave(), attach: dock_attach(), hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true, tray: true, win_numbers: true, finder: true, desktop: true, windows_pins: false }
     }
 }
 

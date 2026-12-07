@@ -6,6 +6,7 @@
 const T = window.__TAURI__;
 const invoke = (c, a) => (T ? T.core.invoke(c, a) : Promise.resolve(false));
 let SEQ = Date.now() * 1000 + 500;
+const MAC = /Macintosh|Mac OS X/i.test(navigator.userAgent);
 
 export function glassWindow(selector, radius) {
   let on = false;
@@ -35,4 +36,33 @@ export function glassWindow(selector, radius) {
   T?.event.listen('ck://look', () => set(read()));
   window.addEventListener('resize', fit);
   return { fit, get on() { return on; } };
+}
+
+// Liquid glass for a window that shapes itself (the island, the Cat Taskbar and Dock, the
+// widgets): the blur goes behind it and follows its outline; the page only tints and lights.
+// html.glass-live: the blur is there; html.glass-solid: transparency effects are off, so the
+// page paints a nearly solid tint instead.
+export function glassBehind(radius = 12) {
+  let on = null;
+  const read = () => {
+    try { return (JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}).surface === 'glass'; } catch { return false; }
+  };
+  const set = (want) => {
+    if (want === on) return;
+    on = want;
+    document.documentElement.classList.toggle('glassy', want);
+    if (!want) { document.documentElement.classList.remove('glass-live', 'glass-solid'); if (!MAC) invoke('glass_here', { on: false, radius, still: true }).catch(() => {}); return; }
+    // A Mac's glass covers the whole window, not its outline: these windows are bigger than
+    // what they show, so there the page paints the see-through tint itself.
+    if (MAC) { document.documentElement.classList.add('glass-solid'); return; }
+    invoke('glass_here', { on: true, radius, still: true }).then((ok) => {
+      if (!on) return;
+      document.documentElement.classList.toggle('glass-live', !!ok);
+      document.documentElement.classList.toggle('glass-solid', !ok);
+    }).catch(() => {});
+  };
+  set(read());
+  window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') set(read()); });
+  T?.event.listen('ck://look', () => set(read()));
+  return { get on() { return !!on; } };
 }

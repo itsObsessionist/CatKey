@@ -1,7 +1,17 @@
-## Cat Key 2.20.1: three-finger swipes reach Cat Key's Alt+Tab
+## Cat Key 2.21.0: a taskbar that grows out of the screen's edge, and glass everywhere
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **The taskbar sits on the screen's edge like a notch** (the new default). It no longer floats: its side against the edge is square and its two corners curve outward into the edge, as if the screen's own frame flowed up into it. Prefer it floating? Pick **Island** under Shape on the Cat Taskbar page (and the Cat Dock page on a Mac).
+- **The swell wave** (the new default). Point at an icon and the bar's own edge rises around it like a wave and settles as you move along, so an app grows inside the bar instead of jumping out of it. **Lift**, the wave from before, is one tap away under "How the wave moves".
+- **Liquid glass reaches the island and the taskbar** (Appearance › Background › Liquid glass). The island, its shoulders, ears and tail, the taskbar, its corners and its swell all go see-through and blurred, with a sheen, a lit rim and your cat's colour glowing softly along the edge. The blur stays on even though neither is ever the active window. Black stays the default.
+- **Future ideas are on the project page**: an animation speed slider, launcher extras in Cat Start, panels that grow out of the bar, and more glass.
+
+**Fixed**
+- **Switching cats changes the island's and the taskbar's colour again.** A colour picked by hand used to stay on every cat; now a new cat brings its own colour everywhere, and a note offers to keep the one you picked.
+
+### Also in 2.20.1: three-finger swipes reach Cat Key's Alt+Tab
 **Fixed**
 - **Three-finger swipes on the trackpad now drive Cat Key's row** (Windows). Many trackpads send a three-finger touch in two reports, the second carrying on the first; Cat Key read the second one's empty slots as a finger lifting, so it never saw three fingers at once. It counts them right now.
 - If Windows' own switcher still comes up with it, Windows hasn't taken the new swipe setting yet: sign out and back in once. Cat Key notes it in its log when that happens.

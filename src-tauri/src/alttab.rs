@@ -227,33 +227,9 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
 
 /// Ask Windows to blur what's behind the row (or to stop). False when it won't.
 fn glass(w: &WebviewWindow, on: bool) -> bool {
-    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
-    #[repr(C)]
-    struct Accent {
-        state: u32,
-        flags: u32,
-        colour: u32,
-        animation: u32,
-    }
-    #[repr(C)]
-    struct Attr {
-        attr: u32,
-        data: *mut Accent,
-        size: usize,
-    }
-    type Set = unsafe extern "system" fn(windows_sys::Win32::Foundation::HWND, *mut Attr) -> i32;
-    let Ok(h) = w.hwnd() else { return false };
-    unsafe {
-        let user: Vec<u16> = "user32.dll\0".encode_utf16().collect();
-        let Some(f) = GetProcAddress(GetModuleHandleW(user.as_ptr()), c"SetWindowCompositionAttribute".as_ptr() as *const u8) else { return false };
-        let set: Set = std::mem::transmute(f);
-        // 4: the blurred, frosted look, with a dark tint (alpha, blue, green, red); 0: off.
-        let mut a = Accent { state: if on { 4 } else { 0 }, flags: 0, colour: 0x5A14_1210, animation: 0 };
-        let mut d = Attr { attr: 19, data: &mut a, size: std::mem::size_of::<Accent>() };
-        let ok = set(h.0 as _, &mut d) != 0;
-        GLASS_NOW.store(ok && on, Ordering::SeqCst);
-        ok && on
-    }
+    let ok = crate::glass::accent(w, on);
+    GLASS_NOW.store(ok && on, Ordering::SeqCst);
+    ok && on
 }
 
 fn alt_held() -> bool {
