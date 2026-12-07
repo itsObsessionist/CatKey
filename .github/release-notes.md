@@ -3,7 +3,7 @@
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
 **New**
-- **OCR** on the island's CatGPT card. Press it, drag around any text on the screen, and the words are on your clipboard, ready to paste. The reading happens on your computer, by the system's own text recognition (Windows' OCR, or macOS's Vision); nothing is sent anywhere.
+- **OCR** on the island's CatGPT card. Press it, drag around any text on the screen, and the words are on your clipboard, ready to paste. The reading happens on your computer, by the system's own text recognition (Windows' OCR in the languages you have in Windows, or macOS's Vision); nothing is sent anywhere.
 
 **Fixed**
 - **The Mac Dock's wave keeps up with the pointer.** Cat Key watches the pointer twice as often over the Dock, and the wave no longer makes the page lay itself out again for every icon on every frame.
