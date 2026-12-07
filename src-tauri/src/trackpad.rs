@@ -102,9 +102,14 @@ pub fn set_on(on: bool) {
     }
 }
 
-/// Cat Key is quitting: Windows' own swipe comes back while Cat Key isn't there.
+/// Cat Key is quitting (or updating). Windows' own swipe stays set aside: Windows reads that
+/// setting only when you sign in, so giving it back on every quit undid it before the next
+/// sign-in ever saw it, and Windows' big switcher kept coming up over Cat Key's row. Turning
+/// the swipe off in Cat Key's Alt+Tab settings gives it back.
 pub fn quitting() {
-    windows_swipe(false);
+    if ON.load(Ordering::SeqCst) && ours() {
+        crate::log("trackpad: quitting; Windows' own three-finger swipe stays set aside (turn the swipe off in Cat Key to give it back)");
+    }
 }
 
 /// A finger's part of the report (its link collection), with its X and Y ranges.
@@ -288,6 +293,7 @@ fn act(o: SwipeOut) {
                 static SAID: AtomicBool = AtomicBool::new(false);
                 if (f.contains("task switching") || f.contains("xamlexplorerhostislandwindow")) && !SAID.swap(true, Ordering::SeqCst) {
                     crate::log("trackpad: Windows' own switcher came up too: Windows hasn't taken the new swipe setting yet (sign out and in once)");
+                    crate::island::notice("warn", "Sign out of Windows once, and three-finger swipes are Cat Key's alone");
                 }
             });
         }

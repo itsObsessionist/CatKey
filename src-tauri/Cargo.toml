@@ -1,6 +1,6 @@
 [package]
 name = "catkey"
-version = "2.21.2"
+version = "2.21.3"
 description = "Cat Key - a purr-fect keyboard shortcut remapper for Windows"
 authors = ["Obsessionist"]
 edition = "2021"

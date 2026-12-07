@@ -2851,7 +2851,7 @@ function renderSettings() {
         switcherNow().altTab === false ? null : settingRow('Glass row', 'The row is a sheet of frosted glass: your screen shows through it, blurred. Heads-up: blurring makes the graphics card work a little harder while the row is up, and it needs “Transparency effects” on in Windows.',
           switchEl(!!switcherNow().altTabGlass, 'Glass row', () => setSwitcher({ altTabGlass: !switcherNow().altTabGlass }).then(() => { if (switcherNow().altTabGlass) toast('Glass on. It costs the graphics card a little while the row is up.'); }))),
         switcherNow().altTab === false ? null : settingRow('Three-finger swipe on the trackpad',
-          'Swipe left or right with three fingers and Cat Key’s row comes up; keep sliding to move along it, lift your fingers to switch. While this is on, Windows’ own three-finger swipe steps aside (up and down still show all windows and the desktop), and it comes back when you turn this off.',
+          'Swipe left or right with three fingers and Cat Key’s row comes up; keep sliding to move along it, lift your fingers to switch. While this is on, Windows’ own three-finger swipe steps aside (up and down still show all windows and the desktop). Windows takes that change when you next sign in, so sign out and back in once; turning this off gives Windows its swipe back (again from your next sign-in).',
           switchEl(switcherNow().altTabSwipe !== false, 'Three-finger swipe on the trackpad', () => setSwitcher({ altTabSwipe: switcherNow().altTabSwipe === false })))),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',

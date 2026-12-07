@@ -5,7 +5,7 @@ const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(console.log(cmd, args)));
 const $ = (s) => document.querySelector(s);
 const box = $('#box'), size = $('#size');
-let from = null, done = false;
+let from = null, done = false, pending = null;
 
 try {
   const ui = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null');
@@ -13,15 +13,20 @@ try {
 } catch { /* the usual pink */ }
 
 function reset() {
-  from = null; done = false;
+  from = null; done = false; pending = null;
   box.hidden = true;
   document.body.classList.remove('drag');
 }
 function answer(rect) {
   if (done) return;
   done = true;
-  invoke('area_done', { rect }).catch(() => {});
-  setTimeout(reset, 400);
+  // Clear the picture first and let it be drawn, then answer: Windows shows a window's last
+  // drawn picture when it comes back, so the next pick must never open on this one's box.
+  pending = null;
+  from = null;
+  box.hidden = true;
+  document.body.classList.remove('drag');
+  requestAnimationFrame(() => requestAnimationFrame(() => invoke('area_done', { rect }).catch(() => {})));
 }
 function rectTo(e) {
   const x = Math.min(from.x, e.clientX), y = Math.min(from.y, e.clientY);
@@ -29,7 +34,6 @@ function rectTo(e) {
 }
 const shades = ['#s-t', '#s-b', '#s-l', '#s-r'].map((s) => $(s));
 const place = (el, x, y, w, h) => { el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.width = `${Math.max(0, w)}px`; el.style.height = `${Math.max(0, h)}px`; };
-let pending = null;
 function paint(r) {
   // One paint per frame, however fast the pointer reports.
   if (!pending) requestAnimationFrame(() => { const q = pending; pending = null; if (q) draw(q); });

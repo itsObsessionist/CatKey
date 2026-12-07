@@ -88,7 +88,7 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 window.__TAURI__?.event.listen('ck://look', () => dress());
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
-const shape = autoShape([['#bar', 0], ['#swell.on', 0, 'fine'], ['.notch .flare', 0, 'fine'], ['.app', 0], ['.ear', 0, 'fine'], ['.tail', 0, 'fine'], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
+const shape = autoShape([['#bar', 0], ['#swell.on', 0], ['.notch .flare', 0, 'fine'], ['.app', 0], ['.ear', 0, 'fine'], ['.tail', 0, 'fine'], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
 const tb = () => !MAC && S.settings.replace !== false;
 const dockName = () => (tb() ? 'Cat Taskbar' : 'Cat Dock');
 
@@ -301,15 +301,19 @@ function drawSwell(els) {
   underKick();
 }
 
-const wave = { x: null, raf: 0, cur: new Map() };
+const wave = { x: null, raf: 0, cur: new Map(), last: 0 };
 const BASE = 48;
 const MAX = 1.72;
 const SPREAD = 92;
 bar.addEventListener('pointermove', (e) => { wave.x = vertical() ? e.clientY : e.clientX; kickWave(); edgeNudge(wave.x); });
 bar.addEventListener('pointerleave', () => { wave.x = null; scroll.edge = 0; kickWave(); });
 function kickWave() { if (!wave.raf) wave.raf = requestAnimationFrame(stepWave); }
-function stepWave() {
+function stepWave(t) {
   wave.raf = 0;
+  const nowT = typeof t === 'number' ? t : performance.now();
+  const dt = Math.min(64, Math.max(4, nowT - (wave.last || nowT - 16.7)));
+  wave.last = nowT;
+  const ease = 1 - Math.pow(1 - 0.4, dt / 16.7);
   const els = [...appsEl.querySelectorAll('.app')];
   const magnify = S.settings.magnify !== false && !S.calm;
   let moving = false;
@@ -326,7 +330,9 @@ function stepWave() {
     }
     const key = el.dataset.key;
     const now = wave.cur.get(key) ?? 1;
-    const next = now + (goal - now) * 0.28;
+    // Time-based, so a slow frame never leaves the wave behind the pointer: it closes about
+    // 40% of the gap every 1/60 s, however many frames that takes.
+    const next = now + (goal - now) * ease;
     const done = Math.abs(goal - next) < 0.004;
     const v = done ? goal : next;
     wave.cur.set(key, v);

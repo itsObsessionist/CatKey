@@ -164,6 +164,7 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
   let cut = 0;
   // Held: the whole window stays in, and nothing is measured (see hold()).
   let holdUntil = 0;
+  let settle = 0;
   const whole = () => [{ x: 0, y: 0, w: innerWidth, h: innerHeight, r: 0 }];
   const inside = (n, p) => n.x >= p.x - 0.5 && n.y >= p.y - 0.5 && n.x + n.w <= p.x + p.w + 0.5 && n.y + n.h <= p.y + p.h + 0.5;
   // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.
@@ -225,6 +226,18 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
       holdUntil = Math.max(holdUntil, performance.now() + ms);
       send(whole());
       kick(ms + 400);
+      // Once it has settled, the page draws all of itself again: a corner that was the open
+      // island's a moment ago and is see-through now must never keep showing the old black
+      // (Windows can keep a window's last drawing where nothing new is drawn).
+      if (!MAC) {
+        clearTimeout(settle);
+        settle = setTimeout(() => {
+          if (performance.now() < holdUntil) return;
+          const all = whole();
+          redraw(all, '__settle');
+          requestAnimationFrame(() => requestAnimationFrame(() => redraw(all, '__settle')));
+        }, ms + 700);
+      }
     },
   };
 }

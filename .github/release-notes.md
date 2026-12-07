@@ -1,7 +1,14 @@
-## Cat Key 2.21.2: OCR on the island, and a smoother Mac
+## Cat Key 2.21.3: three-finger swipes that stay Cat Key's, a clean island, a quicker wave
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Three-finger swipes stop bringing up Windows' big switcher.** Windows reads its swipe setting only when you sign in, and Cat Key used to hand the swipe back to Windows every time it quit or updated, so by your next sign-in Windows had it again. Now it stays with Cat Key until you turn the swipe off. Sign out of Windows and back in once, and every three-finger swipe brings up Cat Key's row alone; the island reminds you if Windows' switcher still shows.
+- **The closed island keeps its clean rounded corners** after you open and close it: Windows could keep showing a sliver of the open island's black by its ears, so it looked like a club. The island now draws itself again once it has settled.
+- **Picking an area opens fresh every time.** The picker could come back showing the last area you dragged, as if it were locked to it.
+- **The taskbar's wave keeps up with the pointer.** It follows by time rather than by frames, so a slow frame never leaves it behind, and the window's outline no longer traces the swell on every frame.
+
+### Also in 2.21.2: OCR on the island, and a smoother Mac
 **New**
 - **OCR** on the island's CatGPT card. Press it, drag around any text on the screen, and the words are on your clipboard, ready to paste. The reading happens on your computer, by the system's own text recognition (Windows' OCR in the languages you have in Windows, or macOS's Vision); nothing is sent anywhere.
 
