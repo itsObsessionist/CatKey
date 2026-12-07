@@ -1,7 +1,14 @@
-## Cat Key 2.19.8: Cat Start finds every app, and your copy and paste work on the island
+## Cat Key 2.19.9: Cat Key's own Alt+Tab, one small row (Windows)
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **Cat Key's own Alt+Tab** (Windows). Hold Alt and press Tab: your open windows' icons in one compact row in the middle of the screen, the one you're on lit, its name underneath. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away, or click an icon. A quick Alt+Tab flips straight to the window before, without showing anything. Rather keep Windows' own? Settings › App Switcher › Cat Key's own Alt+Tab.
+
+**Fixed**
+- **The paws never show among your apps in Alt+Tab** (Windows), in Cat Key's row or Windows' own. They were only marked as "not an app", and Windows could drop that mark for a moment. They now belong to an unseen window of Cat Key's, and Windows never lists a window that belongs to another. The same goes for the island, the Drift bubbles and Cat Key's other little windows.
+
+### Also in 2.19.8: Cat Start finds every app, and your copy and paste work on the island
 **Fixed**
 - **Cat Start finds every app on your computer** (Windows). It only knew apps with a shortcut in the Start-menu folders, so Store apps (Media Player, Sticky Notes…) and some others never came up. It now reads the same list Windows' own Start shows, with their icons.
 - **An app you just installed is there**: the list is read again each time Cat Start opens (it was read once, when Cat Key started).

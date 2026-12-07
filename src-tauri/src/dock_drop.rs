@@ -259,9 +259,37 @@ pub fn no_activate(w: &tauri::WebviewWindow) {
     }
 }
 
+/// A window nobody sees, that Cat Key's little windows (the paws, the island, the bubbles…)
+/// belong to. Windows never lists a window that belongs to another one in Alt+Tab or Task
+/// View, whatever happens to its styles: marking them as tool windows alone didn't hold
+/// (the mark can be dropped for a moment, and the paw showed among your apps).
+static OWNER: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Give a window to the unseen owner (on the main thread, where the windows live).
+pub fn out_of_alt_tab(w: &tauri::WebviewWindow) {
+    let Ok(h) = w.hwnd() else { return };
+    let hwnd = h.0 as isize;
+    let _ = w.run_on_main_thread(move || unsafe {
+        use windows::core::w as wstr;
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, GetWindow, SetWindowLongPtrW, GWLP_HWNDPARENT, GW_OWNER, WS_EX_NOACTIVATE, WS_POPUP};
+        let mut owner = OWNER.load(std::sync::atomic::Ordering::SeqCst);
+        if owner == 0 {
+            let made = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wstr!("Static"), wstr!("Cat Key"), WS_POPUP, 0, 0, 0, 0, None, None, None, None);
+            let Ok(made) = made else { return };
+            owner = made.0 as isize;
+            OWNER.store(owner, std::sync::atomic::Ordering::SeqCst);
+        }
+        let hwnd = HWND(hwnd as *mut _);
+        if GetWindow(hwnd, GW_OWNER).map(|o| o.0 as isize).unwrap_or(0) != owner {
+            SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, owner);
+        }
+    });
+}
+
 /// A window that never takes the keyboard and stays out of Alt+Tab, but takes clicks where
 /// its shape lets them in (the timer's cat).
 pub fn no_focus(w: &tauri::WebviewWindow) {
+    out_of_alt_tab(w);
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         unsafe {
@@ -273,6 +301,7 @@ pub fn no_focus(w: &tauri::WebviewWindow) {
 
 /// A window that stays out of Alt+Tab and the taskbar but still takes clicks (the switcher).
 pub fn tool_window(w: &tauri::WebviewWindow) {
+    out_of_alt_tab(w);
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         unsafe {
@@ -287,6 +316,7 @@ pub fn tool_window(w: &tauri::WebviewWindow) {
 /// it back when it's gone; true when it had to.
 pub fn keep_tool_window(w: &tauri::WebviewWindow) -> bool {
     const APPWINDOW: isize = 0x0004_0000;
+    out_of_alt_tab(w);
     let Ok(h) = w.hwnd() else { return false };
     let hwnd = HWND(h.0);
     unsafe {

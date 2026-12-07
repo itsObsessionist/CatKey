@@ -129,6 +129,43 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
     g.as_mut().map(f)
 }
 
+/// A click on an icon in Cat Key's Alt+Tab row (Windows).
+#[tauri::command]
+pub fn alttab_pick(index: usize) {
+    #[cfg(windows)]
+    crate::alttab::pick(index);
+    #[cfg(not(windows))]
+    let _ = index;
+}
+
+/// An item's icon, from the switcher's own store or read now (for the Alt+Tab row).
+#[cfg(windows)]
+pub fn icon_now(it: &SwitchItem) -> (String, Option<String>) {
+    let key = icon_key(it);
+    if let Some(got) = ICONS.lock().ok().and_then(|g| g.as_ref().and_then(|m| m.get(&key).cloned())) {
+        return (key, got);
+    }
+    let icon = if it.path.is_empty() {
+        crate::win::window_icon(&it.id)
+    } else if it.path.starts_with("shell:") {
+        crate::win::thumbnail(&it.path, 64)
+    } else {
+        crate::win::icon_data_url(&it.path)
+    };
+    if let Ok(mut g) = ICONS.lock() {
+        g.get_or_insert_with(HashMap::new).insert(key.clone(), icon.clone());
+    }
+    (key, icon)
+}
+
+/// An item's icon if the store has it already.
+#[cfg(windows)]
+pub fn icon_known(it: &SwitchItem) -> (String, Option<String>) {
+    let key = icon_key(it);
+    let got = ICONS.lock().ok().and_then(|g| g.as_ref().and_then(|m| m.get(&key).cloned())).flatten();
+    (key, got)
+}
+
 fn icon_key(it: &SwitchItem) -> String {
     if it.path.is_empty() {
         format!("w:{}", it.id)
@@ -163,6 +200,8 @@ pub fn start(app: &AppHandle, s: &SwitcherSettings) {
     }
     place_bow_later();
     std::thread::Builder::new().name("catkey-switch".into()).spawn(watch).ok();
+    #[cfg(windows)]
+    crate::alttab::start(app, s.alt_tab);
 }
 
 /// Settings changed in the main window.
@@ -179,6 +218,8 @@ pub fn set_settings(s: &SwitcherSettings) {
         }
     }
     place_bow_later();
+    #[cfg(windows)]
+    crate::alttab::set_on(s.alt_tab);
 }
 
 /// Make the window ahead of time, so the first pop-up is as quick as the rest.

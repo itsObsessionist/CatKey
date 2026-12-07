@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.19.9",
+  "date": "2026-12-07",
+  "lines": [
+   "Cat Key's own Alt+Tab: your windows in one small row (Windows)",
+   "Tab walks along it, let go of Alt to switch, Esc puts it away",
+   "The paws never show among your apps in Alt+Tab",
+   "Turn it off in Settings › App Switcher to keep Windows' own"
+  ]
+ },
+ {
   "version": "2.19.8",
   "date": "2026-12-07",
   "lines": [

@@ -908,6 +908,7 @@ pub fn run(args: Vec<String>) {
             crate::switcher::switch_close_window,
             crate::switcher::switch_hide,
             crate::switcher::switch_try,
+            crate::switcher::alttab_pick,
             crate::commands::take_inbox,
             crate::commands::mcp_info,
             crate::commands::mcp_connect,

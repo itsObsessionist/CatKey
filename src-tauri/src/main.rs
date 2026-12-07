@@ -44,6 +44,8 @@ mod perms;
 #[cfg(windows)]
 mod nap;
 mod switcher;
+#[cfg(windows)]
+mod alttab;
 mod island;
 mod media;
 mod tray;

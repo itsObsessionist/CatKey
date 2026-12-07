@@ -2831,6 +2831,9 @@ function renderSettings() {
             switchEl(soundParts()[id], title, () => { const on = !soundParts()[id]; setSoundPart(id, on); if (on && s.sounds) previewSound(id); })))),
         keySoundsEl()),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
+        mac ? null : settingRow('Cat Key\u2019s own Alt+Tab',
+          'Hold Alt and press Tab: your open windows in one small row in the middle of the screen. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away. Off, Alt+Tab is Windows\u2019 own.',
+          switchEl(switcherNow().altTab !== false, 'Cat Key\u2019s own Alt+Tab', () => setSwitcher({ altTab: switcherNow().altTab === false }))),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
             : `Rest the pointer in a corner and ${cat()} shows your open windows right there, newest first. Click one to jump to it, middle-click to close it. Move away and it goes. It never takes the keyboard.`,

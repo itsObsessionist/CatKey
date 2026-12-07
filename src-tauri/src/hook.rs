@@ -993,8 +993,34 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
             }
             return true;
         }
+        // Alt+Tab: Cat Key's own row of apps takes Tab (and, while it's up, the arrows, Esc
+        // and Alt's release).
+        let mut alt_up = false;
+        if !ev.injected {
+            use catkey_core::keys::bit::*;
+            let m = ctx.engine.held_mods();
+            match crate::alttab::key(ev.vk, ev.down, m & (LALT | RALT) != 0, m & (LSHIFT | RSHIFT) != 0, m & (LCTRL | RCTRL | LWIN | RWIN) != 0) {
+                crate::alttab::Take::Swallow => {
+                    if logging {
+                        diag_line(format!("{}{}  from keyboard  → Cat Key's Alt+Tab row", key_name(ev.vk), if ev.down { "↓" } else { "↑" }));
+                    }
+                    return true;
+                }
+                crate::alttab::Take::AltUp => alt_up = true,
+                crate::alttab::Take::Pass => {}
+            }
+        }
         let held = if logging { held_now() } else { String::new() };
         let mut swallow = ctx.engine.handle(ev, &mut ctx.env);
+        // Alt let go after the row took its Tab: Windows saw Alt go down and nothing else, and
+        // would open the window's menu bar. The unassigned key goes first, as with a lone
+        // Windows key.
+        let mut alt_out: Vec<Out> = Vec::new();
+        if alt_up && !swallow && ctx.engine.out.is_empty() {
+            swallow = true;
+            alt_out.push(Out::Dummy);
+            alt_out.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
+        }
         if !really_injected {
             let fresh = ev.down && !ctx.track_down[ev.vk as usize];
             count_tracked(ctx, &ev);
@@ -1074,6 +1100,7 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
         sends.extend_from_slice(&ctx.engine.out);
         ctx.engine.out.clear();
         sends.extend(lone_win);
+        sends.extend(alt_out);
         enqueue(&sends);
         if logging {
             let src = if really_injected {

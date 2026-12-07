@@ -226,6 +226,10 @@ pub struct SwitcherSettings {
     /// Which bit: "paw" (the palm and its toe beans) or "tail" (the cat's back and tail).
     #[serde(default = "default_peek")]
     pub peek: String,
+    /// Windows: Alt+Tab shows Cat Key's own row of apps (one compact row) in place of
+    /// Windows' own switcher.
+    #[serde(default = "yes")]
+    pub alt_tab: bool,
 }
 
 fn default_peek() -> String {
@@ -242,7 +246,7 @@ fn default_switch_delay() -> u32 {
 
 impl Default for SwitcherSettings {
     fn default() -> Self {
-        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek() }
+        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true }
     }
 }
 

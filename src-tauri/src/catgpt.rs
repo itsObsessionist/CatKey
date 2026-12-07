@@ -1917,7 +1917,7 @@ pub fn ci_test() {
         let _ = m.unminimize();
     }
     crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: false, ..Default::default() });
-    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into() });
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));
     ci_picture("bow");
@@ -2090,6 +2090,35 @@ fn ci_clicks() {
                 wait(1500);
                 crate::log(&format!("catgpt: clicks: drift: opened another way, bubbles {had} then {}; the window {}", ci_bubbles().len(), ci_window(key)));
                 crate::log(&format!("catgpt: clicks: drift: its bubble went by itself {}", had == 1 && ci_bubbles().is_empty()));
+                // 5. Cat Key's own Alt+Tab: with another window in front, Alt+Tab shows the row, and
+                // letting go of Alt goes back to Notepad.
+                if let Ok(mut other) = std::process::Command::new("charmap.exe").spawn() {
+                    wait(2500);
+                    let before = ci_front().map(|f| f.0).unwrap_or(0);
+                    let real = |vk: u16, up: bool| unsafe {
+                        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP};
+                        let k = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } } };
+                        SendInput(1, &k, std::mem::size_of::<INPUT>() as i32);
+                    };
+                    crate::hook::set_test_keys(true);
+                    real(0xA4, false);
+                    wait(80);
+                    real(0x09, false);
+                    real(0x09, true);
+                    wait(900);
+                    let (row, up) = crate::alttab::ci_state();
+                    ci_picture("alt-tab");
+                    real(0xA4, true);
+                    wait(1200);
+                    crate::hook::set_test_keys(false);
+                    let after = ci_front().map(|f| f.0).unwrap_or(0);
+                    let (row_after, up_after) = crate::alttab::ci_state();
+                    crate::log(&format!("catgpt: clicks: alt+tab: another window in front {}, the row showing {row} (a row up {up}); after Alt: showing {row_after}, up {up_after}, in front {}", before != key && before != 0, crate::win::front_window()));
+                    crate::log(&format!("catgpt: clicks: alt+tab: the row shows {}", row && up));
+                    crate::log(&format!("catgpt: clicks: alt+tab: switched back {}", after == key && !row_after && !up_after));
+                    let _ = other.kill();
+                    wait(400);
+                }
             }
             crate::drift::bring_all_back();
             wait(800);
