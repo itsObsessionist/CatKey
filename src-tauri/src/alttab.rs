@@ -45,6 +45,9 @@ enum Msg {
     /// A touchpad swipe (through its two shortcuts): a step with no Alt held, so the row
     /// switches by itself a moment after the last swipe.
     Swipe(i32),
+    /// Three fingers on the trackpad: a step (the row comes up with the first), or (None)
+    /// the fingers lifted.
+    Pad(Option<i32>),
     Commit,
     Cancel,
     Pick(usize),
@@ -264,6 +267,8 @@ struct Session {
     shown: bool,
     /// Started by a swipe: when the last swipe was (no Alt is held to let go of).
     swiped: Option<Instant>,
+    /// Driven by fingers on the trackpad: it ends when they lift.
+    pad: bool,
     /// The row's width (CSS pixels) and the screen's scale, for placing the peek.
     w_css: f64,
     k: f64,
@@ -323,12 +328,17 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
         // long enough to be a look and not a quick flip.
         let msg = if s.is_some() { rx.recv_timeout(Duration::from_millis(40)).ok() } else { rx.recv().ok() };
         // A swipe is a step that carries its own letting-go.
-        let (msg, swipe) = match msg {
+        let (msg, swipe, pad) = match msg {
             Some(Msg::Swipe(d)) => {
                 ACTIVE.store(true, Ordering::SeqCst);
-                (Some(Msg::Step(d)), true)
+                (Some(Msg::Step(d)), true, false)
             }
-            m => (m, false),
+            Some(Msg::Pad(Some(d))) => {
+                ACTIVE.store(true, Ordering::SeqCst);
+                (Some(Msg::Step(d)), false, true)
+            }
+            Some(Msg::Pad(None)) => (Some(Msg::Commit), false, false),
+            m => (m, false, false),
         };
         match msg {
             Some(Msg::Step(d)) => match s.as_mut() {
@@ -343,7 +353,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     let from = items.iter().position(|i| i.front).map(|i| i as i32).unwrap_or(-1);
                     let sel = if from < 0 { if d > 0 { 0 } else { n - 1 } } else { (from + d).rem_euclid(n) };
                     alt_gone = 0;
-                    let mut ses = Session { items, sel: sel as usize, began: Instant::now(), shown: false, swiped: swipe.then(Instant::now), w_css: 0.0, k: 1.0 };
+                    let mut ses = Session { items, sel: sel as usize, began: Instant::now(), shown: false, swiped: swipe.then(Instant::now), pad, w_css: 0.0, k: 1.0 };
                     // Up at once: a wait before it shows reads as lag.
                     show(&app, &mut ses);
                     s = Some(ses);
@@ -367,7 +377,7 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
                     }
                 }
             },
-            Some(Msg::Swipe(_)) => {}
+            Some(Msg::Swipe(_)) | Some(Msg::Pad(_)) => {}
             Some(Msg::Pick(i)) => {
                 if let Some(mut ses) = s.take() {
                     if i < ses.items.len() {
@@ -390,6 +400,21 @@ fn worker(app: AppHandle, rx: std::sync::mpsc::Receiver<Msg>) {
             }
             None => {
                 let Some(ses) = s.as_mut() else { continue };
+                if ses.pad {
+                    // The fingers say when it's over (and the trackpad stops talking if they
+                    // left without a word: then it's over too).
+                    if ses.began.elapsed() > Duration::from_secs(20) {
+                        if let Some(ses) = s.take() {
+                            finish(&app, ses, false);
+                        }
+                    }
+                    if let Some(ses) = s.as_mut() {
+                        if !ses.shown && ses.began.elapsed() > Duration::from_millis(40) {
+                            show(&app, ses);
+                        }
+                    }
+                    continue;
+                }
                 if let Some(at) = ses.swiped {
                     // Swiped there: go, once the fingers have been still for a moment.
                     if at.elapsed() > Duration::from_millis(650) {
@@ -504,9 +529,17 @@ fn finish(app: &AppHandle, ses: Session, go: bool) {
         if !it.front || it.min {
             ok = crate::win::switch_to(&it.id, false);
             if !ok {
-                // Windows can say no to the first ask while a key is on its way: once more.
-                std::thread::sleep(Duration::from_millis(60));
-                ok = crate::win::switch_to(&it.id, false);
+                // Windows can say no to the first ask while a key is on its way: once more,
+                // the way Windows' own switcher brings a window forward.
+                std::thread::sleep(Duration::from_millis(40));
+                if let Ok(h) = it.id.parse::<usize>() {
+                    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SwitchToThisWindow(h as _, 1) };
+                    std::thread::sleep(Duration::from_millis(60));
+                    ok = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() } as usize == h;
+                }
+                if !ok {
+                    ok = crate::win::switch_to(&it.id, false);
+                }
             }
             if !ok {
                 crate::log(&format!("alt+tab: Windows didn't bring {} to the front", it.app));
@@ -520,6 +553,14 @@ fn finish(app: &AppHandle, ses: Session, go: bool) {
     if !SAID.swap(true, Ordering::SeqCst) {
         crate::log(&format!("alt+tab: Cat Key's own row switched windows ({} open)", ses.items.len()));
     }
+}
+
+/// From the trackpad: a step along the row (it comes up with the first), or the fingers lifted.
+pub fn pad(step: Option<i32>) {
+    if step.is_some() && !ON.load(Ordering::Relaxed) {
+        return;
+    }
+    send(Msg::Pad(step));
 }
 
 /// A click on an icon in the row.

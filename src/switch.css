@@ -105,3 +105,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .sw-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mac .sw-acts { display: none; }
 .sw-acts[hidden] { display: none; }
+
+/* ---------- Liquid glass (the look) */
+html.glass-live #sw { --bg: rgba(14,14,20,.30); --s1: rgba(255,255,255,.06); --s2: rgba(255,255,255,.10); --line: rgba(255,255,255,.15); }
+html.glass-live .sw-panel { background: linear-gradient(175deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 32%, rgba(255,255,255,.06)), var(--bg);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.25); }
+html.glass-solid #sw { --bg: rgba(14,14,20,.94); }

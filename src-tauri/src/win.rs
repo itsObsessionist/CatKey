@@ -2018,6 +2018,28 @@ pub fn tap_key(vk: u16, extended: bool) {
     }
 }
 
+/// Press a shortcut (modifiers held around one key), marked as ours so the hook lets it by.
+pub fn send_combo(mods: &[u16], key: u16) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP};
+    let k = |vk: u16, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: 0,
+                dwFlags: (if matches!(vk, 0x5B | 0x5C) { KEYEVENTF_EXTENDEDKEY } else { 0 }) | if up { KEYEVENTF_KEYUP } else { 0 },
+                time: 0,
+                dwExtraInfo: crate::hook::MARK,
+            },
+        },
+    };
+    let mut v: Vec<INPUT> = mods.iter().map(|&m| k(m, false)).collect();
+    v.push(k(key, false));
+    v.push(k(key, true));
+    v.extend(mods.iter().rev().map(|&m| k(m, true)));
+    unsafe { SendInput(v.len() as u32, v.as_ptr(), size_of::<INPUT>() as i32) };
+}
+
 /// Type text into whatever has the keyboard (marked as ours, so the hook lets it through).
 pub fn type_text(text: &str) {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE};

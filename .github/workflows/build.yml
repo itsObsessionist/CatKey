@@ -110,7 +110,7 @@ jobs:
           # No release unless Start and Cat Finder open when pressed the way the taskbar presses
           # them, and the app's pages still reach it (and load pictures) afterwards.
           $log = Get-Content "$env:APPDATA\CatKey\catkey.log" -Raw
-          foreach ($must in 'keyboard: watchdog listening', 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'CatGPT app after its button: shown true', 'after CatGPT: this page reaches the app', 'catgpt app: page ready', 'after Finder: a picture loaded', 'Cat Finder picked the file: 1', 'the profile page shows', 'after the recording settings, the app''s own thread still ticks true', 'painting wallpaper: shown true', 'drift: bubble shows true', 'drift: back where it was true', 'drift: next to the bubble true', 'drift: its bubble went by itself true', 'cat start lists Windows'' own apps true', 'alt+tab: the row shows true', 'alt+tab: with a peek true', 'alt+tab: switched back true', 'alt+tab: a swipe switches true') {
+          foreach ($must in 'keyboard: watchdog listening', 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'CatGPT app after its button: shown true', 'after CatGPT: this page reaches the app', 'catgpt app: page ready', 'after Finder: a picture loaded', 'Cat Finder picked the file: 1', 'the profile page shows', 'after the recording settings, the app''s own thread still ticks true', 'painting wallpaper: shown true', 'drift: bubble shows true', 'drift: back where it was true', 'drift: next to the bubble true', 'drift: its bubble went by itself true', 'cat start lists Windows'' own apps true', 'alt+tab: the row shows true', 'alt+tab: with a peek true', 'alt+tab: switched back true', 'alt+tab: a swipe switches true', 'alt+tab: the trackpad switches true') {
             if (-not $log.Contains($must)) { "::error title=Click check::The log has no '$must'"; throw "The click check failed: the log has no '$must'" }
           }
           "Click check passed"
@@ -124,7 +124,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $lines = @(Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'drift|cat start|alt\+tab' })
+          $lines = @(Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'drift|cat start|alt\+tab|trackpad|island:|shape: island' })
           $lines | Select-Object -First 8 | ForEach-Object { "::notice title=Drift::$_" }
           "::warning title=Drift, every line::$(($lines | ForEach-Object { $_ -replace '^\[[^\]]*\] ', '' }) -join ' || ')"
       - uses: actions/upload-artifact@v4

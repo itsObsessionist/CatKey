@@ -237,6 +237,10 @@ pub struct SwitcherSettings {
     /// graphics card a little while the row is up).
     #[serde(default)]
     pub alt_tab_glass: bool,
+    /// Windows: a three-finger swipe on the trackpad drives the row (Windows' own swipe
+    /// steps aside meanwhile).
+    #[serde(default = "yes")]
+    pub alt_tab_swipe: bool,
 }
 
 fn default_peek() -> String {
@@ -253,7 +257,7 @@ fn default_switch_delay() -> u32 {
 
 impl Default for SwitcherSettings {
     fn default() -> Self {
-        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false }
+        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false, alt_tab_swipe: true }
     }
 }
 
@@ -666,6 +670,14 @@ pub struct LookSettings {
     /// Calmer motion: no bounces or springs.
     #[serde(default)]
     pub reduce_motion: bool,
+    /// How things open and close: "smooth" (a quick, soft morph that comes into focus) or
+    /// "springy" (a bouncy spring).
+    #[serde(default = "default_motion")]
+    pub motion: String,
+}
+
+fn default_motion() -> String {
+    "smooth".into()
 }
 
 fn default_surface() -> String {
@@ -677,7 +689,7 @@ fn default_accent() -> String {
 
 impl Default for LookSettings {
     fn default() -> Self {
-        Self { surface: default_surface(), accent: default_accent(), ac: String::new(), reduce_motion: false }
+        Self { surface: default_surface(), accent: default_accent(), ac: String::new(), reduce_motion: false, motion: default_motion() }
     }
 }
 

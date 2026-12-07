@@ -1,5 +1,17 @@
 [
  {
+  "version": "2.20.0",
+  "date": "2026-12-07",
+  "lines": [
+   "Liquid glass: your screen shows through Cat Key, blurred (Appearance › Background)",
+   "Smooth or Springy: how the island and pop-ups open (Appearance › Motion)",
+   "The island shows when an app uses the mic, the camera or records the screen",
+   "Three-finger swipes on the trackpad drive Cat Key's Alt+Tab",
+   "Alt+Tab: pick Icons only or Icons and a preview",
+   "The island is never cut off while it opens or closes"
+  ]
+ },
+ {
   "version": "2.19.12",
   "date": "2026-12-07",
   "lines": [

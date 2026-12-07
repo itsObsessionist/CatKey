@@ -384,7 +384,9 @@ fn build_main(app: &AppHandle) {
         .resizable(true)
         .center()
         .visible(false)
-        .background_color(tauri::window::Color(22, 18, 29, 255))
+        // See-through, so the Liquid glass look can show what's behind it (every other look
+        // paints the whole window itself).
+        .transparent(true)
         .build();
     match built {
         Ok(w) => {
@@ -665,6 +667,7 @@ pub fn run(args: Vec<String>) {
             crate::commands::clipboard_seq,
             crate::commands::read_clipboard,
             crate::commands::own_keys,
+            crate::glass::glass_here,
             crate::commands::focus_window,
             crate::commands::set_tracked,
             crate::commands::tracked_counts,
@@ -924,6 +927,8 @@ pub fn run(args: Vec<String>) {
             hook::send(hook::Cmd::Rewatch);
             #[cfg(windows)]
             crate::nap::start_reaper(&handle);
+            #[cfg(windows)]
+            crate::privacy::start(&handle);
             tray::create(&handle)?;
             start_dispatcher(handle.clone(), rx);
             crate::coach::start(handle.clone(), handle.state::<AppState>().dir.clone(), &coach_settings);
@@ -1101,6 +1106,9 @@ pub fn run(args: Vec<String>) {
             crate::appdock::stop();
             crate::term::close_all();
             crate::drift::stop();
+            // Windows' own three-finger swipe back while Cat Key isn't there.
+            #[cfg(windows)]
+            crate::trackpad::quitting();
             std::thread::sleep(Duration::from_millis(60));
         }
         // Mac: clicking Cat Key in the Dock brings the window back.

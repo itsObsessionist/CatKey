@@ -1,7 +1,20 @@
-## Cat Key 2.19.12: Alt+Tab at once, with or without the peek, a glass row, and touchpad swipes (Windows)
+## Cat Key 2.20.0: Liquid glass, a smoother island, trackpad swipes through Alt+Tab
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **Liquid glass** (Settings › Appearance › Background). Your screen shows through Cat Key, blurred and lit like glass: the main window, Cat Start, the switcher and the Alt+Tab row. Windows uses its own Acrylic; a Mac uses Apple's Liquid Glass on macOS 26 and later. Heads-up: it's the look that costs the most to draw, so a slow or busy computer may feel it. With Windows' "Transparency effects" off, a nearly solid tint stands in.
+- **How things open: Smooth or Springy** (Settings › Appearance › Motion). Smooth is new and the default: the island morphs out of its pill in a fifth of a second, settles with a breath of overshoot, and its inside comes into focus from a blur, the way a notch app does. Springy is the bouncy spring from before.
+- **The privacy light** (Windows). When an app uses the microphone, the camera or captures the screen, the island says so once ("Snipping Tool is using the microphone") and shows which app and for how long, with an orange, green or purple light on its edge while it lasts.
+- **Three fingers on the trackpad drive Cat Key's Alt+Tab** (Windows). Slide sideways and the row comes up and follows your fingers, one window per step; lift them and the one you're on comes to the front. While this is on, Windows' own three-finger swipe steps aside (three fingers up and down still show every window and the desktop), and it comes back when you turn this off or quit. Settings › App Switcher › Alt+Tab.
+- **Alt+Tab has its own section** on the App Switcher page, with a clear choice: **Icons only** (one slim row) or **Icons and a preview** (a live look at the window above the row).
+- **Right-click the Start button** on the Cat Taskbar for Windows' own Start (Shift and right-click for the menu of extras).
+
+**Fixed**
+- **The island is never cut off while it opens or closes.** Its window used to change shape on every frame of the animation, a beat behind it, so parts of the island vanished for a moment (most often when another app opened). The window now keeps its whole shape while the island moves, and works out the exact one only once it has settled: smoother, and less work for the computer.
+- **Alt+Tab brings stubborn windows forward** (some apps, like Dia, refused): it asks the way Windows' own switcher does.
+
+### Also in 2.19.12: Alt+Tab at once, with or without the peek, a glass row, and touchpad swipes (Windows)
 **Better**
 - **The Alt+Tab row is up the moment you press Tab.** It used to wait a beat first (so a quick flip showed nothing), and that read as lag.
 - **The peek is yours to turn off**: Settings › App Switcher › A peek of the window. Off, the row is only the icons and the name.

@@ -4,6 +4,7 @@
 // them and puts the window above the taskbar; this page draws it all.
 
 import { Mascot } from './mascot.js';
+import { glassWindow } from './glass.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 import { showToolKeys } from './nudge.js';
 
@@ -486,7 +487,9 @@ async function refresh() {
   if (info) { S.pins = info.pins || []; S.recent = info.recent || []; }
   if (S.view === 'home') show('home');
 }
+const glass = glassWindow('.start', 22);
 function opened() {
+  setTimeout(glass.fit, 450);
   q.value = ''; S.q = ''; S.sel = 0; S.files = null; S.fileQ = '';
   show('home');
   start.classList.remove('in'); void start.offsetWidth; start.classList.add('in');

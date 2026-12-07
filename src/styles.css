@@ -1722,3 +1722,58 @@ body, .ck { font-family: var(--sans); }
 .beta { margin-left: auto; padding: 1px 6px; border-radius: 6px; font: 700 9.5px/1.4 'Geist Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase;
   color: var(--act, var(--ac)); background: color-mix(in srgb, var(--ac) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent); }
 .beta.big { margin-left: 12px; vertical-align: middle; font-size: 12px; padding: 3px 9px; border-radius: 8px; position: relative; top: -6px; }
+
+/* Alt+Tab: what the row shows, as two little pictures to pick from. */
+.at-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0 6px; }
+.at-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--s1);
+  color: var(--tx); text-align: left; cursor: pointer; font: inherit; transition: border-color .15s, transform .2s cubic-bezier(.34,1.56,.64,1); }
+.at-opt:hover { transform: translateY(-2px); }
+.at-opt[aria-checked="true"] { border-color: var(--ac); box-shadow: 0 0 0 3px var(--acs); }
+.at-opt b { font-weight: 700; }
+.at-opt .hint { font-size: 12.5px; }
+.at-mini { align-self: stretch; height: 86px; border-radius: 12px; background: var(--s2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.at-mini-peek { width: 62%; height: 38px; border-radius: 6px; background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 30%, var(--s3)), var(--s3)); box-shadow: inset 0 0 0 1px var(--line); }
+.at-mini-row { display: flex; gap: 5px; padding: 6px 9px; border-radius: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.at-mini-row i { width: 14px; height: 14px; border-radius: 4px; background: var(--s3); }
+.at-mini-row i.on { background: var(--ac); box-shadow: 0 0 0 2px var(--acs); }
+
+/* ============ Liquid glass (Appearance › Background) =====================================
+   The window itself is see-through and the system blurs what's behind it (Windows' Acrylic,
+   Apple's Liquid Glass). Over that the page lays sheets of glass: a faint tint, a sheen that
+   catches the light along the top edge, a darker lip along the bottom, and a thin lit rim,
+   so each panel reads as a slab with thickness rather than a flat cut-out. */
+html.glassy, html.glassy body { background: transparent !important; }
+.surf-tile.surf-glass .sw { background: linear-gradient(135deg, #5B6CFF 0%, #B86BFF 45%, #FF8CC6 100%); position: relative; overflow: hidden; }
+.surf-tile.surf-glass .sw::after { content: ''; position: absolute; inset: 22% 14% 30% 14%; border-radius: 10px; background: rgba(255,255,255,.18);
+  backdrop-filter: blur(6px); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.35), 0 6px 14px -6px rgba(0,0,0,.4); }
+.surf-tile.surf-glass .sw-bar, .surf-tile.surf-glass .sw-dot { display: none; }
+.glass-note { display: none; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,180,84,.10); color: var(--tx); font-size: 13px; }
+.glass-note.on { display: flex; }
+.glass-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: #FFB454; }
+
+.ck.surf-glass { background: radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.08), transparent 55%), var(--bg); }
+/* Transparency effects off: a nearly solid tint, so nothing behind gets in the way. */
+.ck.surf-glass.glass-solid { background: rgba(20,20,27,.97) !important; }
+.ck.surf-glass .titlebar { background: transparent; border-bottom-color: rgba(255,255,255,.08); }
+.ck.surf-glass .side { background: rgba(255,255,255,.03); border-right-color: rgba(255,255,255,.08); box-shadow: inset -1px 0 0 rgba(0,0,0,.18); }
+.ck.surf-glass .side-item[aria-current="page"] { background: rgba(255,255,255,.12); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.12), 0 6px 18px -10px rgba(0,0,0,.6); }
+.ck.surf-glass .side-item[aria-current="page"] .ic { color: var(--ac); }
+/* The slabs. */
+.ck.surf-glass :is(.card, .surf-tile, .at-opt, .app-tile, .panel.box, .feat-card, .side-sleep, .drawer, .look-preview) {
+  background-color: rgba(255,255,255,.055);
+  background-image: linear-gradient(178deg, rgba(255,255,255,.13), rgba(255,255,255,.025) 38%, rgba(255,255,255,0) 70%, rgba(255,255,255,.05));
+  border-color: rgba(255,255,255,.13);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 1px 0 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.22), 0 14px 34px -22px rgba(0,0,0,.7);
+  -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%); }
+.ck.surf-glass .card:hover, .ck.surf-glass .app-tile:hover { background-color: rgba(255,255,255,.085); }
+.ck.surf-glass :is(.btn:not(.primary), .seg, .tbtn) { background-color: rgba(255,255,255,.07);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 60%);
+  border-color: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.18); }
+.ck.surf-glass .btn.primary { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.2), 0 8px 26px -10px var(--glow); }
+.ck.surf-glass .seg button[aria-pressed="true"] { background: rgba(255,255,255,.16); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 4px 12px -6px rgba(0,0,0,.5); }
+.ck.surf-glass .switch { background: rgba(255,255,255,.14); box-shadow: inset 0 1px 2px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.1); }
+.ck.surf-glass .switch[aria-checked="true"] { background: var(--ac); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 16px -4px var(--glow); }
+.ck.surf-glass .switch .knob { background: linear-gradient(180deg, #fff, #E9E9EF); box-shadow: 0 2px 6px rgba(0,0,0,.35), inset 0 -1px 0 rgba(0,0,0,.08); }
+.ck.surf-glass .setting { border-bottom-color: rgba(255,255,255,.08); }
+.ck.surf-glass input:not([type="color"]):not([type="range"]), .ck.surf-glass select { background: rgba(0,0,0,.22); border-color: rgba(255,255,255,.14); }

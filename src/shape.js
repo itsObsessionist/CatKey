@@ -155,13 +155,16 @@ function redraw(parts, id = '__redraw') {
 // One count for the whole page (a page can shape itself from more than one place).
 let SEQ = Date.now() * 1000; // a reloaded page starts above where it left off
 export function autoShape(parts, { follow = false, fps = 30, never_empty = false } = {}) {
-  if (!ON) return { now() {} };
+  if (!ON) return { now() {}, hold() {} };
   let last = '';
   let until = 0;
   let raf = 0;
   let prev = 0;
   let before = [];
   let cut = 0;
+  // Held: the whole window stays in, and nothing is measured (see hold()).
+  let holdUntil = 0;
+  const whole = () => [{ x: 0, y: 0, w: innerWidth, h: innerHeight, r: 0 }];
   const inside = (n, p) => n.x >= p.x - 0.5 && n.y >= p.y - 0.5 && n.x + n.w <= p.x + p.w + 0.5 && n.y + n.h <= p.y + p.h + 0.5;
   // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.
   const apply = (shapes) => T.core.invoke('shape_window', { shapes, seq: (SEQ = SEQ * 1 + 1) }).catch(() => {});
@@ -199,7 +202,7 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
     raf = 0;
     if (t - prev >= 1000 / fps) {
       prev = t;
-      if (!document.hidden) send(shapesOf(parts));
+      if (!document.hidden) send(performance.now() < holdUntil ? whole() : shapesOf(parts));
     }
     if (follow || performance.now() < until) raf = requestAnimationFrame(frame);
   };
@@ -215,5 +218,13 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
   return {
     // Shape right now (and keep following for a moment).
     now(ms) { last = ''; kick(ms); },
+    // While something grows or shrinks (the island opening), the window keeps all of itself:
+    // its see-through parts stay see-through, and nothing drawn is ever cut off mid-way.
+    // When it's done, the shape follows what's there again.
+    hold(ms = 600) {
+      holdUntil = Math.max(holdUntil, performance.now() + ms);
+      send(whole());
+      kick(ms + 400);
+    },
   };
 }

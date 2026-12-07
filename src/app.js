@@ -372,7 +372,7 @@ async function refreshStatus() {
 }
 
 // The look: a surface (black by default) and an accent (the cat's own colour, unless picked).
-const lookNow = () => ({ surface: 'black', accent: 'cat', reduceMotion: false, ...(S.config.settings.look || {}) });
+const lookNow = () => ({ surface: 'black', accent: 'cat', reduceMotion: false, motion: 'smooth', ...(S.config.settings.look || {}) });
 function surfaceNow() {
   const sf = lookNow().surface;
   if (sf === 'auto') return matchMedia('(prefers-color-scheme: dark)').matches ? 'black' : 'light';
@@ -397,7 +397,15 @@ function applyLook() {
   for (const k of SKINS) app.classList.toggle(k.id, k.id === theme);
   const vars = lookVars(accentNow(), surf, myCat().pal);
   applyVars(app, vars);
-  document.body.style.background = vars['--bg'];
+  // Liquid glass: the window shows what's behind it, blurred, and the page only tints it.
+  // Where Windows' transparency effects are off, a nearly solid tint stands in.
+  const glass = surf === 'glass';
+  document.documentElement.classList.toggle('glassy', glass);
+  if (glass || applyLook.glass) {
+    applyLook.glass = glass;
+    invoke('glass_here', { on: glass, radius: 12 }).then((ok) => app.classList.toggle('glass-solid', glass && !ok)).catch(() => app.classList.toggle('glass-solid', glass));
+  }
+  document.body.style.background = glass ? 'transparent' : vars['--bg'];
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   hero?.setLook(myLook());
   hero?.setName(cat());
@@ -497,7 +505,7 @@ const CAT_TOOLS = {
 function shareUi(dark, skin, vars = null) {
   const s = S.config.settings;
   try {
-    const now = JSON.stringify({ id: myCat().id, look: myLook(), skin, dark, vars, surface: surfaceNow(), peek: switcherNow().peek, calm: !!lookNow().reduceMotion, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {}, soundVolume: s.soundVolume ?? 25 });
+    const now = JSON.stringify({ id: myCat().id, look: myLook(), skin, dark, vars, surface: surfaceNow(), peek: switcherNow().peek, calm: !!lookNow().reduceMotion, motion: lookNow().motion || 'smooth', pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {}, soundVolume: s.soundVolume ?? 25 });
     if (localStorage.getItem('catkey.ui.now') === now) return;
     localStorage.setItem('catkey.ui.now', now);
     // Every other window (Cat Start, Cat Finder, the taskbar, the island…) dresses again now.
@@ -2830,17 +2838,22 @@ function renderSettings() {
           ...SOUND_PART_TEXT.map(([id, title, desc]) => settingRow(title, desc,
             switchEl(soundParts()[id], title, () => { const on = !soundParts()[id]; setSoundPart(id, on); if (on && s.sounds) previewSound(id); })))),
         keySoundsEl()),
-      h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
-        mac ? null : settingRow('Cat Key\u2019s own Alt+Tab',
-          'Hold Alt and press Tab: your open windows in one small row in the middle of the screen. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away. Off, Alt+Tab is Windows\u2019 own.',
-          switchEl(switcherNow().altTab !== false, 'Cat Key\u2019s own Alt+Tab', () => setSwitcher({ altTab: switcherNow().altTab === false }))),
-        mac || switcherNow().altTab === false ? null : settingRow('A peek of the window', 'Above the row, a live look at the window you\u2019re on. Off, the row is only the icons and the name.',
-          switchEl(switcherNow().altTabPeek !== false, 'A peek of the window', () => setSwitcher({ altTabPeek: switcherNow().altTabPeek === false }))),
-        mac || switcherNow().altTab === false ? null : settingRow('Three-finger swipe on a touchpad',
-          'Windows\u2019 own swipe opens Windows\u2019 switcher. To swipe through Cat Key\u2019s row: in Windows\u2019 touchpad settings, under Advanced gestures, set the three-finger swipe left to the custom shortcut Ctrl+Alt+Shift+F11 and swipe right to Ctrl+Alt+Shift+F12. Each swipe moves along the row; hold still a moment and it switches.',
-          h('button', { class: 'btn', type: 'button', text: 'Touchpad settings', onclick: () => invoke('catstart_open', { path: 'ms-settings:devices-touchpad' }).catch((e) => toast(String(e))) })),
-        mac || switcherNow().altTab === false ? null : settingRow('Glass row', 'The row is a sheet of frosted glass: your screen shows through it, blurred. Heads-up: blurring makes the graphics card work a little harder while the row is up, and it needs \u201cTransparency effects\u201d on in Windows.',
+      mac ? null : h('section', { style: { gap: '0' } }, h('h2', { text: 'Alt+Tab', style: { marginBottom: '4px' } }),
+        settingRow('Cat Key’s own Alt+Tab',
+          'Hold Alt and press Tab: your open windows in one small row in the middle of the screen. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away. Off, Alt+Tab is Windows’ own.',
+          switchEl(switcherNow().altTab !== false, 'Cat Key’s own Alt+Tab', () => setSwitcher({ altTab: switcherNow().altTab === false }))),
+        switcherNow().altTab === false ? null : h('div', { class: 'at-pick', role: 'radiogroup', 'aria-label': 'What the Alt+Tab row shows' },
+          ...[[false, 'Icons only', 'One slim row: the apps’ icons and the name of the one you’re on.'], [true, 'Icons and a preview', 'The same row, with a live look at the window you’re on above it.']].map(([pv, label, sub]) =>
+            h('button', { class: 'at-opt', type: 'button', role: 'radio', 'aria-checked': String((switcherNow().altTabPeek !== false) === pv), onclick: () => setSwitcher({ altTabPeek: pv }) },
+              h('span', { class: `at-mini${pv ? ' pv' : ''}`, 'aria-hidden': 'true' }, pv ? h('span', { class: 'at-mini-peek' }) : null,
+                h('span', { class: 'at-mini-row' }, ...[0, 1, 2, 3, 4].map((i) => h('i', { class: i === 1 ? 'on' : '' })))),
+              h('b', { text: label }), h('span', { class: 'hint', text: sub })))),
+        switcherNow().altTab === false ? null : settingRow('Glass row', 'The row is a sheet of frosted glass: your screen shows through it, blurred. Heads-up: blurring makes the graphics card work a little harder while the row is up, and it needs “Transparency effects” on in Windows.',
           switchEl(!!switcherNow().altTabGlass, 'Glass row', () => setSwitcher({ altTabGlass: !switcherNow().altTabGlass }).then(() => { if (switcherNow().altTabGlass) toast('Glass on. It costs the graphics card a little while the row is up.'); }))),
+        switcherNow().altTab === false ? null : settingRow('Three-finger swipe on the trackpad',
+          'Swipe left or right with three fingers and Cat Key’s row comes up; keep sliding to move along it, lift your fingers to switch. While this is on, Windows’ own three-finger swipe steps aside (up and down still show all windows and the desktop), and it comes back when you turn this off.',
+          switchEl(switcherNow().altTabSwipe !== false, 'Three-finger swipe on the trackpad', () => setSwitcher({ altTabSwipe: switcherNow().altTabSwipe === false })))),
+      h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
             : `Rest the pointer in a corner and ${cat()} shows your open windows right there, newest first. Click one to jump to it, middle-click to close it. Move away and it goes. It never takes the keyboard.`,
@@ -2918,7 +2931,7 @@ function renderSettings() {
     general: ['Quick settings', 'How it behaves', 'Nap zones', 'Updates'],
     appearance: ['Preview', 'Your cat', 'Background', 'Accent colour', 'Motion'],
     island: ['Cat Island', 'Copies, timer and computer'],
-    switcher: ['App switcher'],
+    switcher: ['Alt+Tab', 'App switcher'],
     pointer: ['Pointer', 'Paws'],
     appdock: ['Cat Taskbar', 'Cat Dock', 'taskbar'],
     widgets: ['Widgets'],
@@ -3372,7 +3385,8 @@ function lookSections() {
       h('div', { class: 'lp-bubble', text: `Mrrp! ${cat()} is ready.` }),
       h('div', { class: 'lp-row' }, h('span', { class: 'switch', 'aria-checked': 'true' }, h('span', { class: 'knob', html: icon('paw') })), h('span', { class: 'lp-pill', text: 'Ctrl C' }), h('span', { class: 'lp-paw', html: icon('paw') }))));
   settingMinis.push(new Mascot(pvCat, { size: 96, look: myLook() }));
-  const tile = (id, label) => h('button', { class: `surf-tile surf-${id}`, type: 'button', role: 'radio', 'aria-checked': String(look.surface === id), onclick: () => setLook({ surface: id }) },
+  const tile = (id, label) => h('button', { class: `surf-tile surf-${id}`, type: 'button', role: 'radio', 'aria-checked': String(look.surface === id),
+    onclick: () => setLook({ surface: id }).then(() => { if (id === 'glass') toast('Liquid glass is on. Heads-up: it makes your graphics card work harder.', { kind: 'warn' }); }) },
     h('span', { class: 'sw' }, h('span', { class: 'sw-bar' }), h('span', { class: 'sw-dot' })), h('b', { text: label }));
   const swatch = (c) => h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(!follow && look.accent.toLowerCase() === c.toLowerCase()), title: c, style: { '--c': c }, onclick: () => setLook({ accent: c }) });
   const custom = h('input', { type: 'color', class: 'acc-custom', value: accentNow(), title: 'Any colour', 'aria-label': 'Pick any accent colour', onchange: (e) => setLook({ accent: e.target.value }) });
@@ -3381,12 +3395,16 @@ function lookSections() {
     h('section', {}, h('h2', { text: 'Background' }),
       h('p', { class: 'hint', text: 'Behind everything Cat Key shows: this window, the Cat Island, the switcher and tips. Black is the default.' }),
       h('div', { class: 'surf-grid', role: 'radiogroup', 'aria-label': 'Background' },
-        ...SURFACES.map(([id, label]) => tile(id, label)), tile('auto', mac ? 'Match macOS' : 'Match Windows'))),
+        ...SURFACES.map(([id, label]) => tile(id, label)), tile('auto', mac ? 'Match macOS' : 'Match Windows')),
+      h('p', { class: `hint glass-note${look.surface === 'glass' ? ' on' : ''}`, html: `${icon('warn')}<span><b>Liquid glass</b> shows your screen through Cat Key, blurred and lit like glass${mac ? ' (Apple\u2019s own Liquid Glass on macOS 26 and later)' : ''}. It looks best, and it costs the most: your computer works harder to draw it, so a slow or busy machine may feel it. ${mac ? '' : 'It needs \u201cTransparency effects\u201d on in Windows\u2019 settings.'}</span>` })),
     h('section', { style: { gap: '0' } }, h('h2', { text: 'Accent colour', style: { marginBottom: '4px' } }),
       settingRow('Follow my cat', `Every cat brings its own colour: switch cats and the whole app, the island, the switcher’s paw, tips and your paw prints change with it. ${follow ? `Now: ${cat()}’s colour.` : ''}`,
         switchEl(follow, 'Follow my cat', () => setLook({ accent: follow ? accentNow() : 'cat' }))),
       h('div', { class: `acc-row${follow ? ' muted' : ''}`, role: 'radiogroup', 'aria-label': 'Accent colour' }, ...ACCENTS.map(swatch), custom)),
     h('section', { style: { gap: '0' } }, h('h2', { text: 'Motion', style: { marginBottom: '4px' } }),
+      settingRow('How things open', 'The Cat Island, Cat Start and the switchers. Smooth: a quick, soft morph that grows out of where it was and comes into focus. Springy: a bouncy spring that overshoots a little.',
+        h('div', { class: 'seg soft', role: 'group', 'aria-label': 'How things open' }, ...[['smooth', 'Smooth'], ['springy', 'Springy']].map(([v, l]) =>
+          h('button', { type: 'button', 'aria-pressed': String((look.motion || 'smooth') === v), text: l, onclick: () => setLook({ motion: v }) })))),
       settingRow('Calm motion', 'No bouncing or springs: things fade instead. Your system’s own “reduce motion” setting is always respected too.',
         switchEl(!!look.reduceMotion, 'Calm motion', () => setLook({ reduceMotion: !look.reduceMotion })))),
   ];

@@ -397,7 +397,7 @@ cgptBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); hideTip(); 
 cgptBtn.addEventListener('pointerenter', (e) => showTip('CatGPT · right-click for the island', e.currentTarget));
 cgptBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('catstart_toggle').catch(() => sysDo('start')); });
-startBtn.addEventListener('pointerenter', (e) => showTip(MAC ? 'Cat Start' : 'Start', e.currentTarget));
+startBtn.addEventListener('pointerenter', (e) => showTip(MAC ? 'Cat Start' : 'Start · right-click: Windows Start', e.currentTarget));
 startBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('contextmenu', (e) => {
   e.preventDefault();
@@ -412,6 +412,8 @@ startBtn.addEventListener('contextmenu', (e) => {
     ], startBtn);
     return;
   }
+  // Right-click: Windows' own Start, this once. Shift and right-click: the menu of extras.
+  if (!e.shiftKey) { hideTip(); sounds.islandTab(); invoke('catstart_windows_start', { q: null }).catch(() => sysDo('start')); return; }
   openList('Start', [
     ['search', 'Search', () => sysDo('search')],
     ['task', 'Task Manager', () => sysDo('taskmgr')],

@@ -66,7 +66,16 @@ function pick(sel) {
   name();
 }
 
-listen('ck://alttab', (e) => { applyUi(); root.classList.toggle('nopeek', e.payload.peek === false); root.classList.toggle('glass', !!e.payload.glass); S.items = e.payload.items || []; S.sel = e.payload.sel || 0; Object.assign(S.icons, e.payload.icons || {}); draw(); });
+let lookGlass = false;
+function readLook() { try { lookGlass = (JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}).surface === 'glass'; } catch { lookGlass = false; } }
+readLook();
+listen('ck://alttab', (e) => {
+  applyUi(); readLook();
+  // Liquid glass everywhere: the row is glass too, whatever its own switch says.
+  if (lookGlass && !e.payload.glass) invoke('glass_here', { on: true, radius: 22 }).then((ok) => root.classList.toggle('glass', !!ok)).catch(() => {});
+  else if (!lookGlass && readLook.was) invoke('glass_here', { on: false }).catch(() => {});
+  readLook.was = lookGlass;
+  root.classList.toggle('nopeek', e.payload.peek === false); root.classList.toggle('glass', !!e.payload.glass || (lookGlass && root.classList.contains('glass'))); S.items = e.payload.items || []; S.sel = e.payload.sel || 0; Object.assign(S.icons, e.payload.icons || {}); draw(); });
 listen('ck://alttab-sel', (e) => pick(Number(e.payload) || 0));
 listen('ck://alttab-icons', (e) => { Object.assign(S.icons, e.payload || {}); draw(); });
 listen('ck://look', applyUi);

@@ -75,7 +75,7 @@ export function applyVars(el, vars) {
 
 /** Each house cat's accent; every other cat brings its own palette. */
 export const HOUSE_ACCENT = { mochi: '#FF8CC6', kuro: '#B79CFF', tora: '#FFA963', sora: '#6EC3FF' };
-export const SURFACES = [['black', 'Black'], ['graphite', 'Graphite'], ['tinted', 'Cat tint'], ['light', 'Light']];
+export const SURFACES = [['black', 'Black'], ['graphite', 'Graphite'], ['tinted', 'Cat tint'], ['light', 'Light'], ['glass', 'Liquid glass']];
 
 function hueOf(hex) {
   const [r, g, b] = rgb(hex).map((v) => v / 255);
@@ -87,7 +87,7 @@ function hueOf(hex) {
 
 /**
  * Every colour a window needs, from an accent and a surface.
- * surface: "black" | "graphite" | "tinted" | "light" ("auto" is resolved before this).
+ * surface: "black" | "graphite" | "tinted" | "light" | "glass" ("auto" is resolved before this).
  * pal: the cat's palette (for the tint's hue), optional.
  */
 export function lookVars(ac, surface, pal = null) {
@@ -99,7 +99,10 @@ export function lookVars(ac, surface, pal = null) {
     v['--surf'] = surface;
   } else {
     const g = surface === 'graphite';
-    v = g
+    v = surface === 'glass'
+      // Glass: see-through layers over the blur Windows (or macOS) puts behind the window.
+      ? { '--bg': 'rgba(16,16,22,.42)', '--s1': 'rgba(255,255,255,.055)', '--s2': 'rgba(255,255,255,.09)', '--s3': 'rgba(255,255,255,.14)', '--line': 'rgba(255,255,255,.14)', '--tx': '#FFFFFF', '--mu': 'rgba(255,255,255,.7)', '--cap': 'rgba(255,255,255,.12)', '--capb': 'rgba(0,0,0,.28)' }
+      : g
       ? { '--bg': '#141416', '--s1': '#1B1B1E', '--s2': '#232327', '--s3': '#2B2B30', '--line': '#2F2F34', '--tx': '#F3F3F5', '--mu': '#A1A1AA', '--cap': '#26262A', '--capb': '#0C0C0E' }
       : { '--bg': '#000000', '--s1': '#0B0B0C', '--s2': '#151517', '--s3': '#1E1E21', '--line': '#232326', '--tx': '#F5F5F6', '--mu': '#9B9BA3', '--cap': '#18181B', '--capb': '#000000' };
     v['--ac'] = ac;

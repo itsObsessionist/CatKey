@@ -109,6 +109,7 @@ function dress() {
   for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
   S.calm = !!u.calm;
   document.documentElement.classList.toggle('calm', S.calm);
+  document.documentElement.classList.toggle('m-smooth', (u.motion || 'smooth') === 'smooth');
   // The paws over the island's edge wear the cat's fur and toe beans.
   const f = furOf(u);
   const root = document.documentElement.style;
@@ -147,6 +148,9 @@ function setOpen(open, keepTab = false) {
   if (!open && keysOn) { document.activeElement?.blur?.(); keys(false); }
   if (open && !keepTab && S.settings.opensOn === 'music' && S.settings.music) S.tab = 'music';
   if (open && S.tab === 'music' && !S.settings.music) S.tab = 'shelf';
+  // The window keeps its whole shape while the island grows or shrinks, so nothing of it is
+  // ever cut off on the way (and no shape has to be worked out on every frame).
+  shape.hold(open ? 620 : 520);
   isl.classList.toggle('open', open);
   if (open) { renderCard(); waveLoop(); flick('both'); sounds.islandOpen(); }
   invoke('island_vitals', { open: open && S.tab === 'pc' }).catch(() => {});
@@ -253,13 +257,20 @@ function renderRest() {
   if (S.vol && Date.now() < S.volUntil) mode = 'vol';
   else if (S.note && Date.now() < S.noteUntil) mode = 'note';
   else if (S.timer && S.timer.state !== 'idle') mode = 'timer';
+  else if (S.priv?.length && !(S.settings.music && S.media?.playing)) mode = 'priv';
   else if (S.settings.music && S.media?.playing) mode = 'music';
   else if (ambOn().length) mode = 'amb';
   const purring = ambOn().includes('purr');
   isl.classList.toggle('purring', purring);
   isl.classList.toggle('note', mode === 'note' || mode === 'vol');
   isl.classList.toggle('volhud', mode === 'vol');
-  isl.classList.toggle('wide', mode === 'music' || mode === 'timer' || mode === 'amb');
+  isl.classList.toggle('wide', mode === 'music' || mode === 'timer' || mode === 'amb' || mode === 'priv');
+  // The privacy light: a dot at the island's edge whenever something listens, watches or
+  // records, whatever the island is showing.
+  const kinds = new Set((S.priv || []).map((p) => p.kind));
+  isl.classList.toggle('priv-mic', kinds.has('mic'));
+  isl.classList.toggle('priv-cam', kinds.has('camera'));
+  isl.classList.toggle('priv-screen', kinds.has('screen'));
   if (mode === 'vol') {
     const { level, muted } = S.vol;
     L.append(h('span', { class: `note-ic vol${muted ? ' muted' : ''}`, html: icon(muted || !level ? 'mute' : 'vol') }));
@@ -270,6 +281,14 @@ function renderRest() {
     L.append(h('span', { class: `note-ic ${k}`, html: k === 'rec' ? '<span class="rec-dot"></span>' : icon(NOTE_ICON[k] || 'paw') }));
     M.textContent = S.note.text;
     R.append(eyes(k !== 'warn'));
+  } else if (mode === 'priv') {
+    const p = S.priv[0];
+    const what = (k) => (k === 'mic' ? 'Microphone' : k === 'camera' ? 'Camera' : 'Screen');
+    L.append(...[...kinds].map((k) => h('span', { class: `pv-dot ${k}`, title: what(k) })));
+    const apps = [...new Set(S.priv.map((x) => x.app))];
+    M.textContent = `${[...kinds].map(what).join(' + ')} · ${apps.slice(0, 2).join(', ')}${apps.length > 2 ? ` +${apps.length - 2}` : ''}`;
+    const sec = Math.max(0, Math.floor((Date.now() - p.since) / 1000));
+    R.textContent = sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   } else if (mode === 'timer') {
     const t = S.timer;
     L.append(ring(t.totalMs ? 1 - (timerLeft() * 1000) / t.totalMs : 0));
@@ -313,9 +332,10 @@ function note(kind, text, ms) {
   isl.classList.toggle('note2', long);
   isl.classList.remove('twitch', 'ping'); void isl.offsetWidth; isl.classList.add('twitch', 'ping');
   sounds.islandNote();
+  shape.hold(560);
   renderRest();
   clearTimeout(note.t);
-  note.t = setTimeout(() => { isl.classList.remove('note2', 'ping'); renderRest(); shape.now(900); }, ms + 30);
+  note.t = setTimeout(() => { shape.hold(520); isl.classList.remove('note2', 'ping'); renderRest(); shape.now(900); }, ms + 30);
   shape.now(1200);
 }
 
@@ -1345,6 +1365,18 @@ async function boot() {
     if (S.open) renderCard();
   });
   listen('ck://island-open', (e) => openFromKeys(e.payload));
+  // Something started using the microphone, the camera or the screen: say so once, then keep
+  // the light on while it lasts.
+  listen('ck://privacy', (e) => {
+    const was = S.priv || [];
+    S.priv = Array.isArray(e.payload) ? e.payload : [];
+    const fresh = S.priv.filter((p) => !was.some((w) => w.kind === p.kind && w.app === p.app));
+    if (fresh.length) {
+      const p = fresh[0];
+      note(p.kind === 'mic' ? 'mic' : p.kind === 'camera' ? 'shot' : 'rec', `${p.app} ${p.kind === 'mic' ? 'is using the microphone' : p.kind === 'camera' ? 'is using the camera' : 'is capturing the screen'}`);
+    } else renderRest();
+    shape.now(900);
+  });
   listen('ck://recording', (e) => {
     const on = !!e.payload;
     if (!!S.ai?.recording === on) return;

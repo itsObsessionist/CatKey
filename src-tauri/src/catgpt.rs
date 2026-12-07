@@ -1917,7 +1917,7 @@ pub fn ci_test() {
         let _ = m.unminimize();
     }
     crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: false, ..Default::default() });
-    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false });
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false, alt_tab_swipe: true });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));
     ci_picture("bow");
@@ -2140,6 +2140,18 @@ fn ci_clicks() {
                     let (row_after, _, _) = crate::alttab::ci_state();
                     crate::log(&format!("catgpt: clicks: alt+tab: a swipe: the row showing {row} (up {up}), then showing {row_after}, in front {}; the last row {}", crate::win::front_window(), crate::alttab::ci_last()));
                     crate::log(&format!("catgpt: clicks: alt+tab: a swipe switches {}", row && !row_after && now == before && now != key));
+                    // Three fingers on the trackpad (what the trackpad reader sends): slide one
+                    // window along, lift, and that one comes to the front.
+                    let from = ci_front().map(|f| f.0).unwrap_or(0);
+                    crate::alttab::pad(Some(1));
+                    wait(400);
+                    let (row, up, _) = crate::alttab::ci_state();
+                    crate::alttab::pad(None);
+                    wait(1200);
+                    let to = ci_front().map(|f| f.0).unwrap_or(0);
+                    let (row_after, _, _) = crate::alttab::ci_state();
+                    crate::log(&format!("catgpt: clicks: alt+tab: trackpad: the row showing {row} (up {up}), after lifting showing {row_after}, in front {}; the last row {}", crate::win::front_window(), crate::alttab::ci_last()));
+                    crate::log(&format!("catgpt: clicks: alt+tab: the trackpad switches {}", row && !row_after && to != from && to != 0));
                     let _ = other.kill();
                     wait(400);
                 }

@@ -44,8 +44,13 @@ mod perms;
 #[cfg(windows)]
 mod nap;
 mod switcher;
+mod glass;
 #[cfg(windows)]
 mod alttab;
+#[cfg(windows)]
+mod trackpad;
+#[cfg(windows)]
+mod privacy;
 mod island;
 mod media;
 mod tray;
@@ -108,6 +113,8 @@ fn main() {
         log(&format!("crashed on thread {thread}{at}: {what}"));
         // Never leave someone without a taskbar.
         taskbar::restore_if_replacing();
+        #[cfg(windows)]
+        trackpad::quitting();
         default_hook(info);
     }));
     let args: Vec<String> = std::env::args().collect();

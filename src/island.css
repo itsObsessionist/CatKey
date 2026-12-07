@@ -678,3 +678,34 @@ svg.sig .b.on { fill: currentColor; }
 .nt-big svg { width: 20px; height: 20px; }
 .nt-foot { display: flex; align-items: center; gap: 8px; padding: 0 6px; color: var(--mu); font-size: 11.5px; }
 .nt-foot .sp { flex: 1; }
+
+/* ---------- Smooth: how a notch app opens. A quick, soft morph out of the pill (most of the
+   way in a fifth of a second, a breath of overshoot as it settles), the inside coming into
+   focus from a blur as it lands. Only the outline changes size; the inside moves on the
+   graphics card. */
+html.m-smooth .body { transition: width .38s cubic-bezier(.16,1,.3,1.04), height .38s cubic-bezier(.16,1,.3,1.04), border-radius .34s cubic-bezier(.16,1,.3,1), box-shadow .3s; }
+html.m-smooth .card { filter: blur(8px); transform: scale(.94) translateY(-6px); transform-origin: 50% 0; opacity: 0;
+  transition: opacity .14s ease-in, transform .2s ease-in, filter .14s ease-in; will-change: transform, filter, opacity; }
+html.m-smooth .isl.open .card { filter: none; transform: none; opacity: 1; transition: opacity .2s .06s ease-out, transform .32s .04s cubic-bezier(.16,1,.3,1), filter .24s .06s ease-out; }
+html.m-smooth .rest-row { transition: opacity .12s, filter .16s; }
+html.m-smooth .isl.open .rest-row { opacity: 0; filter: blur(6px); }
+html.m-smooth .r-mid { transition: opacity .2s .06s, filter .24s .06s; }
+html.m-smooth .isl.note .r-mid { animation: m-focus .32s cubic-bezier(.16,1,.3,1); }
+@keyframes m-focus { from { filter: blur(6px); opacity: 0; transform: scale(.92); } to { filter: none; opacity: 1; transform: none; } }
+html.m-smooth .ear, html.m-smooth .paw, html.m-smooth .tail { transition-duration: .32s; transition-timing-function: cubic-bezier(.16,1,.3,1); }
+html.calm.m-smooth .card, html.calm.m-smooth .isl.open .card { filter: none; transform: none; }
+
+/* ---------- the privacy light: something is listening, watching or recording */
+.pv-dot { width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; flex: none; animation: pv-breathe 2.4s ease-in-out infinite; }
+.pv-dot.mic { background: #FF9F0A; box-shadow: 0 0 0 3px rgba(255,159,10,.22); }
+.pv-dot.camera { background: #30D158; box-shadow: 0 0 0 3px rgba(48,209,88,.22); }
+.pv-dot.screen { background: #BF5AF2; box-shadow: 0 0 0 3px rgba(191,90,242,.22); }
+@keyframes pv-breathe { 50% { opacity: .55; } }
+/* Whatever the island shows, a small light sits on its edge while it lasts. */
+.isl.priv-mic .body::before, .isl.priv-cam .body::before, .isl.priv-screen .body::before { content: ''; position: absolute; top: 7px; right: 9px; width: 6px; height: 6px;
+  border-radius: 50%; z-index: 3; pointer-events: none; }
+.isl.priv-screen .body::before { background: #BF5AF2; }
+.isl.priv-mic .body::before { background: #FF9F0A; }
+.isl.priv-cam .body::before { background: #30D158; }
+.isl.open .body::before { display: none; }
+html.calm .pv-dot { animation: none; }

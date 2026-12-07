@@ -1,6 +1,6 @@
 [package]
 name = "catkey"
-version = "2.19.12"
+version = "2.20.0"
 description = "Cat Key - a purr-fect keyboard shortcut remapper for Windows"
 authors = ["Obsessionist"]
 edition = "2021"
@@ -34,6 +34,7 @@ features = [
   "Win32_Security",
   "Win32_Graphics_Dwm",
   "Win32_Devices_Display",
+  "Win32_Devices_HumanInterfaceDevice",
   "Win32_Graphics_Gdi",
   "Win32_Media",
   "Win32_NetworkManagement_IpHelper",

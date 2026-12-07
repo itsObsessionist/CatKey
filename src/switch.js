@@ -3,6 +3,7 @@
 // jumps to the one you click (or pick with the keys, when a shortcut opened it).
 
 import { Mascot } from './mascot.js';
+import { glassWindow } from './glass.js';
 import { applyVars } from './theme.js';
 const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : (window.__swMock?.(cmd, args) ?? Promise.resolve(null)));
@@ -393,8 +394,9 @@ document.addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------------ from Rust
 
-listen('ck://switch-open', (e) => open(e.payload));
-listen('ck://switch-items', (e) => update(e.payload));
+listen('ck://switch-open', (e) => { open(e.payload); setTimeout(glass.fit, 60); });
+const glass = glassWindow('#panel', 20);
+listen('ck://switch-items', (e) => { update(e.payload); setTimeout(glass.fit, 60); });
 listen('ck://switch-icons', (e) => addIcons(e.payload));
 listen('ck://switch-close', () => close());
 // A number key while the switcher is open under the pointer (Cat Key's keyboard hears it).
