@@ -576,6 +576,9 @@ pub fn drift_fx_ready() {
 #[tauri::command]
 pub fn drift_fx_done(app: AppHandle) {
     if let Some(w) = app.get_webview_window("drift-fx") {
+        #[cfg(windows)]
+        crate::coach::hide_quietly(&w);
+        #[cfg(not(windows))]
         let _ = w.hide();
     }
 }
@@ -1001,6 +1004,9 @@ fn watch_dots(app: &AppHandle) {
         let hide = |shown_at: &mut Option<(i32, i32)>| {
             if shown_at.take().is_some() {
                 if let Some(w) = app.get_webview_window("drift-dots") {
+                    #[cfg(windows)]
+                    crate::coach::hide_quietly(&w);
+                    #[cfg(not(windows))]
                     let _ = w.hide();
                 }
             }
@@ -1158,6 +1164,9 @@ fn show_dots(app: &AppHandle, spot: (i32, i32), k: f64) {
 #[tauri::command]
 pub fn drift_dots_click(app: AppHandle) {
     if let Some(w) = app.get_webview_window("drift-dots") {
+        #[cfg(windows)]
+        crate::coach::hide_quietly(&w);
+        #[cfg(not(windows))]
         let _ = w.hide();
     }
     let key = DOTS_ON.load(Ordering::SeqCst);

@@ -561,6 +561,16 @@ pub(crate) fn show_quietly(w: &WebviewWindow) {
     }
 }
 
+/// Put away a window that was shown with [`show_quietly`]. The window library only hides a
+/// window it believes is showing, and it never heard of that show, so its own hide does
+/// nothing: Windows is asked directly (and the library told, so the two agree).
+pub(crate) fn hide_quietly(w: &WebviewWindow) {
+    if let Ok(h) = w.hwnd() {
+        unsafe { ShowWindow(h.0 as HWND, windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE) };
+    }
+    let _ = w.hide();
+}
+
 /// A game or a video playing full screen: count, but don't pop up.
 pub(crate) unsafe fn full_screen_app() -> bool {
     let fg = GetForegroundWindow();

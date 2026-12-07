@@ -387,7 +387,7 @@ fn finish(app: &AppHandle, ses: Session, go: bool) {
     drop_peek();
     if ses.shown {
         if let Some(w) = app.get_webview_window("alttab") {
-            let _ = w.hide();
+            crate::coach::hide_quietly(&w);
             let _ = w.emit("ck://alttab-close", ());
         }
     }

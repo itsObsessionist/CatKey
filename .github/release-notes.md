@@ -6,6 +6,7 @@
 - **Cat Key's own Alt+Tab** (Windows). Hold Alt and press Tab: your open windows' icons in one compact row in the middle of the screen, the one you're on lit, its name underneath, and a live peek of that window above the row (Windows draws it straight from the window, so it costs next to nothing). Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away, or click an icon. A quick Alt+Tab flips straight to the window before, without showing anything. Rather keep Windows' own? Settings › App Switcher › Cat Key's own Alt+Tab.
 
 **Fixed**
+- **The Drift button goes away when it should** (Windows): once shown, it could stay on screen after a click or when the pointer left.
 - **The paws never show among your apps in Alt+Tab** (Windows), in Cat Key's row or Windows' own. They were only marked as "not an app", and Windows could drop that mark for a moment. They now belong to an unseen window of Cat Key's, and Windows never lists a window that belongs to another. The same goes for the island, the Drift bubbles and Cat Key's other little windows.
 
 ### Also in 2.19.8: Cat Start finds every app, and your copy and paste work on the island
