@@ -306,8 +306,15 @@ mod win {
                 let t = (s.y * k).floor() as i32;
                 let r = ((s.x + s.w) * k).ceil() as i32 + 1;
                 let b = ((s.y + s.h) * k).ceil() as i32 + 1;
-                if s.r * 2.0 >= s.w.min(s.h) - 0.5 {
+                if s.r * 2.0 >= s.w.max(s.h) - 0.5 {
+                    // As round as its longer side: a circle, or an oval asked for outright.
                     round.push((l, t, r, b, None));
+                } else if s.r * 2.0 >= s.w.min(s.h) - 0.5 {
+                    // Fully round ends on a long box (the resting notch: 204 by 32 with 17px
+                    // corners): a pill. This used to be cut as one wide ellipse, which shaved
+                    // the island's bottom corners off flat once it settled.
+                    let d = ((r - l).min(b - t)).max(2);
+                    round.push((l, t, r, b, Some(d)));
                 } else {
                     let d = (s.r * 2.0 * k).round().max(0.0) as i32;
                     if d < 2 {

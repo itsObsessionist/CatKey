@@ -1,7 +1,12 @@
-## Cat Key 2.22.1: clearer liquid glass, a slow rolling wave, and a measured footprint
+## Cat Key 2.22.2: the island's corners, really fixed
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **The resting island has its round corners back, for good.** The cause is found: a shape with fully round ends on a long box (the resting notch, the recording's little pieces beside it) was being cut out of the window as one wide oval, which shaved its bottom corners off flat a moment after it settled. It's cut as the pill it is now. This was Windows only; a Mac never cut it.
+- **No glow on the CatGPT card.** The coloured glow around the open island on the CatGPT tab, and the wash of colour inside it, are gone: just the card.
+
+### Also in 2.22.1: clearer liquid glass, a slow rolling wave, and a measured footprint
 **Changed**
 - **Liquid glass is clear glass now.** It was frosted: a heavy blur under a dark tint. Now what's behind the island and the taskbar stays readable through them, with only a light softening, and the rim bends the picture hard, which is what makes glass look thick. The open island keeps a little more smoke so its words stay easy to read over anything.
 - **The taskbar's wave is wide and low.** The bar's edge rolls up gently over a few icons either side of the pointer and settles again, instead of standing up as a narrow peak.

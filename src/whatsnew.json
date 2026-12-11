@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.22.2",
+  "date": "2026-12-11",
+  "lines": [
+   "The resting island's round corners are really fixed",
+   "No more glow on the CatGPT card"
+  ]
+ },
+ {
   "version": "2.22.1",
   "date": "2026-12-11",
   "lines": [
