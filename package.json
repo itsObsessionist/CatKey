@@ -1,7 +1,7 @@
 {
   "name": "catkey",
   "private": true,
-  "version": "2.22.2",
+  "version": "2.22.3",
   "description": "Cat Key - purr-fect keyboard shortcuts for Windows",
   "scripts": {
     "tauri": "tauri",

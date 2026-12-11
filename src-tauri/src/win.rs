@@ -1753,26 +1753,79 @@ pub fn switch_to(id: &str, _reopen: bool) -> bool {
     if id.starts_with("catkey:") {
         return crate::switcher::own_switch(id, false);
     }
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_MOUSE};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, GetForegroundWindow, IsIconic, IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, PostMessageW, SetForegroundWindow, ShowWindowAsync,
+        SwitchToThisWindow, SC_RESTORE, SW_RESTORE, SW_SHOW, WM_SYSCOMMAND,
     };
     let Ok(h) = id.parse::<usize>() else { return false };
     let hwnd = h as HWND;
+    let wait = |ms: u64, done: &dyn Fn() -> bool| {
+        let t = std::time::Instant::now();
+        while !done() && t.elapsed() < std::time::Duration::from_millis(ms) {
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        done()
+    };
     unsafe {
         if IsWindow(hwnd) == 0 {
             return false;
         }
-        if IsIconic(hwnd) != 0 {
-            ShowWindow(hwnd, SW_RESTORE);
+        let was_min = IsIconic(hwnd) != 0;
+        if was_min {
+            // A minimised window: ask it to come back the way its own title-bar menu does,
+            // and wait until it has (asking and going straight on left it down in the
+            // taskbar: bringing it to the front did nothing while it was still minimised).
+            ShowWindowAsync(hwnd, SW_RESTORE);
+            if !wait(350, &|| IsIconic(hwnd) == 0) {
+                PostMessageW(hwnd, WM_SYSCOMMAND, SC_RESTORE as usize, 0);
+                wait(450, &|| IsIconic(hwnd) == 0);
+            }
         }
         // An empty mouse event first: Windows then lets us hand the front over.
         let mut input: INPUT = zeroed();
         input.r#type = INPUT_MOUSE;
         SendInput(1, &input, size_of::<INPUT>() as i32);
+        // Joined for a moment to whoever has the keyboard now and to the window's own thread:
+        // Windows lets the front be handed over between threads that share their input.
+        let me = GetCurrentThreadId();
+        let front = GetWindowThreadProcessId(GetForegroundWindow(), null_mut());
+        let theirs = GetWindowThreadProcessId(hwnd, null_mut());
+        let joined: Vec<u32> = [front, theirs].into_iter().filter(|t| *t != 0 && *t != me).collect();
+        for t in &joined {
+            AttachThreadInput(me, *t, 1);
+        }
         SetForegroundWindow(hwnd);
         BringWindowToTop(hwnd);
-        GetForegroundWindow() == hwnd
+        for t in &joined {
+            AttachThreadInput(me, *t, 0);
+        }
+        let mut ok = wait(120, &|| GetForegroundWindow() == hwnd);
+        if !ok {
+            // The way Windows' own switcher does it (it restores a minimised window too).
+            SwitchToThisWindow(hwnd, 1);
+            ok = wait(200, &|| GetForegroundWindow() == hwnd);
+        }
+        if IsIconic(hwnd) != 0 {
+            ShowWindowAsync(hwnd, SW_SHOW);
+            ShowWindowAsync(hwnd, SW_RESTORE);
+            ok = wait(400, &|| IsIconic(hwnd) == 0) && ok;
+        }
+        if was_min || !ok {
+            crate::log(&format!(
+                "switch: {} {}: in front {}, still minimised {}",
+                if was_min { "a minimised window of" } else { "a window of" },
+                {
+                    let mut pid = 0u32;
+                    GetWindowThreadProcessId(hwnd, &mut pid);
+                    window_exe(hwnd, pid).unwrap_or_default()
+                },
+                GetForegroundWindow() == hwnd,
+                IsIconic(hwnd) != 0
+            ));
+        }
+        ok || (was_min && IsIconic(hwnd) == 0)
     }
 }
 

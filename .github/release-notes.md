@@ -1,7 +1,11 @@
-## Cat Key 2.22.2: the island's corners, really fixed
+## Cat Key 2.22.3: minimised windows come back
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Picking a minimised window brings it back** (Windows): from the paw's list in the corner, with its number or letter, from Cat Key's Alt+Tab row, and with a three-finger swipe. Cat Key used to ask the window to come back and, in the same breath, ask Windows to put it in front, which did nothing while it was still down in the taskbar. Now it waits until the window is really back, then brings it forward the way Windows' own switcher does, and tries a second way if the first is refused. What happened is written to the log.
+
+### Also in 2.22.2: the island's corners, really fixed
 **Fixed**
 - **The resting island has its round corners back, for good.** The cause is found: a shape with fully round ends on a long box (the resting notch, the recording's little pieces beside it) was being cut out of the window as one wide oval, which shaved its bottom corners off flat a moment after it settled. It's cut as the pill it is now. This was Windows only; a Mac never cut it.
 - **No glow on the CatGPT card.** The coloured glow around the open island on the CatGPT tab, and the wash of colour inside it, are gone: just the card.

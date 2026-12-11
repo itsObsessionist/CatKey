@@ -11,7 +11,9 @@ use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
 use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
 /// (processor seconds used so far, memory in bytes, how many) for Cat Key and for its web views.
-fn sample() -> Option<[(f64, u64, u32); 2]> {
+type Each = Vec<(u32, f64)>;
+
+fn sample() -> Option<([(f64, u64, u32); 2], Each)> {
     let me = std::process::id();
     let mut all: Vec<(u32, u32)> = Vec::new();
     unsafe {
@@ -44,6 +46,7 @@ fn sample() -> Option<[(f64, u64, u32); 2]> {
         i += 1;
     }
     let mut out = [(0.0, 0u64, 0u32); 2];
+    let mut each: Each = Vec::new();
     for pid in mine {
         let slot = if pid == me { 0 } else { 1 };
         unsafe {
@@ -56,6 +59,9 @@ fn sample() -> Option<[(f64, u64, u32); 2]> {
             if GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u) != 0 {
                 let t = |f: FILETIME| ((f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64) as f64 / 1e7;
                 out[slot].0 += t(k) + t(u);
+                if slot == 1 {
+                    each.push((pid, t(k) + t(u)));
+                }
             }
             let mut m: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
             if K32GetProcessMemoryInfo(h, &mut m, std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32) != 0 {
@@ -65,7 +71,7 @@ fn sample() -> Option<[(f64, u64, u32); 2]> {
             CloseHandle(h);
         }
     }
-    Some(out)
+    Some((out, each))
 }
 
 pub fn start() {
@@ -81,10 +87,10 @@ pub fn start() {
             std::thread::sleep(Duration::from_secs(120));
             let mut wait = Duration::from_secs(60);
             loop {
-                let Some(a) = sample() else { return };
+                let Some((a, ea)) = sample() else { return };
                 let t0 = Instant::now();
                 std::thread::sleep(wait);
-                let Some(b) = sample() else { return };
+                let Some((b, eb)) = sample() else { return };
                 let secs = t0.elapsed().as_secs_f64().max(1.0);
                 // (A web view that closed meanwhile takes its seconds with it: never below zero.)
                 let pct = |i: usize| ((b[i].0 - a[i].0).max(0.0) / secs / cores * 100.0, (b[i].0 - a[i].0).max(0.0) / secs * 100.0);
@@ -101,6 +107,11 @@ pub fn start() {
                     b[0].1 / 1_048_576,
                     b[1].1 / 1_048_576
                 ));
+                // The busiest few web-view processes, each as a share of one core: one of them
+                // doing most of the work points at one window (or the graphics helper).
+                let mut top: Vec<f64> = eb.iter().filter_map(|(pid, t1)| ea.iter().find(|(p, _)| p == pid).map(|(_, t0)| (t1 - t0).max(0.0) / secs * 100.0)).collect();
+                top.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+                crate::log(&format!("usage: the busiest web-view processes, of one core: {}", top.iter().take(5).map(|v| format!("{v:.1}%")).collect::<Vec<_>>().join(", ")));
                 wait = Duration::from_secs(300);
             }
         })

@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.22.3",
+  "date": "2026-12-11",
+  "lines": [
+   "Picking a minimised window brings it back: the paw's list, its keys, Alt+Tab and the swipe"
+  ]
+ },
+ {
   "version": "2.22.2",
   "date": "2026-12-11",
   "lines": [
