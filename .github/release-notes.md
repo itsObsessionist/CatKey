@@ -7,7 +7,7 @@
 - **The taskbar's wave is wide and low.** The bar's edge rolls up gently over a few icons either side of the pointer and settles again, instead of standing up as a narrow peak.
 
 **New**
-- **Cat Key measures itself.** Every five minutes its log gets one line: how much of the processor Cat Key and its windows used, and how much memory. So "is it heavy?" has a real number, on your computer.
+- **Cat Key measures itself.** Every five minutes its log gets one line: how much of the processor Cat Key and its windows used, and how much memory. So "is it heavy?" has a real number, measured on your own computer.
 
 ### Also in 2.22.0: pause a recording, one smooth wave, and a tidier basket
 **New**
