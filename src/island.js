@@ -842,12 +842,16 @@ function aiRecent(info) {
   }
   // All / None, Copy and Clear sit at the end of the same row (the card keeps its height).
   const picked = items.filter((i) => pick.has(i.id));
-  const bar = items.length ? h('div', { class: 'ai-sbar' },
-    h('button', { class: 'ai-sb', type: 'button', text: all ? 'None' : 'All', title: all ? 'Leave them all out' : 'Send them all', onclick: () => { aiPut(AIK.pick, all ? new Set() : new Set(items.map((i) => i.id))); renderCard(); } }),
-    h('button', { class: 'ai-sb', type: 'button', text: picked.length ? `Copy ${picked.length}` : 'Copy', disabled: !picked.length, title: 'Copy the picked ones, to paste anywhere: pictures and files as files, notes as words',
+  const some = items.length > 0;
+  const bar = h('div', { class: 'ai-sbar' },
+    !some ? null : h('button', { class: 'ai-sb', type: 'button', text: 'All', disabled: !!all, title: 'Pick them all', onclick: () => { aiPut(AIK.pick, new Set(items.map((i) => i.id))); renderCard(); } }),
+    !some ? null : h('button', { class: 'ai-sb', type: 'button', text: 'None', disabled: !picked.length, title: 'Let them all go: nothing picked', onclick: () => { aiPut(AIK.pick, new Set()); renderCard(); } }),
+    !some ? null : h('button', { class: 'ai-sb', type: 'button', text: picked.length ? `Copy ${picked.length}` : 'Copy', disabled: !picked.length, title: 'Copy the picked ones, to paste anywhere: pictures and files as files, notes as words',
       onclick: () => invoke('catgpt_copy', { ids: picked.map((i) => i.id) }).then((m) => note('copy', m)).catch((e) => note('warn', String(e))) }),
-    h('button', { class: 'ai-sb', type: 'button', text: 'Clear', title: 'Tidy them off the island (they stay in the CatGPT app)',
-      onclick: () => { const hid = aiGet(AIK.hide); for (const i of items) hid.add(i.id); aiPut(AIK.hide, hid); aiPut(AIK.pick, new Set()); note('paw', 'Cleared from the island; they’re still in the CatGPT app'); renderCard(); } })) : null;
+    h('button', { class: 'ai-sb', type: 'button', text: 'Folder', title: 'Open the folder your screenshots, recordings and drawings are kept in',
+      onclick: () => invoke('catgpt_open_folder', { ids: picked.map((i) => i.id) }).catch((e) => note('warn', String(e))) }),
+    !some ? null : h('button', { class: 'ai-sb', type: 'button', text: 'Clear', title: 'Tidy them off the island (they stay in the CatGPT app)',
+      onclick: () => { const hid = aiGet(AIK.hide); for (const i of items) hid.add(i.id); aiPut(AIK.hide, hid); aiPut(AIK.pick, new Set()); note('paw', 'Cleared from the island; they’re still in the CatGPT app'); renderCard(); } }));
   return h('div', { class: 'ai-pickbox' }, strip, bar);
 }
 const note2 = (m) => note('warn', m.slice(0, 80));

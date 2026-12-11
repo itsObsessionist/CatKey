@@ -195,6 +195,8 @@ pub struct Recording {
     level: Arc<AtomicU8>,
     /// The video has a sound track (so the microphone can join part way).
     audio: Arc<AtomicBool>,
+    /// Paused: nothing is added to the video until it's taken off again.
+    paused: Arc<AtomicBool>,
 }
 
 /// Why the microphone didn't come on.
@@ -411,6 +413,8 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
     let mic_on = Arc::new(AtomicBool::new(m.is_some()));
     let level = Arc::new(AtomicU8::new(0));
     let audio = Arc::new(AtomicBool::new(true));
+    let paused = Arc::new(AtomicBool::new(false));
+    let paused2 = paused.clone();
     let (mic_tx, mic_rx) = std::sync::mpsc::channel::<Option<mic::Mic>>();
     let (out, frames_dir) = (out.to_path_buf(), frames_dir.to_path_buf());
     let (stop2, on2, level2, audio2) = (stop.clone(), mic_on.clone(), level.clone(), audio.clone());
@@ -418,13 +422,13 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
     let job = std::thread::Builder::new()
         .name("catgpt-record".into())
         .spawn(move || {
-            let sound = Sound { mic: m, rx: mic_rx, on: on2, level: level2, audio: audio2 };
+            let sound = Sound { mic: m, rx: mic_rx, on: on2, level: level2, audio: audio2, paused: paused2 };
             record_loop(a, tw, th, &out, &frames_dir, &stop2, max_secs, tx, sound)
         })
         .map_err(|e| e.to_string())?;
     // Wait until the encoder is ready (or says why it isn't).
     match rx.recv_timeout(Duration::from_secs(6)) {
-        Ok(Ok(())) => Ok(Recording { stop, job, mic_note, mic_blocked, mic_on, mic_tx, level, audio }),
+        Ok(Ok(())) => Ok(Recording { stop, job, mic_note, mic_blocked, mic_on, mic_tx, level, audio, paused }),
         Ok(Err(e)) => Err(e),
         Err(_) => {
             stop.store(true, Ordering::SeqCst);
@@ -437,6 +441,13 @@ impl Recording {
     pub fn stop(self) -> Result<RecDone, String> {
         self.stop.store(true, Ordering::SeqCst);
         self.job.join().map_err(|_| "The recording stopped badly.".to_string())?
+    }
+
+    /// Pause (nothing more goes into the video) or carry on. The video has no gap: it picks
+    /// up where it paused.
+    pub fn set_paused(&self, on: bool) -> bool {
+        self.paused.store(on, Ordering::SeqCst);
+        true
     }
 
     /// The microphone is on in the recording right now.
@@ -484,6 +495,7 @@ struct Sound {
     on: Arc<AtomicBool>,
     level: Arc<AtomicU8>,
     audio: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -611,6 +623,9 @@ fn record_loop(
         let len = (tw * th * 4) as u32;
         let frame = Duration::from_nanos(1_000_000_000 / FPS as u64);
         let start = Instant::now();
+        // Time spent paused: taken out of the video's clock, so it carries on without a gap.
+        let gone = std::cell::Cell::new(Duration::ZERO);
+        let clock = || start.elapsed().saturating_sub(gone.get());
         let mut n: u64 = 0;
         let mut frames: Vec<String> = Vec::new();
         let mut next_still = Duration::ZERO;
@@ -645,14 +660,29 @@ fn record_loop(
         // missed one is skipped), and the video never plays faster than it happened.
         let mut slot: u64 = 0;
         let mut last_t: i64 = -1;
-        while !stop.load(Ordering::SeqCst) && start.elapsed() < Duration::from_secs(max_secs) {
+        while !stop.load(Ordering::SeqCst) && clock() < Duration::from_secs(max_secs) {
+            if sound.paused.load(Ordering::SeqCst) {
+                let t0 = Instant::now();
+                while sound.paused.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(40));
+                    // What the microphone hears meanwhile isn't kept.
+                    if let Some(m) = &sound.mic {
+                        while m.rx.try_recv().is_ok() {}
+                    }
+                }
+                gone.set(gone.get() + t0.elapsed());
+                heard = Instant::now();
+                sound.level.store(0, Ordering::Relaxed);
+                slot = (clock().as_nanos() / frame.as_nanos()) as u64;
+                continue;
+            }
             let due = frame * slot as u32;
-            let now = start.elapsed();
+            let now = clock();
             if now < due {
                 std::thread::sleep(due - now);
             }
-            slot = (start.elapsed().as_nanos() / frame.as_nanos()) as u64 + 1;
-            let t = (start.elapsed().as_nanos() / 100) as i64;
+            slot = (clock().as_nanos() / frame.as_nanos()) as u64 + 1;
+            let t = (clock().as_nanos() / 100) as i64;
             if !g.take(a) {
                 continue;
             }
@@ -687,7 +717,7 @@ fn record_loop(
             // The sound since the last frame: the microphone's, or silence that keeps time
             // with the picture while it's off (or goes quiet).
             if astream.is_some() {
-                let due = (start.elapsed().as_secs_f64() * arate as f64) as u64;
+                let due = (clock().as_secs_f64() * arate as f64) as u64;
                 if let Some(m) = &sound.mic {
                     let mut peak = 0i32;
                     while let Ok(v) = m.rx.try_recv() {
@@ -716,7 +746,7 @@ fn record_loop(
                 }
             }
             // A still for the AI every 3 seconds (the first one at once).
-            if start.elapsed() >= next_still && frames.len() < 40 {
+            if clock() >= next_still && frames.len() < 40 {
                 let p = frames_dir.join(format!("frame{:02}.jpg", frames.len() + 1));
                 if save_jpeg(&p, g.pixels(), tw, th, 78).is_ok() {
                     frames.push(p.to_string_lossy().to_string());
@@ -725,7 +755,7 @@ fn record_loop(
             }
             n += 1;
         }
-        let secs = start.elapsed().as_secs_f64();
+        let secs = clock().as_secs_f64();
         if astream.is_some() {
             if let Some(m) = sound.mic.take() {
                 while let Ok(v) = m.rx.try_recv() {

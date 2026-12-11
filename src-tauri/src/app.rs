@@ -845,6 +845,7 @@ pub fn run(args: Vec<String>) {
             crate::island::island_body,
             crate::catgpt::catgpt_rec_state,
             crate::catgpt::catgpt_rec_mic,
+            crate::catgpt::catgpt_rec_pause,
             crate::catgpt::catgpt_rec_level,
             crate::catgpt::catgpt_rec_set,
             crate::permit::permit_ready,

@@ -6166,6 +6166,7 @@ function renderCatGPT() {
   box.append(h('section', { class: 'wr-card cg-basket' },
     h('div', { class: 'row-between' }, h('h3', { text: `The basket${items.length ? ` · ${items.length}` : ''}` }),
       h('div', { class: 'row' },
+        items.length && CG.sel.size < items.length ? h('button', { class: 'link', type: 'button', text: 'Pick all', onclick: () => { CG.sel = new Set(items.map((i) => i.id)); renderCatGPT(); } }) : null,
         items.length ? h('button', { class: 'link', type: 'button', text: 'Pick the new ones', onclick: () => { CG.sel = new Set(fresh.map((i) => i.id)); renderCatGPT(); } }) : null,
         CG.sel.size ? h('button', { class: 'link', type: 'button', text: 'Pick none', onclick: () => { CG.sel.clear(); renderCatGPT(); } }) : null,
         CG.sel.size ? h('button', { class: 'link danger', type: 'button', text: `Remove ${CG.sel.size}`, onclick: () => { const ids = [...CG.sel]; CG.sel.clear(); cgDo('catgpt_remove', { ids }); } }) : null)),

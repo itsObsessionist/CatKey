@@ -33,6 +33,7 @@ body.mac .piece.R { left: 12px; } body.mac .piece.L { right: 12px; left: auto; }
 @keyframes drop { from { transform: translateY(-34px); } }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #FF4D5E; box-shadow: 0 0 0 3px rgba(255,77,94,.22); animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: .35; } }
+.dot.held { animation: none; background: #8a8a92; box-shadow: 0 0 0 3px rgba(138,138,146,.2); }
 .t { font: 600 12.5px 'Geist Mono', monospace; font-variant-numeric: tabular-nums; min-width: 34px; }
 .b { width: 28px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: #C9C9CF; transition: background .15s, color .15s, transform .2s var(--spring); }
 .b:hover { background: #1c1c20; color: #fff; }
@@ -68,6 +69,8 @@ const SH = (side) => `<span class="sh ${side}" aria-hidden="true"><svg viewBox="
 const IC = {
   mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   micOff: '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.7 2.5M5.5 11a6.5 6.5 0 0 0 10.2 5.3M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>',
   pen: '<path d="M4 20l4-1 10.5-10.5a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/>',
   hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14c0 3.9-2.7 7-6.5 7-2.4 0-4-1.2-5.3-3.2L3.6 15a1.6 1.6 0 0 1 2.6-1.8L8 15"/>',
 };
@@ -82,7 +85,9 @@ function dress() {
   for (const k of ['--ac', '--act', '--acs', '--glow']) if (u.vars?.[k]) document.documentElement.style.setProperty(k, u.vars[k]);
 }
 const fmt = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-function tick() { const t = $('.t'); if (t) t.textContent = fmt(Date.now() - S.started); }
+// While paused the time stands still (the app says how long it has really recorded).
+const shown = () => (S.paused ? S.pausedAt - S.started : Date.now() - S.started);
+function tick() { const t = $('.t'); if (t) t.textContent = fmt(shown()); }
 
 function place() {
   // Beside the island with a little room (its shoulders and tail), or together in the middle.
@@ -118,12 +123,14 @@ async function toggleMic() {
 }
 
 function render(force) {
-  const key = JSON.stringify([S.spot, S.mic, S.canMic, S.draw, S.mac, stopping, micBusy]);
+  const key = JSON.stringify([S.spot, S.mic, S.canMic, S.draw, S.mac, S.paused, S.canPause, stopping, micBusy]);
   place();
   if (key === drawn && !force) return;
   const first = !drawn;
   drawn = key;
-  const time = `<span class="dot" aria-hidden="true"></span><span class="t">${fmt(Date.now() - S.started)}</span>`;
+  const time = `<span class="dot${S.paused ? ' held' : ''}" aria-hidden="true"></span><span class="t">${fmt(shown())}</span>`;
+  const pauseTitle = S.paused ? 'Paused: press to carry on recording' : 'Pause the recording';
+  const pause = S.canPause ? `<button class="b ${S.paused ? 'on' : ''}" id="pause" type="button" title="${pauseTitle}" aria-label="${pauseTitle}" aria-pressed="${!!S.paused}">${svg(S.paused ? 'play' : 'pause')}</button>` : '';
   const micTitle = micBusy ? 'Starting the microphone…'
     : !S.canMic ? (S.mic ? 'The microphone is in this recording' : 'No microphone in this recording: press to have it in the next one')
     : S.mic ? 'Microphone on: press to turn it off' : 'Microphone off: press to turn it on';
@@ -132,15 +139,16 @@ function render(force) {
   const penTitle = S.draw === 1 ? 'Drawing: press to keep the drawing and click your apps again' : S.draw === 2 ? 'Press to draw again' : 'Draw on the screen while it records';
   const pen = `<button class="b ${S.draw ? 'on' : ''}" id="pen" type="button" title="${penTitle}" aria-label="${penTitle}">${svg(S.draw === 1 ? 'hand' : 'pen')}</button>`;
   const stop = `<button class="stop" id="stop" type="button" title="Stop and keep it in the basket" ${stopping ? 'disabled' : ''}><i></i>${stopping ? 'Saving…' : 'Stop'}</button>`;
-  const all = `${time}${lvl}${mic}${pen}${stop}`;
+  const all = `${time}${lvl}${mic}${pause}${pen}${stop}`;
   const L = $('#L'), R = $('#R');
   document.body.classList.toggle('mac', !!S.mac);
   const spot = S.mac && S.spot === 'split' ? 'right' : S.spot;
-  const [l, r] = spot === 'left' ? [all, ''] : spot === 'right' ? ['', all] : [`${time}${lvl}`, `${mic}${pen}${stop}`];
+  const [l, r] = spot === 'left' ? [all, ''] : spot === 'right' ? ['', all] : [`${time}${lvl}`, `${mic}${pause}${pen}${stop}`];
   L.innerHTML = l ? SH('l') + l + SH('r') : '';
   R.innerHTML = r ? SH('l') + r + SH('r') : '';
   if (first) for (const p of [L, R]) p.classList.add('in');
   $('#mic')?.addEventListener('click', toggleMic);
+  $('#pause')?.addEventListener('click', () => invoke('catgpt_rec_pause', { on: !S.paused }).catch(() => {}));
   $('#pen')?.addEventListener('click', () => invoke('catgpt_annotate').catch(() => {}));
   $('#stop')?.addEventListener('click', () => {
     stopping = true;
@@ -155,8 +163,11 @@ const shape = autoShape([['.piece', 0], ['.piece .sh', 0, 'fine']]);
 
 function take(st) {
   if (!st) return;
-  const restart = st.started && st.started !== S.started;
+  // A new recording (its start moves a little after each pause, so that alone doesn't say so).
+  const restart = st.on && (!S.on || (stopping && st.started > S.started + 1500));
   S = { ...S, ...st };
+  // (started is "now minus the time really recorded", so while paused it's taken from this moment)
+  S.pausedAt = Date.now();
   if (restart) { stopping = false; drawn = ''; }
   dress();
   render();

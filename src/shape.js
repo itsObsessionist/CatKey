@@ -105,6 +105,7 @@ function fineShapes(el) {
   return out;
 }
 
+const BLEED = 1.5;
 function shapesOf(parts) {
   const out = [];
   for (const [sel, pad = 0, how = false] of parts) {
@@ -128,7 +129,12 @@ function shapesOf(parts) {
       } else out.push({ ...box, r: top + pad });
     }
   }
-  return out.map((s) => ({ x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10, w: Math.round(s.w * 10) / 10, h: Math.round(s.h * 10) / 10, r: Math.round(s.r * 10) / 10 }));
+  // Windows cuts a window's outline on whole pixels, with no soft edge: cut exactly along a
+  // curve, it bites into the page's own smooth edge and leaves steps (the island's corners
+  // looked chewed once it settled). So every piece is cut a little wide: the page's own soft
+  // edge is what shows, and the extra sliver is see-through.
+  const B = MAC ? 0 : BLEED;
+  return out.map((q) => ({ x: q.x - B, y: q.y - B, w: q.w + 2 * B, h: q.h + 2 * B, r: q.r > 0 ? q.r + B : 0 })).map((s) => ({ x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10, w: Math.round(s.w * 10) / 10, h: Math.round(s.h * 10) / 10, r: Math.round(s.r * 10) / 10 }));
 }
 
 // For checking a page in a browser: what the window would be clipped to.

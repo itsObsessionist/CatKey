@@ -279,6 +279,11 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
 }
 
 impl Recording {
+    /// macOS's own recorder can't pause part way.
+    pub fn set_paused(&self, _on: bool) -> bool {
+        false
+    }
+
     /// The microphone is on in the recording.
     pub fn mic_on(&self) -> bool {
         self.mic

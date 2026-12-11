@@ -1,7 +1,18 @@
-## Cat Key 2.21.3: three-finger swipes that stay Cat Key's, a clean island, a quicker wave
+## Cat Key 2.22.0: pause a recording, one smooth wave, and a tidier basket
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **Pause a recording** (Windows). A pause button sits with the recording's controls beside the island: press it and nothing more goes into the video, press it again and it carries on. The video has no gap, and the time stands still while it's paused.
+- **Folder** on the island's CatGPT card opens the folder your screenshots, recordings and drawings are kept in (with only recordings picked, straight to the recordings).
+- **All and None** are two buttons now, so one press lets everything go. The CatGPT page gets **Pick all** too.
+
+**Fixed**
+- **The island keeps its smooth round shape once it settles.** Windows cuts a window's outline on whole pixels with no soft edge, and Cat Key cut exactly along the island's curves, so a moment after closing its corners looked chewed. Every outline is now cut a touch wide, so the island's own smooth edge is what you see. The taskbar's corners, ears and tail gain the same.
+- **The taskbar's wave is one wave.** Two icons growing side by side made two bumps with a step between them; now the bar's edge rises once and comes down once, wherever the pointer is. A stray dark sliver beside the wave is gone too.
+- **OCR on Windows is sturdier**: it reads on a thread of its own, falls back to any reading language Windows has, tries again with more contrast (big pale letters over a picture), and says plainly when Windows has no text reading installed. What happens is written to Cat Key's log.
+
+### Also in 2.21.3: three-finger swipes that stay Cat Key's, a clean island, a quicker wave
 **Fixed**
 - **Three-finger swipes stop bringing up Windows' big switcher.** Windows reads its swipe setting only when you sign in, and Cat Key used to hand the swipe back to Windows every time it quit or updated, so by your next sign-in Windows had it again. Now it stays with Cat Key until you turn the swipe off. Sign out of Windows and back in once, and every three-finger swipe brings up Cat Key's row alone; the island reminds you if Windows' switcher still shows.
 - **The closed island keeps its clean rounded corners** after you open and close it: Windows could keep showing a sliver of the open island's black by its ears, so it looked like a club. The island now draws itself again once it has settled.

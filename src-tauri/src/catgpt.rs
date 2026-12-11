@@ -31,7 +31,18 @@ struct Rec {
     job: crate::cg::Recording,
     item: Item,
     started: Instant,
+    /// Paused since then, and how long it has been paused in all before that.
+    paused_at: Option<Instant>,
+    paused_for: Duration,
     gen: u64,
+}
+
+impl Rec {
+    /// How long it has really been recording (pauses left out).
+    fn active(&self) -> Duration {
+        let paused = self.paused_for + self.paused_at.map(|t| t.elapsed()).unwrap_or_default();
+        self.started.elapsed().saturating_sub(paused)
+    }
 }
 static RECORDING: Mutex<Option<Rec>> = Mutex::new(None);
 static REC_GEN: AtomicU64 = AtomicU64::new(0);
@@ -887,7 +898,10 @@ pub fn from_island(what: &str) -> Result<(), String> {
                 None => Ok(()),
             }
         }
-        "ocr" => ocr_area(),
+        "ocr" => ocr_area().inspect_err(|e| {
+            crate::log(&format!("ocr: {e}"));
+            notify_as("warn", e);
+        }),
         other => Err(format!("CatGPT can't do “{other}” from the island.")),
     }
 }
@@ -914,6 +928,7 @@ fn ocr_area() -> Result<(), String> {
     let text = String::new();
     let text = text.trim().to_string();
     if text.is_empty() {
+        crate::log("ocr: no text found in the area");
         notify_as("warn", "No text found there");
         return Ok(());
     }
@@ -921,6 +936,7 @@ fn ocr_area() -> Result<(), String> {
         return Err("Couldn't put the text on the clipboard.".into());
     }
     let words = text.split_whitespace().count();
+    crate::log(&format!("ocr: copied {words} words"));
     notify_as("paw", &format!("Copied {words} word{}", if words == 1 { "" } else { "s" }));
     Ok(())
 }
@@ -1108,7 +1124,7 @@ fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
         ..Default::default()
     };
     let gen = REC_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    *RECORDING.lock().unwrap() = Some(Rec { job, item, started: Instant::now(), gen });
+    *RECORDING.lock().unwrap() = Some(Rec { job, item, started: Instant::now(), paused_at: None, paused_for: Duration::ZERO, gen });
     pill(true);
     give_back();
     // Stop by itself at the limit (only this recording, not a later one).
@@ -1126,7 +1142,7 @@ fn record_stop() -> Result<Item, String> {
     *REC_STOPPED.lock().unwrap() = Some(Instant::now());
     pill(false);
     annotate_end();
-    let secs = r.started.elapsed().as_secs_f64();
+    let secs = r.active().as_secs_f64();
     let done = r.job.stop()?;
     let mut item = r.item;
     item.bytes = size_of(&item.path);
@@ -1160,6 +1176,9 @@ pub struct RecState {
     on: bool,
     /// When it started (ms since 1970).
     started: u64,
+    /// Paused (the time stands still), and whether this computer's recorder can pause.
+    paused: bool,
+    can_pause: bool,
     /// The microphone is on in the recording.
     mic: bool,
     /// It can be switched on and off part way (Windows; a Mac sets it for the whole recording).
@@ -1184,7 +1203,9 @@ fn rec_state() -> RecState {
     let (island, style) = pill_anchor().map(|(_, w, s)| (w, s)).unwrap_or((0.0, "none".into()));
     RecState {
         on: rec.is_some(),
-        started: rec.as_ref().map(|r| now_ms().saturating_sub(r.started.elapsed().as_millis() as u64)).unwrap_or(0),
+        started: rec.as_ref().map(|r| now_ms().saturating_sub(r.active().as_millis() as u64)).unwrap_or(0),
+        paused: rec.as_ref().map(|r| r.paused_at.is_some()).unwrap_or(false),
+        can_pause: cfg!(windows),
         mic: rec.as_ref().map(|r| r.job.mic_on()).unwrap_or(false),
         can_mic: rec.as_ref().map(|r| r.job.can_switch_mic()).unwrap_or(false),
         spot,
@@ -1296,7 +1317,7 @@ pub async fn catgpt_info() -> Result<Info, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let (recording, started) = {
             let rec = RECORDING.lock().unwrap();
-            (rec.is_some(), rec.as_ref().map(|r| now_ms().saturating_sub(r.started.elapsed().as_millis() as u64)).unwrap_or(0))
+            (rec.is_some(), rec.as_ref().map(|r| now_ms().saturating_sub(r.active().as_millis() as u64)).unwrap_or(0))
         };
         Info {
             apps: detect_apps(),
@@ -1438,6 +1459,33 @@ pub async fn catgpt_record(on: bool, area: Option<bool>) -> Result<Option<Item>,
 #[tauri::command]
 pub fn catgpt_rec_state() -> RecState {
     rec_state()
+}
+
+/// The pause button beside the island: pause the recording, or carry on. The video has no
+/// gap. Returns whether it's paused now.
+#[tauri::command(async)]
+pub fn catgpt_rec_pause(on: bool) -> Result<bool, String> {
+    {
+        let mut rec = RECORDING.lock().unwrap();
+        let Some(r) = rec.as_mut() else { return Err("Nothing is recording.".into()) };
+        if !r.job.set_paused(on) {
+            return Err("This Mac's recorder can't pause part way.".into());
+        }
+        match (on, r.paused_at) {
+            (true, None) => r.paused_at = Some(Instant::now()),
+            (false, Some(t)) => {
+                r.paused_for += t.elapsed();
+                r.paused_at = None;
+            }
+            _ => {}
+        }
+        crate::log(if on { "recording: paused" } else { "recording: going again" });
+    }
+    pill_update();
+    if let Some(a) = app() {
+        let _ = a.emit("ck://rec-paused", on);
+    }
+    Ok(on)
 }
 
 /// The microphone button beside the island: on or off, part way through a recording (and
@@ -1732,14 +1780,6 @@ pub fn catgpt_clear() -> Result<(), String> {
     Ok(())
 }
 
-/// The basket's folder, in Cat Finder (it has a button for File Explorer or Finder).
-#[tauri::command]
-pub fn catgpt_open_folder(app: AppHandle) -> Result<(), String> {
-    let _ = std::fs::create_dir_all(dir());
-    crate::finder::open(&app, Some(dir().to_string_lossy().to_string()));
-    Ok(())
-}
-
 /// Open a thing from the basket with its own app, or (`reveal`) show it in Cat Finder.
 #[tauri::command]
 pub fn catgpt_open_item(app: AppHandle, id: String, reveal: bool) -> Result<(), String> {
@@ -1750,6 +1790,34 @@ pub fn catgpt_open_item(app: AppHandle, id: String, reveal: bool) -> Result<(), 
     } else {
         crate::win::open_path(&it.path)
     }
+}
+
+/// Open the folder CatGPT keeps things in. With ids that all live in one folder (say, only
+/// recordings), that folder; otherwise the folder that holds them all (screenshots,
+/// recordings, drawings and files each have their own inside it).
+#[tauri::command]
+pub fn catgpt_open_folder(ids: Option<Vec<String>>) -> Result<(), String> {
+    let all = items();
+    let mut parents: Vec<PathBuf> = ids
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|id| all.iter().find(|i| &i.id == id))
+        .filter(|i| !i.path.is_empty())
+        .filter_map(|i| Path::new(&i.path).parent().map(|p| p.to_path_buf()))
+        .collect();
+    parents.sort();
+    parents.dedup();
+    let target = match parents.as_slice() {
+        [one] if one.is_dir() => one.clone(),
+        _ => {
+            for k in ["shots", "recordings"] {
+                let _ = folder(k);
+            }
+            dir()
+        }
+    };
+    crate::log(&format!("catgpt: opening the folder {}", target.display()));
+    crate::win::open_path(&target.to_string_lossy())
 }
 
 /// A picture from the basket as a data: URL (for the thumbnails), or one of a recording's stills.

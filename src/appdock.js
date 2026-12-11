@@ -88,7 +88,7 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 window.__TAURI__?.event.listen('ck://look', () => dress());
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
-const shape = autoShape([['#bar', 0], ['#swell.on', 0], ['.notch .flare', 0, 'fine'], ['.app', 0], ['.ear', 0, 'fine'], ['.tail', 0, 'fine'], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
+const shape = autoShape([['#bar', 0], ['#swell.on', 0, 'fine'], ['.notch .flare', 0, 'fine'], ['.app', 0], ['.ear', 0, 'fine'], ['.tail', 0, 'fine'], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
 const tb = () => !MAC && S.settings.replace !== false;
 const dockName = () => (tb() ? 'Cat Taskbar' : 'Cat Dock');
 
@@ -284,13 +284,32 @@ function drawSwell(els) {
   const dip = document.documentElement.classList.contains('glassy') ? 1 : 18;
   const from = Math.max(0, Math.min(...hills.map((x) => x.c - x.w * 2.6)));
   const to = Math.min(bar.clientWidth, Math.max(...hills.map((x) => x.c + x.w * 2.6)));
-  // The edge: the highest of the hills at each point, each a soft bell.
-  const pts = [];
+  // The edge is ONE wave, however many icons have grown: the hills' outline, with every dip
+  // between two of them filled in (it only ever climbs to its top and comes down again),
+  // then smoothed, so neighbouring icons never make a second bump or a step.
+  const ys = [];
   for (let x = from; x <= to + 0.1; x += 3) {
     let y = 0;
-    for (const hl of hills) { const d = (x - hl.c) / hl.w; y = Math.max(y, hl.h * Math.exp(-d * d * 0.9)); }
-    pts.push(`${(x - from).toFixed(1)},${(top - y).toFixed(1)}`);
+    for (const hl of hills) { const d = (x - hl.c) / (hl.w * 1.2); y = Math.max(y, hl.h * Math.exp(-d * d * 0.9)); }
+    ys.push(y);
   }
+  let peak = 0;
+  for (let i = 1; i < ys.length; i++) if (ys[i] > ys[peak]) peak = i;
+  for (let i = 1; i <= peak; i++) ys[i] = Math.max(ys[i], ys[i - 1]);
+  for (let i = ys.length - 2; i >= peak; i--) ys[i] = Math.max(ys[i], ys[i + 1]);
+  const high = ys[peak] || 1;
+  let sm = ys;
+  for (let pass = 0; pass < 3; pass++) {
+    const out = new Array(sm.length);
+    for (let i = 0; i < sm.length; i++) {
+      let t = 0, n = 0;
+      for (let k = -4; k <= 4; k++) { const j = i + k; t += j < 0 || j >= sm.length ? 0 : sm[j]; n += 1; }
+      out[i] = t / n;
+    }
+    sm = out;
+  }
+  const gain = high / (Math.max(...sm) || 1);
+  const pts = sm.map((y, i) => `${(i * 3).toFixed(1)},${(top - Math.min(high, y * gain)).toFixed(1)}`);
   swellEl.style.left = `${from}px`;
   swellEl.style.width = `${Math.max(1, to - from)}px`;
   swellEl.style.top = `${-top + 1}px`;
