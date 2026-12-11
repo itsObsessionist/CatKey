@@ -47,6 +47,8 @@ mod switcher;
 mod glass;
 mod ocr;
 #[cfg(windows)]
+mod usage;
+#[cfg(windows)]
 mod alttab;
 #[cfg(windows)]
 mod trackpad;

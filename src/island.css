@@ -744,8 +744,13 @@ html.glass-live .lg-tint {
   background:
     linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 32%, rgba(255,255,255,0) 58%),
     radial-gradient(140% 90% at 50% 130%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 60%),
-    rgba(10,10,18,.22);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 color-mix(in srgb, var(--ac) 50%, transparent); }
+    rgba(10,10,18,.16);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 14px rgba(255,255,255,.06), inset 0 -1px 0 color-mix(in srgb, var(--ac) 50%, transparent); }
+/* open, there is a lot to read on it: a touch more smoke so words stay clear over anything */
+html.glass-live .isl.open .lg-tint { background:
+    linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02) 22%, rgba(255,255,255,0) 50%),
+    radial-gradient(140% 90% at 50% 130%, color-mix(in srgb, var(--ac) 16%, transparent), transparent 60%),
+    rgba(10,10,18,.34); }
 html.glass-live .isl.notch .lg-tint { box-shadow: inset 1px 0 0 rgba(255,255,255,.2), inset -1px 0 0 rgba(255,255,255,.2), inset 0 -1.5px 0 rgba(255,255,255,.38), inset 0 -4px 8px -4px color-mix(in srgb, var(--ac) 60%, transparent); }
 html.glass-live .sh path { fill: rgba(12,12,20,.62); }
 html.glass-live .ear .o { fill: rgba(12,12,20,.5); }

@@ -71,7 +71,7 @@ export function glassLook(changed = () => {}) {
 // so what's on it reads, and bent at the rim the way thick glass bends what's behind it.
 // canvas: the element to paint; box(): where it sits, in the page's pixels, or null to rest.
 let LENS = 0;
-export function liveGlass(canvas, box, { blur = 9, fps = 24 } = {}) {
+export function liveGlass(canvas, box, { blur = 3, fps = 30 } = {}) {
   const id = `lens${(LENS += 1)}`;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
@@ -80,13 +80,15 @@ export function liveGlass(canvas, box, { blur = 9, fps = 24 } = {}) {
     <feFlood flood-color="rgb(128,128,128)" result="flat"/>
     <feImage preserveAspectRatio="none" result="rim"/>
     <feComposite in="rim" in2="flat" operator="over" result="map"/>
-    <feDisplacementMap in="SourceGraphic" in2="map" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="54" xChannelSelector="R" yChannelSelector="G"/>
   </filter>`;
   document.body.append(svg);
   const img = svg.querySelector('feImage');
   const ctx = canvas.getContext('2d', { alpha: false });
   const st = { on: false, busy: false, last: 0, mapKey: '', mapAt: 0, seen: false };
-  canvas.style.filter = `url(#${id}) blur(${blur}px) saturate(1.7) brightness(.82)`;
+  // Clear glass: the picture behind stays readable (a light blur only), its colours lifted a
+  // little, and the rim bends it hard, which is what makes it read as thick glass.
+  canvas.style.filter = `url(#${id}) blur(${blur}px) saturate(1.35) brightness(.9)`;
   const step = async () => {
     if (!st.on) return;
     requestAnimationFrame(step);
@@ -132,7 +134,7 @@ export function liveGlass(canvas, box, { blur = 9, fps = 24 } = {}) {
 function lensMap(w, h, r, flat, pad) {
   const k = Math.min(1, 220 / Math.max(w, h));
   const W = Math.max(8, Math.round(w * k)), H = Math.max(8, Math.round(h * k));
-  const P = pad * k, R = Math.max(1, r * k), B = Math.max(3, 14 * k);
+  const P = pad * k, R = Math.max(1, r * k), B = Math.max(3, 22 * k);
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
@@ -150,7 +152,7 @@ function lensMap(w, h, r, flat, pad) {
         const vx = px - cx, vy = py - cy, len = Math.hypot(vx, vy) || 1;
         d = R - len; nx = -vx / len; ny = -vy / len;
       } else if (d === dl) nx = 1; else if (d === dr) nx = -1; else if (d === dt) ny = 1; else ny = -1;
-      const s = d < 0 || d >= B ? 0 : Math.pow(1 - d / B, 2);
+      const s = d < 0 || d >= B ? 0 : Math.pow(1 - d / B, 1.6);
       const i = (y * W + x) * 4;
       im.data[i] = 128 + nx * s * 127; im.data[i + 1] = 128 + ny * s * 127; im.data[i + 2] = 128; im.data[i + 3] = 255;
     }

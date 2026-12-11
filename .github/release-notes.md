@@ -1,7 +1,15 @@
-## Cat Key 2.22.0: pause a recording, one smooth wave, and a tidier basket
+## Cat Key 2.22.1: clearer liquid glass, a slow rolling wave, and a measured footprint
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Changed**
+- **Liquid glass is clear glass now.** It was frosted: a heavy blur under a dark tint. Now what's behind the island and the taskbar stays readable through them, with only a light softening, and the rim bends the picture hard, which is what makes glass look thick. The open island keeps a little more smoke so its words stay easy to read over anything.
+- **The taskbar's wave is wide and low.** The bar's edge rolls up gently over a few icons either side of the pointer and settles again, instead of standing up as a narrow peak.
+
+**New**
+- **Cat Key measures itself.** Every five minutes its log gets one line: how much of the processor Cat Key and its windows used, and how much memory. So "is it heavy?" has a real number, on your computer.
+
+### Also in 2.22.0: pause a recording, one smooth wave, and a tidier basket
 **New**
 - **Pause a recording** (Windows). A pause button sits with the recording's controls beside the island: press it and nothing more goes into the video, press it again and it carries on. The video has no gap, and the time stands still while it's paused.
 - **Folder** on the island's CatGPT card opens the folder your screenshots, recordings and drawings are kept in (with only recordings picked, straight to the recordings).

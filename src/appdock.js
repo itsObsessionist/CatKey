@@ -282,15 +282,17 @@ function drawSwell(els) {
   // How far it reaches down into the bar: well in on black; on glass only a hair, so the two
   // see-through layers don't overlap and darken.
   const dip = document.documentElement.classList.contains('glassy') ? 1 : 18;
-  const from = Math.max(0, Math.min(...hills.map((x) => x.c - x.w * 2.6)));
-  const to = Math.min(bar.clientWidth, Math.max(...hills.map((x) => x.c + x.w * 2.6)));
+  const from = Math.max(0, Math.min(...hills.map((x) => x.c - x.w * 5.2)));
+  const to = Math.min(bar.clientWidth, Math.max(...hills.map((x) => x.c + x.w * 5.2)));
   // The edge is ONE wave, however many icons have grown: the hills' outline, with every dip
   // between two of them filled in (it only ever climbs to its top and comes down again),
   // then smoothed, so neighbouring icons never make a second bump or a step.
   const ys = [];
   for (let x = from; x <= to + 0.1; x += 3) {
     let y = 0;
-    for (const hl of hills) { const d = (x - hl.c) / (hl.w * 1.2); y = Math.max(y, hl.h * Math.exp(-d * d * 0.9)); }
+    // Wide and gentle: each hill spreads over a few icons either side, so the bar's edge
+    // rolls like a slow wave under the pointer instead of standing up as a peak.
+    for (const hl of hills) { const d = (x - hl.c) / (hl.w * 2.3); y = Math.max(y, hl.h * Math.exp(-d * d * 0.9)); }
     ys.push(y);
   }
   let peak = 0;
@@ -303,7 +305,7 @@ function drawSwell(els) {
     const out = new Array(sm.length);
     for (let i = 0; i < sm.length; i++) {
       let t = 0, n = 0;
-      for (let k = -4; k <= 4; k++) { const j = i + k; t += j < 0 || j >= sm.length ? 0 : sm[j]; n += 1; }
+      for (let k = -7; k <= 7; k++) { const j = i + k; t += j < 0 || j >= sm.length ? 0 : sm[j]; n += 1; }
       out[i] = t / n;
     }
     sm = out;

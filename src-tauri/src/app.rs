@@ -932,6 +932,8 @@ pub fn run(args: Vec<String>) {
             crate::nap::start_reaper(&handle);
             #[cfg(windows)]
             crate::privacy::start(&handle);
+            #[cfg(windows)]
+            crate::usage::start();
             tray::create(&handle)?;
             start_dispatcher(handle.clone(), rx);
             crate::coach::start(handle.clone(), handle.state::<AppState>().dir.clone(), &coach_settings);
