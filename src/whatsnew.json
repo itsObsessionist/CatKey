@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.23.0",
+  "date": "2026-12-13",
+  "lines": [
+   "Your profile has one switch for all of Cat Key: All on, All off, or Custom, with each part's own switch under it",
+   "The Cat Taskbar and Cat Dock have a Size slider, on Windows and Mac",
+   "The three-finger swipe between apps is about twice as fast",
+   "Mac: the auto-hide dock no longer lags, freezes or waves in the wrong place"
+  ]
+ },
+ {
   "version": "2.22.3",
   "date": "2026-12-11",
   "lines": [

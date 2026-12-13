@@ -34,6 +34,12 @@ const DEPTH: f64 = 420.0;
 /// ears sit over them.
 const ROOM: f64 = 51.0;
 
+/// The room kept for the bar at its chosen size: its 30px icons grow or shrink with it, the
+/// rest of its depth stays.
+fn room_for(s: &AppDockSettings) -> f64 {
+    ROOM + 30.0 * (s.size.clamp(70, 160) as f64 / 100.0 - 1.0)
+}
+
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<AppDockSettings>> = Mutex::new(None);
 static WATCHING: AtomicBool = AtomicBool::new(false);
@@ -110,7 +116,7 @@ pub fn set_settings(s: &AppDockSettings) {
         return;
     }
     let _ = app.emit_to("appdock", "ck://appdock-settings", s);
-    let moved = before.as_ref().map(|b| b.edge != s.edge).unwrap_or(true);
+    let moved = before.as_ref().map(|b| b.edge != s.edge || b.size != s.size).unwrap_or(true);
     let replaced = before.as_ref().map(|b| (b.replace, b.autohide) != (s.replace, s.autohide)).unwrap_or(true);
     // The Windows key alone opens Cat Start while the Cat Taskbar has the taskbar's place.
     #[cfg(windows)]
@@ -149,7 +155,7 @@ pub fn set_settings(s: &AppDockSettings) {
             let s2 = settings();
             // The taskbar's place first, so the bar lands at the very edge of the screen.
             let k = w.scale_factor().unwrap_or(1.0);
-            let room = (!s2.autohide).then(|| (s2.edge.clone(), (ROOM * k).round() as i32));
+            let room = (!s2.autohide).then(|| (s2.edge.clone(), (room_for(&s2) * k).round() as i32));
             #[cfg(windows)]
             let bar = w.hwnd().map(|h| h.0 as isize).unwrap_or(0);
             #[cfg(not(windows))]
@@ -316,8 +322,9 @@ pub fn place(w: &WebviewWindow) {
     let _ = w.set_size(PhysicalSize::new(pw.round() as u32, ph.round() as u32));
     let _ = w.set_position(PhysicalPosition::new(px.round() as i32, py.round() as i32));
     // Apps asking where "the taskbar" is (Cat Key's tray window answers them) get the bar.
-    let r = ROOM * k;
-    let (l, t, rr, b) = match settings().edge.as_str() {
+    let st = settings();
+    let r = room_for(&st) * k;
+    let (l, t, rr, b) = match st.edge.as_str() {
         "left" => (x, y, x + r, y + hh),
         "right" => (x + ww - r, y, x + ww, y + hh),
         _ => (x, y + hh - r, x + ww, y + hh),
@@ -532,8 +539,16 @@ fn watch_edge() {
                     }
                     continue;
                 }
-                // Still over the bar (it reaches about this far from the edge)?
-                if dist <= 96.0 * k {
+                // Still over the bar (it reaches about this far from the edge, at its size)?
+                // A Mac counts in points already: no scaling there (it was twice as far).
+                #[cfg(target_os = "macos")]
+                let reach = {
+                    let _ = k;
+                    40.0 + 60.0 * s.size.clamp(70, 160) as f64 / 100.0
+                };
+                #[cfg(not(target_os = "macos"))]
+                let reach = (40.0 + 56.0 * s.size.clamp(70, 160) as f64 / 100.0) * k;
+                if dist <= reach {
                     away_since = None;
                 } else if away_since.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(450) {
                     PEEK.store(false, Ordering::SeqCst);

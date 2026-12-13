@@ -1,6 +1,19 @@
-## Cat Key 2.22.3: minimised windows come back
+## Cat Key 2.23.0: every part on or off from your profile
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**New**
+- **Your profile has one switch for all of Cat Key.** All on, All off, or Custom. Open "Each part" under it and turn single parts on or off: the shortcut manager, the island, the taskbar, the switcher, Alt+Tab, Drift, widgets, the wallpaper, the cat ball, paw prints, the coach and the sounds. Each switch is the same one as on that part's own page, so they always agree. When some parts are on and some off, it says Custom.
+- **Keep only the shortcut manager on** (or anything else): turn everything off, then turn back the one you want.
+- **The Cat Taskbar and the Cat Dock have a Size slider** (70 % to 160 %), on Windows and Mac. Windows' room for the taskbar grows and shrinks with it.
+
+**Better**
+- **The three-finger swipe between apps is about twice as fast** on Windows: a short swipe now moves through your apps.
+
+**Fixed (Mac)**
+- **The auto-hide dock no longer lags or freezes**, and the wave follows the pointer again. Cat Key measures the dock away from the pointer's watch, keeps the dock open a little past its edge so it doesn't flicker, and re-measures when the dock moves.
+- **The auto-hide dock hides when the pointer leaves** on Retina screens too (it waited for twice the distance).
+### Also in 2.22.3: minimised windows come back
 
 **Fixed**
 - **Picking a minimised window brings it back** (Windows): from the paw's list in the corner, with its number or letter, from Cat Key's Alt+Tab row, and with a three-finger swipe. Cat Key used to ask the window to come back and, in the same breath, ask Windows to put it in front, which did nothing while it was still down in the taskbar. Now it waits until the window is really back, then brings it forward the way Windows' own switcher does, and tries a second way if the first is refused. What happened is written to the log.

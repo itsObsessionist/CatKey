@@ -6,7 +6,7 @@
 
 :root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
   --glass: rgba(12,12,14,.86); --line: rgba(255,255,255,.1); --tx: #F5F5F6; --mu: #9B9BA3; --s2: #1A1A1E; --s3: #26262B;
-  --icon: 48px; --spring: cubic-bezier(.34,1.42,.64,1); --ease: cubic-bezier(.22,1,.36,1); }
+  --k: 1; --icon: calc(48px * var(--k)); --spring: cubic-bezier(.34,1.42,.64,1); --ease: cubic-bezier(.22,1,.36,1); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default;
   font: 500 12.5px/1.3 Geist, 'Segoe UI', system-ui, sans-serif; color: var(--tx); -webkit-font-smoothing: antialiased; }
@@ -147,11 +147,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
    clock. The wave still runs along the apps.
    ====================================================================================== */
 .start, .sys, .clock { display: none; }
-.tb { --icon: 30px; }
+.tb { --icon: calc(30px * var(--k)); }
 .tb .start, .tb .sys, .tb .clock { display: flex; }
 .tb .bar { gap: 8px; padding: 0 8px 8px; border-radius: 15px; }
-.tb.bottom .bar { bottom: 5px; height: 46px; }
-.tb.left .bar, .tb.right .bar { width: 46px; padding: 8px 0; gap: 8px; align-items: center; }
+.tb.bottom .bar { bottom: 5px; height: calc(var(--icon) + 16px); }
+.tb.left .bar, .tb.right .bar { width: calc(var(--icon) + 16px); padding: 8px 0; gap: 8px; align-items: center; }
 .tb.left .bar { left: 5px; } .tb.right .bar { right: 5px; }
 .tb .apps { gap: 8px; }
 .tb.left .apps, .tb.right .apps { align-items: center; }
@@ -159,8 +159,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tb .app img, .tb .app .ph { filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 .tb .app .run { width: 8px; height: 7px; }
 .tb.bottom .app .run { bottom: -7px; margin-left: -4px; }
-.tb .sep { width: 8px; height: 30px; gap: 3px; }
-.tb.left .sep, .tb.right .sep { width: 30px; height: 8px; }
+.tb .sep { width: 8px; height: var(--icon); gap: 3px; }
+.tb.left .sep, .tb.right .sep { width: var(--icon); height: 8px; }
 .tb .ear { width: 20px; height: 15px; }
 .tb.bottom .ear { top: -11px; }
 .tb.bottom .ear.l { left: 14px; } .tb.bottom .ear.r { right: 14px; }
@@ -178,8 +178,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* things on the bar that aren't apps sit in its middle */
 .tb .start, .tb .sys, .tb .clock, .tb .tile { align-self: center; }
 .tb.bottom .bar > .start, .tb.bottom .bar > .sys, .tb.bottom .bar > .clock, .tb.bottom .tiles { margin-top: 8px; }
-.tb .tile { height: 34px; padding: 0 9px 0 4px; border-radius: 10px; gap: 7px; }
-.tb .tile .art { width: 26px; height: 26px; border-radius: 7px; }
+.tb .tile { height: calc(var(--icon) + 4px); padding: 0 9px 0 4px; border-radius: 10px; gap: 7px; }
+.tb .tile .art { width: calc(var(--icon) - 4px); height: calc(var(--icon) - 4px); border-radius: 7px; }
 .tb .tile .txt { max-width: 110px; }
 .tb .tile .txt b { font-size: 11.5px; } .tb .tile .txt span { font-size: 10.5px; }
 .tb .tile .pp { width: 24px; height: 24px; }
@@ -188,7 +188,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tb .tiles { align-items: center; gap: 6px; }
 
 /* ---------- Start: a cat's eye. It blinks now and then, and its pupil opens when you point at it */
-.start { width: 38px; height: 34px; border-radius: 10px; align-items: center; justify-content: center; flex: none; transition: background .15s; }
+.start { width: calc(38px * var(--k)); height: calc(34px * var(--k)); border-radius: 10px; align-items: center; justify-content: center; flex: none; transition: background .15s; }
 .start:hover { background: rgba(255,255,255,.07); }
 .start.open { background: var(--acs); }
 .start svg { width: 32px; height: 32px; overflow: visible; }
@@ -309,7 +309,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
    ====================================================================================== */
 .lsep, .rsep, .trash { display: none; }
 .mac .start, .mac .finder, .mac .cgpt, .mac .trash { display: flex; align-items: center; justify-content: center; flex: none; align-self: center; }
-.mac .start { width: 46px; height: 46px; border-radius: 13px; transition: background .15s, transform .3s var(--spring); }
+.mac .start { width: calc(46px * var(--k)); height: calc(46px * var(--k)); border-radius: 13px; transition: background .15s, transform .3s var(--spring); }
 .mac .start svg { width: 40px; height: 40px; }
 .mac .finder { width: 46px; height: 46px; border-radius: 13px; transition: background .15s; }
 .mac .finder svg { width: 30px; height: 30px; }
@@ -367,9 +367,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .notch.bottom .bar { bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .notch.left .bar { left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .notch.right .bar { right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.tb.notch.bottom .bar { bottom: 0; height: 51px; padding-bottom: 13px; }
-.tb.notch.left .bar { left: 0; width: 51px; }
-.tb.notch.right .bar { right: 0; width: 51px; }
+.tb.notch.bottom .bar { bottom: 0; height: calc(var(--icon) + 21px); padding-bottom: 13px; }
+.tb.notch.left .bar { left: 0; width: calc(var(--icon) + 21px); }
+.tb.notch.right .bar { right: 0; width: calc(var(--icon) + 21px); }
 .notch .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 50px -24px var(--glow); }
 .solid.notch .bar { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 50px -24px var(--glow); }
 /* the outward curves: a square of the bar's colour with a quarter circle cut out of it */

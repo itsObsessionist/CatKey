@@ -1777,3 +1777,17 @@ html.glassy, html.glassy body { background: transparent !important; }
 .ck.surf-glass .switch .knob { background: linear-gradient(180deg, #fff, #E9E9EF); box-shadow: 0 2px 6px rgba(0,0,0,.35), inset 0 -1px 0 rgba(0,0,0,.08); }
 .ck.surf-glass .setting { border-bottom-color: rgba(255,255,255,.08); }
 .ck.surf-glass input:not([type="color"]):not([type="range"]), .ck.surf-glass select { background: rgba(0,0,0,.22); border-color: rgba(255,255,255,.14); }
+.size-row { display: flex; align-items: center; gap: 10px; }
+.size-row .range { width: 180px; }
+/* the profile page's parts card */
+.parts-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.parts-head h3 { margin: 0 0 4px; }
+.parts-head .hint { margin: 0; max-width: 46ch; }
+.parts-seg { flex: none; }
+.parts-more { margin-top: 10px; }
+.parts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; margin-top: 10px; }
+.parts-list[hidden] { display: none; }
+.parts-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 12px; background: var(--s1, rgba(255,255,255,.03)); }
+.parts-row .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.parts-row .t2 { font-size: 11.5px; color: var(--mu); }
+.parts-row.off .t1 { color: var(--mu); }

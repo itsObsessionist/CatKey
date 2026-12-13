@@ -21,8 +21,8 @@ pub enum SwipeOut {
 
 /// How far the fingers travel (in trackpad widths) before the row comes up, and for each
 /// window after that.
-pub const START: f32 = 0.07;
-pub const STEP: f32 = 0.075;
+pub const START: f32 = 0.045;
+pub const STEP: f32 = 0.036;
 /// Up and down need this much (in trackpad heights), and to be mostly vertical.
 pub const VERTICAL: f32 = 0.16;
 

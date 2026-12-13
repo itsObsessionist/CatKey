@@ -3056,7 +3056,7 @@ function islandSection() {
 }
 
 // ---- The Cat Dock: your apps in a bar along an edge of the screen (Windows)
-const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, wave: 'swell', attach: 'notch', hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, tray: true, winNumbers: true, finder: true, desktop: true, windowsPins: false, ...(S.config.settings.appDock || {}) });
+const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, wave: 'swell', attach: 'notch', size: 100, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, tray: true, winNumbers: true, finder: true, desktop: true, windowsPins: false, ...(S.config.settings.appDock || {}) });
 const setAppDock = (p) => commitSettings({ appDock: { ...appDockNow(), ...p } });
 function appDockSection() {
   const d = appDockNow();
@@ -3092,6 +3092,12 @@ function appDockSection() {
         switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
       settingRow('Shape', 'Notch: it sits on the screen\u2019s edge, its corners curving into it. Island: it floats just off the edge, rounded all round.',
         seg('Shape', d.attach || 'notch', [['notch', 'Notch'], ['island', 'Island']], (v) => setAppDock({ attach: v }))),
+    settingRow('Size', `How big it is: ${d.size || 100}%. Its icons, its height and the room kept for it all follow.`,
+      h('div', { class: 'size-row' },
+        h('input', { type: 'range', class: 'range', min: '70', max: '160', step: '5', value: String(d.size || 100), 'aria-label': 'Size of the bar',
+          oninput: (e) => { const t = e.target.closest('.setting')?.querySelector('.t2'); if (t) t.textContent = `How big it is: ${e.target.value}%. Its icons, its height and the room kept for it all follow.`; },
+          onchange: (e) => setAppDock({ size: Number(e.target.value) }) }),
+        (d.size || 100) !== 100 ? h('button', { class: 'link', type: 'button', text: 'Usual size', onclick: () => setAppDock({ size: 100 }) }) : null)),
       d.magnify === false ? null : settingRow('How the wave moves', 'Swell: the bar itself swells up around the icon under the pointer, its edge rising like a wave. Lift: the icons rise up out of the bar.',
         seg('How the wave moves', d.wave || 'swell', [['swell', 'Swell'], ['lift', 'Lift']], (v) => setAppDock({ wave: v }))),
       settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
@@ -3129,6 +3135,12 @@ function appDockSection() {
       switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
     settingRow('Shape', 'Notch: it sits on the screen\u2019s edge, its corners curving into it. Island: it floats just off the edge, rounded all round.',
       seg('Shape', d.attach || 'notch', [['notch', 'Notch'], ['island', 'Island']], (v) => setAppDock({ attach: v }))),
+    settingRow('Size', `How big it is: ${d.size || 100}%. Its icons, its height and the room kept for it all follow.`,
+      h('div', { class: 'size-row' },
+        h('input', { type: 'range', class: 'range', min: '70', max: '160', step: '5', value: String(d.size || 100), 'aria-label': 'Size of the bar',
+          oninput: (e) => { const t = e.target.closest('.setting')?.querySelector('.t2'); if (t) t.textContent = `How big it is: ${e.target.value}%. Its icons, its height and the room kept for it all follow.`; },
+          onchange: (e) => setAppDock({ size: Number(e.target.value) }) }),
+        (d.size || 100) !== 100 ? h('button', { class: 'link', type: 'button', text: 'Usual size', onclick: () => setAppDock({ size: 100 }) }) : null)),
     d.magnify === false ? null : settingRow('How the wave moves', 'Swell: the bar itself swells up around the icon under the pointer, its edge rising like a wave. Lift: the icons rise up out of the bar.',
       seg('How the wave moves', d.wave || 'swell', [['swell', 'Swell'], ['lift', 'Lift']], (v) => setAppDock({ wave: v }))),
     settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
@@ -6407,6 +6419,66 @@ function takeAdjust() {
 }
 const coachKey = () => JSON.stringify([coachTips().map((x) => [x.id, x.n]), S.config.settings.coachMuted, S.config.settings.coachPos, S.config.settings.coach]);
 
+// ------------------------------------------------------------------ Cat Key's parts
+// One switch for all of Cat Key on the profile page, and under it every part's own switch.
+// Each one is the very same setting as the switch on that part's own page (turning the island
+// off here turns it off there), so nothing is kept twice. When some are on and some off, the
+// main switch says Custom.
+const PARTS = () => {
+  const mac = PLAT() === 'mac';
+  const grp = (g, def = true) => ({ get: () => (S.config.settings[g]?.on ?? def) !== false, set: (v) => ({ [g]: { ...(S.config.settings[g] || {}), on: v } }) });
+  return [
+    { id: 'shortcuts', label: 'Shortcut manager', note: 'Your shortcuts and key changes', get: () => !!S.config.enabled, master: true },
+    { id: 'island', label: 'The Cat Island', ...grp('island') },
+    { id: 'taskbar', label: mac ? 'The Cat Dock' : 'The Cat Taskbar and Cat Start', ...grp('appDock') },
+    { id: 'switcher', label: 'App switcher in the corners', ...grp('switcher') },
+    !mac && { id: 'alttab', label: 'Cat Key’s own Alt+Tab', get: () => S.config.settings.switcher?.altTab !== false, set: (v) => ({ switcher: { ...(S.config.settings.switcher || {}), altTab: v } }) },
+    { id: 'drift', label: 'Drift (windows as bubbles)', ...grp('drift') },
+    !mac && { id: 'widgets', label: 'Widgets on the desktop', ...grp('widgets') },
+    !mac && { id: 'wallpaper', label: 'The live wallpaper', ...grp('wallpaper') },
+    { id: 'ball', label: 'The cat ball on the screen edge', ...grp('dock') },
+    { id: 'paws', label: 'Paw prints and the cat pointer', ...grp('paws') },
+    { id: 'coach', label: 'Shortcut Coach tips', get: () => S.config.settings.coach !== false, set: (v) => ({ coach: v }) },
+    { id: 'sounds', label: 'Cat Key’s sounds', get: () => S.config.settings.sounds !== false, set: (v) => ({ sounds: v }) },
+    { id: 'keys', label: 'The cat keyboard (typing sounds)', note: 'All on leaves this as it is', get: () => !!S.config.settings.keySounds?.on, set: (v) => ({ keySounds: { ...(S.config.settings.keySounds || {}), on: v } }), own: true },
+  ].filter(Boolean);
+};
+let PARTS_OPEN = (() => { try { return localStorage.getItem('catkey.parts.open') === '1'; } catch { return false; } })();
+async function setParts(list, on) {
+  const patch = {};
+  for (const p of list) if (!p.master) Object.assign(patch, p.set(on));
+  // (a group set twice, the switcher and Alt+Tab: the second keeps the first's change)
+  if (patch.switcher && list.some((p) => p.id === 'switcher') && list.some((p) => p.id === 'alttab')) patch.switcher = { ...(S.config.settings.switcher || {}), on, altTab: on };
+  // The shortcut manager off on its own: only the shortcuts stop. The cat's nap would also put
+  // everything ticked in Sleep's choices to sleep, so here each part keeps to its own switch.
+  if (!on && list.length === 1 && list[0].master) patch.sleep = Object.fromEntries(Object.keys(sleepNow()).map((k) => [k, false]));
+  if (Object.keys(patch).length) await commitSettings(patch);
+  if (list.some((p) => p.master) && !!S.config.enabled !== on) await setMaster(on);
+  if (S.view === 'warrior') renderWarrior();
+}
+function partsCard() {
+  const parts = PARTS();
+  const counted = parts.filter((p) => !p.own);
+  const ons = counted.filter((p) => p.get()).length;
+  const state = ons === counted.length ? 'on' : ons === 0 ? 'off' : 'custom';
+  const seg = h('div', { class: 'seg soft parts-seg', role: 'group', 'aria-label': 'All of Cat Key' },
+    h('button', { type: 'button', 'aria-pressed': String(state === 'on'), text: 'All on', onclick: () => setParts(counted, true) }),
+    h('button', { type: 'button', 'aria-pressed': String(state === 'custom'), text: 'Custom', title: 'Some parts on, some off: pick them below', onclick: () => { PARTS_OPEN = true; try { localStorage.setItem('catkey.parts.open', '1'); } catch { /* fine */ } renderWarrior(); } }),
+    h('button', { type: 'button', 'aria-pressed': String(state === 'off'), text: 'All off', onclick: () => setParts(counted, false) }));
+  const list = h('div', { class: 'parts-list', hidden: !PARTS_OPEN },
+    ...parts.map((p) => h('div', { class: `parts-row${p.get() ? '' : ' off'}` },
+      h('div', { class: 'txt' }, h('span', { class: 't1', text: p.label }), p.note ? h('span', { class: 't2', text: p.note }) : null),
+      switchEl(p.get(), `${p.get() ? 'Turn off' : 'Turn on'} ${p.label}`, () => setParts([p], !p.get())))));
+  const more = h('button', { class: 'link parts-more', type: 'button', 'aria-expanded': String(PARTS_OPEN), text: PARTS_OPEN ? 'Hide the parts' : `Each part (${ons} of ${counted.length} on)`,
+    onclick: () => { PARTS_OPEN = !PARTS_OPEN; try { localStorage.setItem('catkey.parts.open', PARTS_OPEN ? '1' : '0'); } catch { /* fine */ } renderWarrior(); } });
+  return h('section', { class: 'wr-card parts-card' },
+    h('div', { class: 'parts-head' },
+      h('div', { class: 'txt' }, h('h3', { text: `${cat()}’s parts` }),
+        h('p', { class: 'hint', text: state === 'custom' ? `Custom: ${ons} of ${counted.length} parts on. Each switch here is the same as the one on that part’s own page.` : state === 'on' ? 'Everything is on. Turn single parts off below, say to keep only the shortcut manager.' : 'Everything is off.' })),
+      seg),
+    more, list);
+}
+
 async function renderWarrior() {
   const box = $('#warrior');
   if (!box) return;
@@ -6438,6 +6510,9 @@ async function renderWarrior() {
         h('button', { class: 'btn small', type: 'button', html: `${icon('link')}<span>Copy card code</span>`, onclick: copyCardCode }),
         h('button', { class: 'btn small', type: 'button', html: `${icon('up')}<span>Post to the leaderboard</span>`, onclick: postCard })))));
   W.minis.push(new Mascot(holder, { size: 168, look: myLook(), name: cat(), keyboard: true }));
+
+  // ---- every part of Cat Key, on or off, in one place
+  box.append(partsCard());
 
   // ---- everywhere in Cat Key, one click away
   const allSec = Object.fromEntries([...SECTIONS, ...SECTIONS_FOOT].map((sec) => [sec.id, sec]));

@@ -417,6 +417,10 @@ pub struct AppDockSettings {
     /// "island" (floating just off the edge, rounded all round).
     #[serde(default = "dock_attach")]
     pub attach: String,
+    /// How big it is, in percent of the usual size (70 to 160): its icons, its height and
+    /// the room kept for it all follow.
+    #[serde(default = "dock_size")]
+    pub size: u32,
     /// When it tucks itself away: "maximized" (a maximized window or a game is in front),
     /// "always" (until you point at the edge) or "never".
     #[serde(default = "dock_hide")]
@@ -476,6 +480,10 @@ fn dock_hide() -> String {
     "maximized".into()
 }
 
+fn dock_size() -> u32 {
+    100
+}
+
 fn dock_attach() -> String {
     "notch".into()
 }
@@ -486,7 +494,7 @@ fn dock_wave() -> String {
 
 impl Default for AppDockSettings {
     fn default() -> Self {
-        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, wave: dock_wave(), attach: dock_attach(), hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true, tray: true, win_numbers: true, finder: true, desktop: true, windows_pins: false }
+        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, wave: dock_wave(), attach: dock_attach(), size: dock_size(), hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true, tray: true, win_numbers: true, finder: true, desktop: true, windows_pins: false }
     }
 }
 

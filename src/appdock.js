@@ -111,6 +111,12 @@ function iconFor(a) {
 
 /** The dock's edge, and whether it's tucked away or being pointed at. */
 function paintState() {
+  // The size you picked (70% to 160%): every measure of the bar follows --k.
+  const k = Math.min(1.6, Math.max(0.7, (Number(S.settings.size) || 100) / 100));
+  if (document.documentElement.style.getPropertyValue('--k') !== String(k)) {
+    document.documentElement.style.setProperty('--k', String(k));
+    try { wave.cur.clear(); } catch { /* first paint */ }
+  }
   dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${tb() ? ' tb' : ''}${MAC ? ' mac' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}${S.settings.attach === 'island' ? '' : ' notch'}${S.settings.wave !== 'lift' ? ' swelling' : ''}`;
   shape.now(900);
   underKick();

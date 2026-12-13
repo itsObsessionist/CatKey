@@ -132,6 +132,7 @@ mod mac {
 
     static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
     static RUNNING: AtomicBool = AtomicBool::new(false);
+    static MEASURING: AtomicBool = AtomicBool::new(false);
 
     /// Where a window is now and whether it shows: asked of the window itself (which waits
     /// for the main thread), so never while the list is held.
@@ -176,6 +177,16 @@ mod mac {
         };
         if fresh {
             store(&label, measure(w));
+            // Moved or resized: its new place at once, not up to a second and a half later
+            // (the pointer was read against the old place meanwhile, so the wave grew under
+            // the wrong icon).
+            let (w2, l2) = (w.clone(), label.clone());
+            w.on_window_event(move |e| {
+                if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+                    let (w3, l3) = (w2.clone(), l2.clone());
+                    std::thread::spawn(move || store(&l3, measure(&w3)));
+                }
+            });
             crate::log(&format!("shape: {label} lets the pointer through outside what it draws"));
         }
         if !RUNNING.swap(true, Ordering::SeqCst) {
@@ -226,13 +237,26 @@ mod mac {
     /// hears where it is); anywhere else it goes through to whatever is underneath.
     fn run() {
         loop {
-            // Now and then, where each window is (outside the list: that waits on the main thread).
+            // Now and then, where each window is. Asking a window waits for the main thread,
+            // which can be busy for a while: done on a thread of its own, so the pointer never
+            // stalls behind it (it did, and the Dock's wave froze and caught up in jumps).
             let stale: Vec<(String, WebviewWindow)> = {
-                let g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
-                g.iter().filter(|t| t.looked.elapsed() > Duration::from_millis(1500)).map(|t| (t.label.clone(), t.win.clone())).collect()
+                let mut g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+                g.iter_mut()
+                    .filter(|t| t.looked.elapsed() > Duration::from_millis(1500))
+                    .map(|t| {
+                        t.looked = Instant::now();
+                        (t.label.clone(), t.win.clone())
+                    })
+                    .collect()
             };
-            for (label, w) in stale {
-                store(&label, measure(&w));
+            if !stale.is_empty() && !MEASURING.swap(true, Ordering::SeqCst) {
+                std::thread::spawn(move || {
+                    for (label, w) in stale {
+                        store(&label, measure(&w));
+                    }
+                    MEASURING.store(false, Ordering::SeqCst);
+                });
             }
             let mut near = false;
             let mut through: Vec<(WebviewWindow, bool)> = Vec::new();
@@ -244,7 +268,15 @@ mod mac {
                     let over_window = t.visible && px >= fx && px < fx + fw && py >= fy && py < fy + fh;
                     near |= over_window;
                     let (lx, ly) = (px - fx, py - fy);
-                    let hit = over_window && t.shapes.iter().any(|s| inside(s, lx, ly));
+                    let mut hit = over_window && t.shapes.iter().any(|s| inside(s, lx, ly));
+                    // Already over it, and still within a few points of what it draws: still
+                    // over it. What it draws moves while it animates (the Dock rising, an icon
+                    // growing) and its outline catches up a frame later; without this the page
+                    // was told "gone" and "back" over and over as the pointer crossed the gap.
+                    if !hit && over_window && t.told.is_some() {
+                        const NEAR: f64 = 10.0;
+                        hit = t.shapes.iter().filter(|s| s.w > 0.5 && s.h > 0.5).any(|s| lx >= s.x - NEAR && lx <= s.x + s.w + NEAR && ly >= s.y - NEAR && ly <= s.y + s.h + NEAR);
+                    }
                     if hit == t.through {
                         t.through = !hit;
                         through.push((t.win.clone(), !hit));
