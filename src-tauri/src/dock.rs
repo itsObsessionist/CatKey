@@ -143,6 +143,7 @@ fn emit_timer() {
 /// Called once at start-up.
 pub fn start(app: &AppHandle, dir: PathBuf, s: &DockSettings) {
     *APP.lock().unwrap() = Some(app.clone());
+    let s = &DockSettings { on: s.on && std::env::args().any(|a| a == "--dock-test"), ..s.clone() };
     let items: Vec<ShelfItem> = load(&dir.join("shelf.json"));
     let clips: Vec<Clip> = if s.keep_clips { load(&dir.join("clips.json")) } else { Vec::new() };
     *DOCK.lock().unwrap() = Some(Dock {
@@ -159,6 +160,7 @@ pub fn start(app: &AppHandle, dir: PathBuf, s: &DockSettings) {
         hidden: false,
         timer: Timer::idle(0),
     });
+    // Only the release check still shows the old ball ("--dock-test").
     if s.on {
         show(app);
     }
@@ -168,6 +170,9 @@ pub fn start(app: &AppHandle, dir: PathBuf, s: &DockSettings) {
 /// Settings changed (in the main window or by dragging the ball).
 pub fn set_settings(s: &DockSettings) {
     let Some(app) = app_handle() else { return };
+    // The ball on the screen's edge is gone for good (the island does all it did): what it
+    // kept (the shelf, your copies, the timer) stays, and the island shows it.
+    let s = &DockSettings { on: false, ..s.clone() };
     let Some((was_on, moved)) = with(|d| {
         let was_on = d.settings.on;
         let moved = d.settings.edge != s.edge || (d.settings.y - s.y).abs() > 1e-6;

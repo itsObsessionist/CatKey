@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.24.0",
+  "date": "2026-12-14",
+  "lines": [
+   "Press the Windows key (⌘ Space on a Mac): the paw switcher pops up beside the pointer. An app's key jumps to it, Space searches apps, settings, files and folders",
+   "Pick the switcher's key in App Switcher → Bring it up with a key",
+   "The parts button sits beside Awake on your profile, and Custom remembers your mix",
+   "Mac: the island rests as wide as the notch, and the Dock's wave keeps up and stays off the bar's ends",
+   "The old cat ball on the screen's edge is gone (the island does all it did)"
+  ]
+ },
+ {
   "version": "2.23.0",
   "date": "2026-12-13",
   "lines": [

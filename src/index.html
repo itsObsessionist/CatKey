@@ -30,7 +30,7 @@
     <nav class="side" id="side" aria-label="Main"></nav>
     <div class="scroll" id="scroll">
       <main>
-        <section class="hero">
+        <section class="hero" id="hero">
           <div class="cushion-wrap">
             <button class="cushion" id="cushion" aria-label="Pet the cat"></button>
             <button class="cat-switch" id="cat-switch" type="button" aria-label="Switch cat" title="Switch cat"></button>
@@ -39,16 +39,22 @@
             <div class="bubble" id="bubble" aria-live="polite"></div>
             <p class="sub" id="sub"></p>
             <div class="hero-row">
-              <button class="master" id="master" role="switch" aria-checked="true">
-                <span class="switch" aria-checked="true"><span class="knob"></span></span>
-                <span id="master-label">Awake</span>
-              </button>
+              <span class="master-group">
+                <button class="master" id="master" role="switch" aria-checked="true">
+                  <span class="switch" aria-checked="true"><span class="knob"></span></span>
+                  <span id="master-label">Awake</span>
+                </button>
+                <button class="parts-chip" id="parts-chip" type="button" aria-expanded="false" aria-controls="parts-drawer" title="Every part of Cat Key, on or off">
+                  <span class="pc-t">All parts on</span><span class="pc-n">0/0</span><svg class="pc-v" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </span>
               <span class="chip soft" id="chip-today"></span>
               <span class="chip line" id="chip-on"></span>
             </div>
             <button class="hero-profile" id="hero-profile" type="button" title="Your profile: rank, stats, your cat"></button>
           </div>
           <div class="cat-strip" id="cat-strip" role="radiogroup" aria-label="Your cat"></div>
+          <div class="parts-drawer" id="parts-drawer" hidden></div>
         </section>
 
         <div id="banners"></div>

@@ -444,7 +444,24 @@ const SPOTS = [
   ['left', 'Middle of the left edge'], ['right', 'Middle of the right edge'],
   ['bottom-left', 'Bottom-left corner'], ['bottom-right', 'Bottom-right corner'],
 ];
-const switcherNow = () => ({ on: false, spot: 'bottom-left,bottom-right', delayMs: 150, bow: true, peek: 'paw', ...(S.config.settings.switcher || {}) });
+const switcherNow = () => ({ on: false, spot: 'bottom-left,bottom-right', delayMs: 150, bow: true, peek: 'paw', summon: 'auto', ...(S.config.settings.switcher || {}) });
+// The paw switcher's own key: it comes up beside the pointer, toward the roomier side.
+const SUMMON_KEYS = {
+  windows: [['auto', 'The Windows key, on its own'], ['ctrl+space', 'Ctrl + Space'], ['alt+space', 'Alt + Space'], ['ctrl+alt+space', 'Ctrl + Alt + Space'], ['ctrl+shift+space', 'Ctrl + Shift + Space'], ['off', 'No key']],
+  mac: [['auto', '⌘ Space'], ['alt+space', '⌥ Space'], ['ctrl+space', '⌃ Space'], ['cmd+alt+space', '⌘ ⌥ Space'], ['ctrl+alt+space', '⌃ ⌥ Space'], ['off', 'No key']],
+};
+const summonOn = () => (switcherNow().summon || 'auto') !== 'off';
+const summonIsWin = () => PLAT() !== 'mac' && ['auto', 'win'].includes(switcherNow().summon || 'auto');
+function summonRow(mac) {
+  const cur = switcherNow().summon || 'auto';
+  const opts = SUMMON_KEYS[mac ? 'mac' : 'windows'];
+  const name = (opts.find(([v]) => v === cur) || opts[0])[1];
+  return settingRow('Bring it up with a key',
+    cur === 'off' ? 'No key brings it up: only the corners do.'
+      : `Press ${name.replace(', on its own', '')} and the switcher pops up right beside the pointer, on whichever side has more room. Press an app’s letter or number to jump to it (give an app its own key for good from its row), Space to search apps, settings, files and folders like a Start menu, or just move the pointer away to put it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? ' Combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.' : ''}`,
+    h('select', { class: 'keysel', 'aria-label': 'The switcher’s key', onchange: (e) => setSwitcher({ summon: e.target.value }).then(() => toast(e.target.value === 'off' ? 'No key for the switcher.' : `Press ${(opts.find(([v]) => v === e.target.value) || opts[0])[1].replace(', on its own', '')} to bring it up.`)) },
+      ...opts.map(([v, l]) => h('option', { value: v, selected: v === cur, text: l }))));
+}
 function setSwitcher(patch) {
   return commitSettings({ switcher: { ...switcherNow(), ...patch } }).then((r) => { if ('peek' in patch) applyLook(); return r; });
 }
@@ -697,7 +714,7 @@ function supHover(el, where) {
 
 const SLEEP_PARTS = [
   ['island', 'The Cat Island'], ['taskbar', 'The Cat Taskbar and Cat Start'], ['widgets', 'Widgets'], ['wallpaper', 'The live wallpaper'],
-  ['switcher', 'The app switcher'], ['paws', 'Paw prints and the cat pointer'], ['coach', 'Shortcut Coach tips'], ['dock', 'The cat ball'],
+  ['switcher', 'The app switcher'], ['paws', 'Paw prints and the cat pointer'], ['coach', 'Shortcut Coach tips'],
   ['keySounds', 'The cat keyboard'], ['ambience', 'Ambience (back on when it wakes)'],
 ];
 const sleepNow = () => ({ island: true, taskbar: true, widgets: true, wallpaper: true, switcher: true, paws: true, coach: true, dock: true, keySounds: true, ambience: true, ...(S.config.settings.sleep || {}) });
@@ -819,6 +836,7 @@ function renderHero() {
   master.setAttribute('aria-checked', String(on));
   master.querySelector('.switch').setAttribute('aria-checked', String(on));
   $('#master-label').textContent = on ? 'Awake' : 'Napping';
+  paintParts();
   $('#chip-today').innerHTML = `${icon('paw')}<b class="tick">${fmtCount(S.stats.today || 0)}</b> remaps today`;
   $('#chip-on').innerHTML = `${icon('keyboard')}${active} of ${rules().length} on`;
   $('#app').classList.toggle('napping', !on);
@@ -1763,6 +1781,7 @@ function wire() {
   $('#btn-new').onclick = () => openEditor(null);
   $('#btn-select').onclick = () => setSelecting(!SEL.on);
   $('#master').onclick = () => setMaster(!S.config.enabled);
+  $('#parts-chip').onclick = toggleDrawer;
   $('#cushion').onclick = () => {
     if (!S.config.enabled) {
       setMaster(true);
@@ -2854,6 +2873,7 @@ function renderSettings() {
           'Swipe left or right with three fingers and Cat Key’s row comes up; keep sliding to move along it, lift your fingers to switch. While this is on, Windows’ own three-finger swipe steps aside (up and down still show all windows and the desktop). Windows takes that change when you next sign in, so sign out and back in once; turning this off gives Windows its swipe back (again from your next sign-in).',
           switchEl(switcherNow().altTabSwipe !== false, 'Three-finger swipe on the trackpad', () => setSwitcher({ altTabSwipe: switcherNow().altTabSwipe === false })))),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
+        summonRow(mac),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
             : `Rest the pointer in a corner and ${cat()} shows your open windows right there, newest first. Click one to jump to it, middle-click to close it. Move away and it goes. It never takes the keyboard.`,
@@ -3038,6 +3058,8 @@ function islandSection() {
       switchEl(is.on, 'Show the Cat Island', () => setIsland({ on: !is.on }))),
     settingRow('Shape', 'Notch hangs from the top edge of the screen, with the ears and a tail dangling below it. Island floats just under the edge, ears up.',
       seg('Shape', is.style, [['notch', 'Notch'], ['island', 'Island']], (v) => setIsland({ style: v }))),
+    mac ? settingRow('Eyes and clock beside the notch', is.beside ? 'On: resting, the island reaches a little past each side of the notch to show the cat’s eyes and the time (only where the menu bar has room).' : 'Off: resting, the island is exactly as wide as the notch, so it never covers anything in the menu bar.',
+      switchEl(!!is.beside, 'Eyes and clock beside the notch', () => setIsland({ beside: !is.beside }))) : null,
     settingRow('Slim over full windows', 'When the window in front is maximized, the island shrinks to a thin strip so it never covers tabs or a title bar. Point at the strip and it opens.',
       switchEl(is.slim !== false, 'Slim over full windows', () => setIsland({ slim: is.slim === false }))),
     settingRow('Cat ears, paws and tail', `Big ears that flick now and then, ${cat()}’s front paws draped over the edge (they make biscuits while it purrs), and a tail that swishes.`,
@@ -3117,7 +3139,7 @@ function appDockSection() {
       switchEl(rep, 'In the taskbar’s place', () => setAppDock({ replace: !rep }))),
     rep ? settingRow('Hide it when the pointer’s away', d.autohide ? 'It slides away while your pointer isn’t on it; point at the edge of the screen and it comes back. Windows get the whole screen.' : 'Off: it’s always there (it still steps aside for a game or a full-screen video).',
       switchEl(!!d.autohide, 'Hide it when the pointer’s away', () => setAppDock({ autohide: !d.autohide }))) : null,
-    rep ? settingRow('The Windows key opens Cat Start', d.winKey !== false ? 'Press the Windows key on its own and Cat Start opens: your pinned apps, recent files, every app and search, under a cat’s eye. Shortcuts like Win + E still go to Windows.' : 'Off: the Windows key opens Windows’ own Start. The cat’s eye on the Cat Taskbar still opens Cat Start.',
+    rep ? settingRow('The Windows key opens Cat Start', summonIsWin() ? 'The Windows key brings up the paw switcher now (App Switcher → Bring it up with a key). Pick another key there and this one decides again. The cat’s eye on the Cat Taskbar always opens Cat Start.' : d.winKey !== false ? 'Press the Windows key on its own and Cat Start opens: your pinned apps, recent files, every app and search, under a cat’s eye. Shortcuts like Win + E still go to Windows.' : 'Off: the Windows key opens Windows’ own Start. The cat’s eye on the Cat Taskbar still opens Cat Start.',
       switchEl(d.winKey !== false, 'The Windows key opens Cat Start', () => setAppDock({ winKey: d.winKey === false }))) : null,
     rep ? settingRow('Windows key + a number', d.winNumbers !== false ? 'Win + 1 opens (or switches to) the first app on the Cat Taskbar, Win + 2 the second, and so on to Win + 0 for the tenth, like Windows’ own taskbar.' : 'Off: Win + a number goes to Windows.',
       switchEl(d.winNumbers !== false, 'Windows key + a number', () => setAppDock({ winNumbers: d.winNumbers === false }))) : null,
@@ -6420,63 +6442,126 @@ function takeAdjust() {
 const coachKey = () => JSON.stringify([coachTips().map((x) => [x.id, x.n]), S.config.settings.coachMuted, S.config.settings.coachPos, S.config.settings.coach]);
 
 // ------------------------------------------------------------------ Cat Key's parts
-// One switch for all of Cat Key on the profile page, and under it every part's own switch.
-// Each one is the very same setting as the switch on that part's own page (turning the island
-// off here turns it off there), so nothing is kept twice. When some are on and some off, the
-// main switch says Custom.
+// Right beside the Awake switch on the profile: one button for all of Cat Key (All on,
+// Custom, All off), and a drawer under it with every part's own switch. Each one is the very
+// same setting as the switch on that part's own page (turning the island off here turns it
+// off there), so nothing is kept twice. Some on and some off: Custom, and that mix is kept, so
+// All on or All off and then Custom brings it back.
 const PARTS = () => {
   const mac = PLAT() === 'mac';
-  const grp = (g, def = true) => ({ get: () => (S.config.settings[g]?.on ?? def) !== false, set: (v) => ({ [g]: { ...(S.config.settings[g] || {}), on: v } }) });
+  // Each part reads its setting, and writes it into a copy of the settings (two parts can
+  // share one group: the corner switcher and Alt+Tab).
+  const grp = (g, def = true) => ({ get: () => (S.config.settings[g]?.on ?? def) !== false, put: (st, v) => { st[g] = { ...(st[g] || {}), on: v }; } });
   return [
-    { id: 'shortcuts', label: 'Shortcut manager', note: 'Your shortcuts and key changes', get: () => !!S.config.enabled, master: true },
-    { id: 'island', label: 'The Cat Island', ...grp('island') },
-    { id: 'taskbar', label: mac ? 'The Cat Dock' : 'The Cat Taskbar and Cat Start', ...grp('appDock') },
-    { id: 'switcher', label: 'App switcher in the corners', ...grp('switcher') },
-    !mac && { id: 'alttab', label: 'Cat Key’s own Alt+Tab', get: () => S.config.settings.switcher?.altTab !== false, set: (v) => ({ switcher: { ...(S.config.settings.switcher || {}), altTab: v } }) },
-    { id: 'drift', label: 'Drift (windows as bubbles)', ...grp('drift') },
-    !mac && { id: 'widgets', label: 'Widgets on the desktop', ...grp('widgets') },
-    !mac && { id: 'wallpaper', label: 'The live wallpaper', ...grp('wallpaper') },
-    { id: 'ball', label: 'The cat ball on the screen edge', ...grp('dock') },
-    { id: 'paws', label: 'Paw prints and the cat pointer', ...grp('paws') },
-    { id: 'coach', label: 'Shortcut Coach tips', get: () => S.config.settings.coach !== false, set: (v) => ({ coach: v }) },
-    { id: 'sounds', label: 'Cat Key’s sounds', get: () => S.config.settings.sounds !== false, set: (v) => ({ sounds: v }) },
-    { id: 'keys', label: 'The cat keyboard (typing sounds)', note: 'All on leaves this as it is', get: () => !!S.config.settings.keySounds?.on, set: (v) => ({ keySounds: { ...(S.config.settings.keySounds || {}), on: v } }), own: true },
+    { id: 'shortcuts', label: 'Shortcut manager', note: 'Your shortcuts and key changes', icon: 'keyboard', get: () => !!S.config.enabled, master: true },
+    { id: 'island', label: 'The Cat Island', icon: 'island', ...grp('island') },
+    { id: 'taskbar', label: mac ? 'The Cat Dock' : 'The Cat Taskbar and Cat Start', icon: 'dockbar', ...grp('appDock') },
+    { id: 'switcher', label: 'The paw switcher in the corners', icon: 'paw', ...grp('switcher') },
+    !mac && { id: 'alttab', label: 'Cat Key’s own Alt+Tab', icon: 'layers', get: () => S.config.settings.switcher?.altTab !== false, put: (st, v) => { st.switcher = { ...(st.switcher || {}), altTab: v }; } },
+    { id: 'drift', label: 'Drift (windows as bubbles)', icon: 'drift', ...grp('drift') },
+    !mac && { id: 'widgets', label: 'Widgets on the desktop', icon: 'widgets', ...grp('widgets') },
+    !mac && { id: 'wallpaper', label: 'The live wallpaper', icon: 'image', ...grp('wallpaper') },
+    { id: 'paws', label: 'Paw prints and the cat pointer', icon: 'paw', ...grp('paws') },
+    { id: 'coach', label: 'Shortcut Coach tips', icon: 'sparkle', get: () => S.config.settings.coach !== false, put: (st, v) => { st.coach = v; } },
+    { id: 'sounds', label: 'Cat Key’s sounds', icon: 'sound', get: () => S.config.settings.sounds !== false, put: (st, v) => { st.sounds = v; } },
+    { id: 'keys', label: 'The cat keyboard (typing sounds)', note: 'All on and All off leave this as it is', icon: 'keyboard', get: () => !!S.config.settings.keySounds?.on, put: (st, v) => { st.keySounds = { ...(st.keySounds || {}), on: v }; }, own: true },
   ].filter(Boolean);
 };
-let PARTS_OPEN = (() => { try { return localStorage.getItem('catkey.parts.open') === '1'; } catch { return false; } })();
-async function setParts(list, on) {
-  const patch = {};
-  for (const p of list) if (!p.master) Object.assign(patch, p.set(on));
-  // (a group set twice, the switcher and Alt+Tab: the second keeps the first's change)
-  if (patch.switcher && list.some((p) => p.id === 'switcher') && list.some((p) => p.id === 'alttab')) patch.switcher = { ...(S.config.settings.switcher || {}), on, altTab: on };
-  // The shortcut manager off on its own: only the shortcuts stop. The cat's nap would also put
-  // everything ticked in Sleep's choices to sleep, so here each part keeps to its own switch.
-  if (!on && list.length === 1 && list[0].master) patch.sleep = Object.fromEntries(Object.keys(sleepNow()).map((k) => [k, false]));
-  if (Object.keys(patch).length) await commitSettings(patch);
-  if (list.some((p) => p.master) && !!S.config.enabled !== on) await setMaster(on);
-  if (S.view === 'warrior') renderWarrior();
-}
-function partsCard() {
+const PARTS_KEPT = 'catkey.parts.custom';
+const PARTS_UI = { open: (() => { try { return localStorage.getItem('catkey.parts.open') === '1'; } catch { return false; } })() };
+function partsNow() {
   const parts = PARTS();
   const counted = parts.filter((p) => !p.own);
   const ons = counted.filter((p) => p.get()).length;
-  const state = ons === counted.length ? 'on' : ons === 0 ? 'off' : 'custom';
-  const seg = h('div', { class: 'seg soft parts-seg', role: 'group', 'aria-label': 'All of Cat Key' },
-    h('button', { type: 'button', 'aria-pressed': String(state === 'on'), text: 'All on', onclick: () => setParts(counted, true) }),
-    h('button', { type: 'button', 'aria-pressed': String(state === 'custom'), text: 'Custom', title: 'Some parts on, some off: pick them below', onclick: () => { PARTS_OPEN = true; try { localStorage.setItem('catkey.parts.open', '1'); } catch { /* fine */ } renderWarrior(); } }),
-    h('button', { type: 'button', 'aria-pressed': String(state === 'off'), text: 'All off', onclick: () => setParts(counted, false) }));
-  const list = h('div', { class: 'parts-list', hidden: !PARTS_OPEN },
-    ...parts.map((p) => h('div', { class: `parts-row${p.get() ? '' : ' off'}` },
-      h('div', { class: 'txt' }, h('span', { class: 't1', text: p.label }), p.note ? h('span', { class: 't2', text: p.note }) : null),
-      switchEl(p.get(), `${p.get() ? 'Turn off' : 'Turn on'} ${p.label}`, () => setParts([p], !p.get())))));
-  const more = h('button', { class: 'link parts-more', type: 'button', 'aria-expanded': String(PARTS_OPEN), text: PARTS_OPEN ? 'Hide the parts' : `Each part (${ons} of ${counted.length} on)`,
-    onclick: () => { PARTS_OPEN = !PARTS_OPEN; try { localStorage.setItem('catkey.parts.open', PARTS_OPEN ? '1' : '0'); } catch { /* fine */ } renderWarrior(); } });
-  return h('section', { class: 'wr-card parts-card' },
-    h('div', { class: 'parts-head' },
-      h('div', { class: 'txt' }, h('h3', { text: `${cat()}’s parts` }),
-        h('p', { class: 'hint', text: state === 'custom' ? `Custom: ${ons} of ${counted.length} parts on. Each switch here is the same as the one on that part’s own page.` : state === 'on' ? 'Everything is on. Turn single parts off below, say to keep only the shortcut manager.' : 'Everything is off.' })),
-      seg),
-    more, list);
+  return { parts, counted, ons, state: ons === counted.length ? 'on' : ons === 0 ? 'off' : 'custom' };
+}
+const keptMix = () => { try { return JSON.parse(localStorage.getItem(PARTS_KEPT) || 'null'); } catch { return null; } };
+/** A mix of some on and some off is the one Custom brings back. */
+function keepMix() {
+  const { counted, state } = partsNow();
+  if (state !== 'custom') return;
+  try { localStorage.setItem(PARTS_KEPT, JSON.stringify(Object.fromEntries(counted.map((p) => [p.id, p.get()])))); } catch { /* fine */ }
+}
+/** Turn parts on or off: `want` is { id: on }. */
+async function setParts(want) {
+  const parts = PARTS();
+  const st = { ...S.config.settings };
+  const touched = new Set();
+  let master = null;
+  for (const p of parts) {
+    if (!(p.id in want)) continue;
+    const on = !!want[p.id];
+    if (p.master) { if (!!S.config.enabled !== on) master = on; continue; }
+    if (p.get() === on) continue;
+    const before = new Set(Object.keys(st).filter((k) => st[k] !== S.config.settings[k]));
+    p.put(st, on);
+    for (const k of Object.keys(st)) if (st[k] !== S.config.settings[k] && !before.has(k)) touched.add(k);
+    for (const k of before) touched.add(k);
+  }
+  // The shortcut manager off on its own: only the shortcuts stop. The cat's nap would also put
+  // everything ticked in Sleep's choices to sleep, so here each part keeps to its own switch.
+  if (master === false && Object.keys(want).length === 1) {
+    st.sleep = Object.fromEntries(Object.keys(sleepNow()).map((k) => [k, false]));
+    touched.add('sleep');
+  }
+  const patch = Object.fromEntries([...touched].map((k) => [k, st[k]]));
+  if (Object.keys(patch).length) await commitSettings(patch);
+  if (master !== null) await setMaster(master);
+  keepMix();
+  paintParts();
+}
+function partsTo(state) {
+  const { counted } = partsNow();
+  if (state === 'custom') {
+    const kept = keptMix();
+    PARTS_UI.open = true;
+    try { localStorage.setItem('catkey.parts.open', '1'); } catch { /* fine */ }
+    if (kept && counted.some((p) => p.id in kept && kept[p.id] !== p.get())) {
+      setParts(kept).then(() => toast('Your own mix is back.'));
+    } else paintParts();
+    return;
+  }
+  setParts(Object.fromEntries(counted.map((p) => [p.id, state === 'on'])));
+}
+function toggleDrawer() {
+  PARTS_UI.open = !PARTS_UI.open;
+  try { localStorage.setItem('catkey.parts.open', PARTS_UI.open ? '1' : '0'); } catch { /* fine */ }
+  paintParts();
+}
+/** The button beside Awake and its drawer, kept in step with the settings, changed in place. */
+function paintParts() {
+  const chip = $('#parts-chip');
+  const drawer = $('#parts-drawer');
+  if (!chip || !drawer) return;
+  const { parts, counted, ons, state } = partsNow();
+  chip.dataset.state = state;
+  chip.setAttribute('aria-expanded', String(PARTS_UI.open));
+  chip.querySelector('.pc-t').textContent = state === 'on' ? 'All parts on' : state === 'off' ? 'All parts off' : 'Custom';
+  chip.querySelector('.pc-n').textContent = `${ons}/${counted.length}`;
+  drawer.hidden = !PARTS_UI.open;
+  $('#hero')?.classList.toggle('parts-open', PARTS_UI.open);
+  if (!drawer.firstChild) {
+    drawer.append(
+      h('div', { class: 'pd-head' },
+        h('div', { class: 'pd-txt' }, h('b', { text: `Everything ${cat()} does` }), h('span', { class: 'pd-hint' })),
+        h('div', { class: 'seg soft pd-seg', role: 'group', 'aria-label': 'All of Cat Key' },
+          ...[['on', 'All on'], ['custom', 'Custom'], ['off', 'All off']].map(([v, t]) => h('button', { type: 'button', 'data-v': v, text: t, onclick: () => partsTo(v) })))),
+      h('div', { class: 'pd-grid' }, ...parts.map((p) => h('div', { class: 'pd-row', 'data-id': p.id },
+        h('span', { class: 'pd-ic', html: icon(p.icon) }),
+        h('span', { class: 'pd-tx' }, h('b', { text: p.label }), p.note ? h('small', { text: p.note }) : null),
+        switchEl(p.get(), p.label, () => { const cur = PARTS().find((x) => x.id === p.id); setParts({ [p.id]: !cur.get() }); })))));
+  }
+  drawer.querySelector('.pd-hint').textContent = state === 'custom'
+    ? `${ons} of ${counted.length} parts on. Your mix is kept: All on or All off, then Custom brings it back.`
+    : state === 'on' ? 'Everything is on. Turn off what you don’t need, say to keep only the shortcut manager.' : `Everything is off. ${cat()} is having a proper nap.`;
+  drawer.querySelectorAll('.pd-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state)));
+  for (const p of parts) {
+    const row = drawer.querySelector(`.pd-row[data-id="${p.id}"]`);
+    if (!row) continue;
+    const on = p.get();
+    row.classList.toggle('off', !on);
+    row.querySelector('.switch')?.setAttribute('aria-checked', String(on));
+  }
 }
 
 async function renderWarrior() {
@@ -6510,9 +6595,6 @@ async function renderWarrior() {
         h('button', { class: 'btn small', type: 'button', html: `${icon('link')}<span>Copy card code</span>`, onclick: copyCardCode }),
         h('button', { class: 'btn small', type: 'button', html: `${icon('up')}<span>Post to the leaderboard</span>`, onclick: postCard })))));
   W.minis.push(new Mascot(holder, { size: 168, look: myLook(), name: cat(), keyboard: true }));
-
-  // ---- every part of Cat Key, on or off, in one place
-  box.append(partsCard());
 
   // ---- everywhere in Cat Key, one click away
   const allSec = Object.fromEntries([...SECTIONS, ...SECTIONS_FOOT].map((sec) => [sec.id, sec]));

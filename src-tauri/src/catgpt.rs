@@ -1407,6 +1407,10 @@ fn pick_area() -> Result<Option<(i32, i32, i32, i32)>, String> {
     #[cfg(target_os = "macos")]
     crate::mac_switch::raise_prompt(std::process::id() as i32);
     let _ = w.emit("ck://area", WHEEL_SEQ.fetch_add(1, Ordering::SeqCst) + 1);
+    // A Mac shows a window's last picture when it comes back: give the page a moment to clear
+    // the last pick first (it showed for a moment, as if the whole screen were picked).
+    #[cfg(target_os = "macos")]
+    std::thread::sleep(Duration::from_millis(70));
     let _ = w.show();
     focus_hard(&w);
     let got = rx.recv_timeout(Duration::from_secs(120)).unwrap_or(None);
@@ -2056,7 +2060,7 @@ pub fn ci_test() {
         let _ = m.unminimize();
     }
     crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: false, ..Default::default() });
-    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false, alt_tab_swipe: true });
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false, alt_tab_swipe: true, summon: "auto".into() });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));
     ci_picture("bow");

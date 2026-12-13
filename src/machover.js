@@ -24,8 +24,17 @@ export function macHover() {
   const sheets = () => { for (const sh of document.styleSheets) { try { if (!sh.__hov) { sh.__hov = true; copyHoverRules(sh.cssRules, sh); } } catch { /* not ours */ } } };
   if (document.readyState === 'complete') sheets(); else addEventListener('load', sheets);
 
-  let real = -1e9;
-  for (const ev of ['pointermove', 'pointerdown', 'pointerover']) addEventListener(ev, (e) => { if (!e.__ck) real = performance.now(); }, true);
+  // The page hears the pointer by itself only while real moves keep coming, several a
+  // moment apart. A stray real event (the pointer coming in over a window that isn't in front
+  // gets one or two) used to hush Cat Key's feed for a while: the Dock's wave stood still and
+  // caught up in jumps.
+  const realAt = [];
+  addEventListener('pointermove', (e) => { if (!e.__ck) { realAt.push(performance.now()); if (realAt.length > 4) realAt.shift(); } }, true);
+  addEventListener('pointerdown', (e) => { if (!e.__ck) { realAt.push(performance.now(), performance.now()); while (realAt.length > 4) realAt.shift(); } }, true);
+  const hearsItself = () => {
+    const now = performance.now();
+    return realAt.length >= 3 && now - realAt[realAt.length - 1] < 120 && now - realAt[realAt.length - 3] < 250;
+  };
 
   let chain = [];
   let at = null;
@@ -43,7 +52,7 @@ export function macHover() {
   T.event.listen('ck://hover', (e) => {
     const p = e.payload;
     // The page hears the pointer itself right now: leave it to that.
-    if (performance.now() - real < 400) { if (!p) chain = []; return; }
+    if (hearsItself()) { if (!p) chain = []; return; }
     if (!p) { if (at) leaveAll(at[0], at[1]); at = null; return; }
     const [x, y] = p;
     at = p;

@@ -288,8 +288,17 @@ function drawSwell(els) {
   // How far it reaches down into the bar: well in on black; on glass only a hair, so the two
   // see-through layers don't overlap and darken.
   const dip = document.documentElement.classList.contains('glassy') ? 1 : 18;
-  const from = Math.max(0, Math.min(...hills.map((x) => x.c - x.w * 5.2)));
-  const to = Math.min(bar.clientWidth, Math.max(...hills.map((x) => x.c + x.w * 5.2)));
+  // The bar's two ends never rise: the wave fades out before its round corners (an icon at
+  // the very end lifted the corner itself, and the bar looked bent).
+  const W = bar.clientWidth;
+  const R = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 14;
+  const edge = Math.min(W / 4, R + 6);
+  const ramp = Math.min(W / 4, Math.max(36, hills[0].w * 1.6));
+  const from = Math.max(edge, Math.min(...hills.map((x) => x.c - x.w * 5.2)));
+  const to = Math.min(W - edge, Math.max(...hills.map((x) => x.c + x.w * 5.2)));
+  if (to - from < 8) { swellEl.classList.remove('on'); swellPath.setAttribute('d', ''); underKick(); return; }
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const taper = (x) => ease((x - edge) / ramp) * ease((W - edge - x) / ramp);
   // The edge is ONE wave, however many icons have grown: the hills' outline, with every dip
   // between two of them filled in (it only ever climbs to its top and comes down again),
   // then smoothed, so neighbouring icons never make a second bump or a step.
@@ -317,7 +326,7 @@ function drawSwell(els) {
     sm = out;
   }
   const gain = high / (Math.max(...sm) || 1);
-  const pts = sm.map((y, i) => `${(i * 3).toFixed(1)},${(top - Math.min(high, y * gain)).toFixed(1)}`);
+  const pts = sm.map((y, i) => `${(i * 3).toFixed(1)},${(top - Math.min(high, y * gain) * taper(from + i * 3)).toFixed(1)}`);
   swellEl.style.left = `${from}px`;
   swellEl.style.width = `${Math.max(1, to - from)}px`;
   swellEl.style.top = `${-top + 1}px`;

@@ -433,6 +433,14 @@ fn handle(kind: u32, event: CGEventRef) -> bool {
     }
     let logging = diag_on();
 
+    // The paw switcher's own key (⌘ Space, say): it comes up beside the pointer, and the key
+    // goes no further (not even to Spotlight).
+    if !from_program && modifier.is_none() && crate::switcher::summon_key(vk, down, || ctx.phys) {
+        if logging {
+            diag_line(format!("{}{}  → the paw switcher's own key", key_name(vk), if down { "↓" } else { "↑" }));
+        }
+        return true;
+    }
     // The app switcher open under the pointer: a number key goes to its app.
     if !from_program && modifier.is_none() && crate::switcher::number_key(vk, down, ctx.phys != 0) {
         return true;

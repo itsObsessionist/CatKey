@@ -241,6 +241,15 @@ pub struct SwitcherSettings {
     /// steps aside meanwhile).
     #[serde(default = "yes")]
     pub alt_tab_swipe: bool,
+    /// The key that brings the switcher up beside the pointer: "auto" (the Windows key on its
+    /// own on Windows, ⌘ Space on a Mac), "win", a combo like "ctrl+space" or "cmd+space",
+    /// or "off". It works whether or not the corners do.
+    #[serde(default = "default_summon")]
+    pub summon: String,
+}
+
+fn default_summon() -> String {
+    "auto".into()
 }
 
 fn default_peek() -> String {
@@ -257,7 +266,7 @@ fn default_switch_delay() -> u32 {
 
 impl Default for SwitcherSettings {
     fn default() -> Self {
-        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false, alt_tab_swipe: true }
+        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek(), alt_tab: true, alt_tab_peek: true, alt_tab_glass: false, alt_tab_swipe: true, summon: default_summon() }
     }
 }
 
@@ -662,6 +671,10 @@ pub struct IslandSettings {
     /// Your notifications: a list on the island, and new ones pop up on it.
     #[serde(default = "yes")]
     pub notices: bool,
+    /// Mac: while it rests, the eyes and the clock beside the notch, over the menu bar. Off
+    /// (the usual): it rests exactly as wide as the notch.
+    #[serde(default)]
+    pub beside: bool,
 }
 
 fn island_style() -> String {
@@ -673,7 +686,7 @@ fn island_first() -> String {
 
 impl Default for IslandSettings {
     fn default() -> Self {
-        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first(), volume: true, notices: true }
+        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first(), volume: true, notices: true, beside: false }
     }
 }
 

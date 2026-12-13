@@ -209,6 +209,153 @@ pub fn fit_to_room(f: (f64, f64, f64, f64), screen: (f64, f64, f64, f64), top: f
     (fitted.2 >= 160.0 && fitted.3 >= 120.0).then_some(fitted)
 }
 
+/// Where the panel goes when its key brings it up beside the pointer: on whichever side of
+/// the pointer has more room, across and up or down, so it opens toward the open part of the
+/// screen (pointer near the bottom right: up and to the left). Each way is tried in turn,
+/// roomiest first; the first that fits whole wins, else the one that shows the most of it,
+/// pushed inside the work area. Returns the panel and the corner it grows out of ("top-left":
+/// its top left corner is at the pointer).
+pub fn near_rect(work: Rect, px: f64, py: f64, w: f64, h: f64, gap: f64) -> (Rect, &'static str) {
+    let room_r = work.right() - px;
+    let room_l = px - work.x;
+    let room_d = work.bottom() - py;
+    let room_u = py - work.y;
+    let right_first = room_r >= room_l;
+    let down_first = room_d >= room_u;
+    let xs = if right_first { [true, false] } else { [false, true] };
+    let ys = if down_first { [true, false] } else { [false, true] };
+    let mut best: Option<(f64, Rect, &'static str)> = None;
+    for &down in &ys {
+        for &right in &xs {
+            let at = corner_name(down, right);
+            let raw = place_raw(px, py, w, h, gap, down, right);
+            let seen = overlap(raw, work);
+            let whole = seen >= w * h - 0.5;
+            if whole {
+                return (raw, at);
+            }
+            if best.is_none_or(|b| seen > b.0 + 0.5) {
+                best = Some((seen, raw, at));
+            }
+        }
+    }
+    let (_, _, at) = best.unwrap_or((0.0, Rect::new(px, py, w, h), "top-left"));
+    (near_place(at, work, px, py, w, h, gap), at)
+}
+
+/// The panel at the pointer with its `at` corner there (see `near_rect`), pushed inside
+/// the work area if it doesn't fit.
+pub fn near_place(at: &str, work: Rect, px: f64, py: f64, w: f64, h: f64, gap: f64) -> Rect {
+    let w = w.min(work.w - 2.0 * gap).max(1.0);
+    let h = h.min(work.h - 2.0 * gap).max(1.0);
+    let down = !at.starts_with("bottom");
+    let right = !at.ends_with("right");
+    let r = place_raw(px, py, w, h, gap, down, right);
+    let min_x = work.x + gap;
+    let max_x = (work.right() - w - gap).max(min_x);
+    let min_y = work.y + gap;
+    let max_y = (work.bottom() - h - gap).max(min_y);
+    Rect { x: r.x.clamp(min_x, max_x), y: r.y.clamp(min_y, max_y), w, h }
+}
+
+fn corner_name(down: bool, right: bool) -> &'static str {
+    match (down, right) {
+        (true, true) => "top-left",
+        (true, false) => "top-right",
+        (false, true) => "bottom-left",
+        (false, false) => "bottom-right",
+    }
+}
+
+fn place_raw(px: f64, py: f64, w: f64, h: f64, gap: f64, down: bool, right: bool) -> Rect {
+    let x = if right { px + gap } else { px - gap - w };
+    let y = if down { py + gap } else { py - gap - h };
+    Rect { x, y, w, h }
+}
+
+fn overlap(a: Rect, b: Rect) -> f64 {
+    let w = (a.right().min(b.right()) - a.x.max(b.x)).max(0.0);
+    let h = (a.bottom().min(b.bottom()) - a.y.max(b.y)).max(0.0);
+    w * h
+}
+
+/// The key that brings the switcher up beside the pointer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Summon {
+    Off,
+    /// The Windows key pressed and let go on its own.
+    LoneWin,
+    /// A key with exactly these modifiers held (`FAMILY_*` bits) and no others.
+    Combo { mods: u8, vk: u8 },
+}
+
+pub const FAMILY_CTRL: u8 = 1;
+pub const FAMILY_SHIFT: u8 = 2;
+pub const FAMILY_ALT: u8 = 4;
+/// The Windows key, or ⌘ on a Mac.
+pub const FAMILY_META: u8 = 8;
+
+/// The modifiers held (left and right bits, as the keyboard hooks keep them: Ctrl, Ctrl,
+/// Shift, Shift, Alt, Alt, Win/⌘, Win/⌘) as families: left or right doesn't matter.
+pub fn families(held: u8) -> u8 {
+    let mut f = 0;
+    if held & 0b0000_0011 != 0 {
+        f |= FAMILY_CTRL;
+    }
+    if held & 0b0000_1100 != 0 {
+        f |= FAMILY_SHIFT;
+    }
+    if held & 0b0011_0000 != 0 {
+        f |= FAMILY_ALT;
+    }
+    if held & 0b1100_0000 != 0 {
+        f |= FAMILY_META;
+    }
+    f
+}
+
+/// The setting ("auto", "off", "win", "ctrl+space", "cmd+alt+space"…) as a key. "auto" is
+/// the Windows key on Windows and ⌘ Space on a Mac. Names: ctrl/control, shift,
+/// alt/option/opt, win/cmd/command/meta; keys: space, a–z, 0–9, f1–f12.
+pub fn summon_of(setting: &str, mac: bool) -> Summon {
+    let s = setting.trim().to_ascii_lowercase();
+    match s.as_str() {
+        "off" | "none" | "" => return Summon::Off,
+        "auto" => return if mac { Summon::Combo { mods: FAMILY_META, vk: 0x20 } } else { Summon::LoneWin },
+        "win" | "windows" => return if mac { Summon::Off } else { Summon::LoneWin },
+        _ => {}
+    }
+    let parts: Vec<&str> = s.split('+').map(str::trim).filter(|p| !p.is_empty()).collect();
+    let Some((key, mods)) = parts.split_last() else { return Summon::Off };
+    let mut m = 0u8;
+    for p in mods {
+        m |= match *p {
+            "ctrl" | "control" => FAMILY_CTRL,
+            "shift" => FAMILY_SHIFT,
+            "alt" | "option" | "opt" => FAMILY_ALT,
+            "win" | "cmd" | "command" | "meta" => FAMILY_META,
+            _ => return Summon::Off,
+        };
+    }
+    let vk = match *key {
+        "space" => 0x20,
+        k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => k.as_bytes()[0].to_ascii_uppercase(),
+        k if k.starts_with('f') => match k[1..].parse::<u8>() {
+            Ok(n @ 1..=12) => 0x6F + n,
+            _ => return Summon::Off,
+        },
+        _ => return Summon::Off,
+    };
+    // A plain letter with no modifier would take that letter away from typing.
+    if m == 0 && vk != 0x20 && !(0x70..=0x7B).contains(&vk) {
+        return Summon::Off;
+    }
+    if m == 0 && vk == 0x20 {
+        return Summon::Off;
+    }
+    Summon::Combo { mods: m, vk }
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -366,5 +513,60 @@ mod tests {
         assert_eq!(short_title("Untitled | Figma", "Figma"), "Untitled");
         assert_eq!(short_title("Report.docx", "Word"), "Report.docx");
         assert_eq!(short_title("  spaced  ", ""), "spaced");
+    }
+
+    #[test]
+    fn near_opens_toward_the_room() {
+        let work = Rect::new(0.0, 0.0, 1920.0, 1040.0);
+        // Top left of the screen: down and to the right.
+        let (r, at) = near_rect(work, 200.0, 150.0, 344.0, 500.0, 10.0);
+        assert_eq!(at, "top-left");
+        assert_eq!((r.x, r.y), (210.0, 160.0));
+        // Bottom right: up and to the left.
+        let (r, at) = near_rect(work, 1700.0, 900.0, 344.0, 500.0, 10.0);
+        assert_eq!(at, "bottom-right");
+        assert_eq!((r.right(), r.bottom()), (1690.0, 890.0));
+        // Right of the middle, near the top: down and to the left.
+        let (_, at) = near_rect(work, 1200.0, 100.0, 344.0, 500.0, 10.0);
+        assert_eq!(at, "top-right");
+        // Below the middle: up (the roomier way), and it fits whole there.
+        let (r, at) = near_rect(work, 1000.0, 560.0, 344.0, 520.0, 10.0);
+        assert_eq!(at, "bottom-right");
+        assert_eq!(r.y, 30.0);
+        // Only a little more room above than below, but not enough for all of it: below.
+        let (r, at) = near_rect(work, 1000.0, 530.0, 344.0, 520.0, 10.0);
+        assert!(at.starts_with("bottom"), "{at}");
+        assert!(r.y >= 0.0);
+        let (r, at) = near_rect(work, 300.0, 540.0, 344.0, 600.0, 10.0);
+        assert!(r.y >= 0.0 && r.bottom() <= 1040.0, "{r:?} {at}");
+    }
+
+    #[test]
+    fn near_squeezes_in_when_nothing_fits() {
+        let work = Rect::new(0.0, 0.0, 800.0, 600.0);
+        let (r, _) = near_rect(work, 400.0, 300.0, 344.0, 580.0, 10.0);
+        assert!(r.x >= 10.0 && r.right() <= 790.0 && r.y >= 10.0 && r.bottom() <= 590.0, "{r:?}");
+        // On a second screen to the left (negative x).
+        let work = Rect::new(-1920.0, 0.0, 1920.0, 1080.0);
+        let (r, at) = near_rect(work, -50.0, 1000.0, 344.0, 400.0, 10.0);
+        assert_eq!(at, "bottom-right");
+        assert!(r.x >= -1910.0 && r.right() <= -10.0);
+    }
+
+    #[test]
+    fn summon_keys() {
+        assert_eq!(summon_of("auto", false), Summon::LoneWin);
+        assert_eq!(summon_of("auto", true), Summon::Combo { mods: FAMILY_META, vk: 0x20 });
+        assert_eq!(summon_of("win", true), Summon::Off);
+        assert_eq!(summon_of("off", false), Summon::Off);
+        assert_eq!(summon_of("Ctrl+Space", false), Summon::Combo { mods: FAMILY_CTRL, vk: 0x20 });
+        assert_eq!(summon_of("cmd+option+space", true), Summon::Combo { mods: FAMILY_META | FAMILY_ALT, vk: 0x20 });
+        assert_eq!(summon_of("ctrl+alt+k", false), Summon::Combo { mods: FAMILY_CTRL | FAMILY_ALT, vk: b'K' });
+        assert_eq!(summon_of("f9", false), Summon::Combo { mods: 0, vk: 0x78 });
+        assert_eq!(summon_of("k", false), Summon::Off);
+        assert_eq!(summon_of("space", false), Summon::Off);
+        assert_eq!(summon_of("hyper+space", false), Summon::Off);
+        assert_eq!(families(0b0100_0000), FAMILY_META);
+        assert_eq!(families(0b0001_0010), FAMILY_CTRL | FAMILY_ALT);
     }
 }

@@ -26,7 +26,11 @@ function answer(rect) {
   from = null;
   box.hidden = true;
   document.body.classList.remove('drag');
-  requestAnimationFrame(() => requestAnimationFrame(() => invoke('area_done', { rect }).catch(() => {})));
+  // (A Mac can hold back a window's frames: the answer never waits more than a moment.)
+  let sent = false;
+  const send = () => { if (!sent) { sent = true; invoke('area_done', { rect }).catch(() => {}); } };
+  requestAnimationFrame(() => requestAnimationFrame(send));
+  setTimeout(send, 90);
 }
 function rectTo(e) {
   const x = Math.min(from.x, e.clientX), y = Math.min(from.y, e.clientY);
@@ -60,7 +64,16 @@ addEventListener('pointerdown', (e) => {
   box.hidden = false;
   paint({ x: from.x, y: from.y, w: 0, h: 0 });
 });
-addEventListener('pointermove', (e) => { if (from) paint(rectTo(e)); });
+addEventListener('pointermove', (e) => {
+  if (!from) return;
+  // The button came up somewhere the page didn't hear it (a Mac can send the release to the
+  // app that was in front): that's where the drag ended. Without this the box kept following
+  // the pointer, and the next click took a strange area.
+  if (e.buttons === 0 && e.pointerType === 'mouse') { const r = rectTo(e); if (r.w < 6 || r.h < 6) reset(); else answer(r); return; }
+  paint(rectTo(e));
+});
+// The window lost the keyboard part way through a drag: take what was dragged, or start over.
+addEventListener('blur', () => { if (from && box.style.width && parseFloat(box.style.width) >= 6 && parseFloat(box.style.height) >= 6) answer({ x: parseFloat(box.style.left), y: parseFloat(box.style.top), w: parseFloat(box.style.width), h: parseFloat(box.style.height) }); else if (from) reset(); });
 addEventListener('pointerup', (e) => {
   if (!from) return;
   const r = rectTo(e);
@@ -71,4 +84,10 @@ addEventListener('pointerup', (e) => {
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); answer(null); } });
 // Each time Cat Key shows it again: a fresh start.
-T?.event.listen('ck://area', () => { reset(); window.focus(); });
+T?.event.listen('ck://area', () => {
+  reset();
+  // Nothing of the last pick may show: the shades go back to nothing too.
+  for (const sh of shades) place(sh, 0, 0, 0, 0);
+  Object.assign(box.style, { left: '0px', top: '0px', width: '0px', height: '0px' });
+  window.focus();
+});

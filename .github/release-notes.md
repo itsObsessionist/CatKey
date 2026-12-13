@@ -1,6 +1,26 @@
-## Cat Key 2.23.0: every part on or off from your profile
+## Cat Key 2.24.0: the paw switcher on a key
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**New**
+- **Press the Windows key (⌘ Space on a Mac) and the paw switcher pops up right beside the pointer**, on whichever side has more room, growing out of the pointer like the paws do. Press an app's letter or number and you're there, and it's gone. Give an app its own key for good from its row and that key stays locked to it. Move the pointer away, click somewhere else or press Esc and it goes.
+- **Space searches, like a Start menu**: your open windows, then apps, settings, files and folders. A letter no app has starts a search too. Arrows and Enter open what you found.
+- **Pick its key** in App Switcher → Bring it up with a key: the Windows key, Ctrl + Space, Alt + Space and more (⌘ Space, ⌥ Space, ⌃ Space on a Mac), or no key. Win + E and other combos still go to Windows, and the cat's eye on the Cat Taskbar still opens Cat Start.
+- **The parts button sits right beside Awake** on your profile and glows: All parts on, Custom or All parts off, with how many are on. Click it and a drawer opens with every part's switch.
+
+**Better**
+- **Custom remembers your mix**: go All on or All off, then Custom, and your own mix comes back.
+- **Flipping a part's switch no longer makes the page jump.**
+- **Mac: the Cat Island rests exactly as wide as the notch**, so it never covers the menu bar. Want the eyes and clock beside it back? Cat Island → Eyes and clock beside the notch.
+
+**Fixed**
+- **The Cat Taskbar's wave no longer lifts the bar's ends** (it bent the corners on the Mac).
+- **Mac: the Cat Dock's wave keeps up with the pointer** instead of stalling and catching up in jumps.
+- **Mac: picking an area to record no longer sticks to the last area** or shows the whole screen picked for a moment.
+
+**Gone**
+- **The old cat ball on the screen's edge.** The island does everything it did: your shelf, your copies and the timer are all still there.
+### Also in 2.23.0: every part on or off from your profile
 
 **New**
 - **Your profile has one switch for all of Cat Key.** All on, All off, or Custom. Open "Each part" under it and turn single parts on or off: the shortcut manager, the island, the taskbar, the switcher, Alt+Tab, Drift, widgets, the wallpaper, the cat ball, paw prints, the coach and the sounds. Each switch is the same one as on that part's own page, so they always agree. When some parts are on and some off, it says Custom.

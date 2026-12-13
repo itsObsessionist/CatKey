@@ -61,6 +61,10 @@ const MAX_H: f64 = 580.0;
 const GAP: f64 = 10.0;
 /// How far the pointer may wander off the panel before it goes.
 const SLACK: f64 = 30.0;
+/// Beside the pointer: this far from it.
+const NEAR_GAP: f64 = 14.0;
+/// Beside the pointer: moved this far from where it was (and not onto the panel), it goes.
+const NEAR_MOVE: f64 = 56.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum How {
@@ -70,6 +74,9 @@ pub enum How {
     Keys,
     /// "Try it" in the settings: shown at the spot until the pointer has had a look.
     Try,
+    /// Its own key (the Windows key, ⌘ Space…): beside the pointer, with the keyboard. An app's
+    /// key opens it, Space searches, and moving the pointer away puts it away.
+    Near,
 }
 
 impl How {
@@ -78,6 +85,7 @@ impl How {
             How::Spot => "spot",
             How::Keys => "keys",
             How::Try => "try",
+            How::Near => "near",
         }
     }
 }
@@ -119,6 +127,63 @@ static BUILDING: AtomicBool = AtomicBool::new(false);
 static OPENING: AtomicBool = AtomicBool::new(false);
 
 const PLATFORM: &str = if cfg!(target_os = "macos") { "mac" } else { "windows" };
+
+/// The key that brings it up beside the pointer, and the key it swallowed going down (its
+/// way up, and its repeats, are swallowed too).
+static SUMMON: Mutex<geo::Summon> = Mutex::new(geo::Summon::Off);
+static SUMMON_DOWN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn set_summon(s: &SwitcherSettings) {
+    let k = geo::summon_of(&s.summon, cfg!(target_os = "macos"));
+    if let Ok(mut g) = SUMMON.lock() {
+        if *g != k {
+            crate::log(&format!("switch: its own key is now {:?} ({})", k, s.summon));
+        }
+        *g = k;
+    }
+    #[cfg(windows)]
+    crate::hook::WIN_PAW.store(k == geo::Summon::LoneWin, Ordering::SeqCst);
+}
+
+/// From the keyboard hooks: is this key the switcher's own (see `set_summon`)? `held`: the
+/// modifiers held (the hooks' left/right bits). Swallowed when it is.
+pub fn summon_key(vk: u8, down: bool, held: impl FnOnce() -> u8) -> bool {
+    let want = SUMMON.lock().map(|g| *g).unwrap_or(geo::Summon::Off);
+    let geo::Summon::Combo { mods, vk: key } = want else { return false };
+    if vk != key {
+        return false;
+    }
+    if !down {
+        return SUMMON_DOWN.swap(0, Ordering::SeqCst) == vk;
+    }
+    if SUMMON_DOWN.load(Ordering::SeqCst) == vk {
+        return true; // held down: its repeats
+    }
+    if geo::families(held()) != mods {
+        return false;
+    }
+    SUMMON_DOWN.store(vk, Ordering::SeqCst);
+    summon();
+    true
+}
+
+/// The Windows key on its own (from the keyboard hook), when that's the switcher's key.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn from_win_key() {
+    summon();
+}
+
+/// Its own key: up beside the pointer, or away again if it's out.
+fn summon() {
+    let Some(app) = app_handle() else { return };
+    std::thread::spawn(move || {
+        if with(|s| s.open).unwrap_or(false) {
+            hide_panel();
+            return;
+        }
+        open(&app, How::Near);
+    });
+}
 
 fn app_handle() -> Option<AppHandle> {
     APP.lock().ok()?.clone()
@@ -176,7 +241,9 @@ fn icon_key(it: &SwitchItem) -> String {
 
 /// The panel's height in points: a row per window, and the search box when it has the keys.
 fn height_for(rows: usize, how: How) -> f64 {
-    let search = if how == How::Keys { SEARCH } else { 0.0 };
+    let search = if matches!(how, How::Keys | How::Near) { SEARCH } else { 0.0 };
+    // Beside the pointer it has room for what a search finds, however few windows are open.
+    let rows = if how == How::Near { rows.max(7) } else { rows };
     geo::panel_height(rows, HEAD + search, ROW, FOOT, MAX_H)
 }
 
@@ -195,7 +262,8 @@ pub fn start(app: &AppHandle, s: &SwitcherSettings) {
         opened: Instant::now(),
         visited: false,
     });
-    if s.on {
+    set_summon(s);
+    if s.on || geo::summon_of(&s.summon, cfg!(target_os = "macos")) != geo::Summon::Off {
         prepare(app);
     }
     place_bow_later();
@@ -214,6 +282,7 @@ pub fn set_settings(s: &SwitcherSettings) {
         s.on && !was
     })
     .unwrap_or(false);
+    set_summon(s);
     if turned_on {
         if let Some(app) = app_handle() {
             prepare(&app);
@@ -276,7 +345,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         if let tauri::WindowEvent::Focused(false) = e {
             std::thread::spawn(|| {
                 std::thread::sleep(Duration::from_millis(150));
-                let keys = with(|s| s.open && s.how == How::Keys).unwrap_or(false);
+                let keys = with(|s| s.open && matches!(s.how, How::Keys | How::Near)).unwrap_or(false);
                 let focused = app_handle()
                     .and_then(|a| a.get_webview_window("switch"))
                     .and_then(|w| w.is_focused().ok())
@@ -395,6 +464,7 @@ fn open_inner(app: &AppHandle, how: How) {
     // It grows out of the spot the pointer rested in (with several, the one it was in).
     let hit = HIT.lock().ok().and_then(|h| h.clone()).filter(|h| spots.contains(&h.as_str()));
     let at = match (how, spots.first()) {
+        (How::Near, _) => String::new(),
         (How::Keys, _) | (_, None) => "center".to_string(),
         (How::Spot, Some(first)) => hit.unwrap_or_else(|| first.to_string()),
         (_, Some(first)) => first.to_string(),
@@ -403,7 +473,12 @@ fn open_inner(app: &AppHandle, how: How) {
     let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
-    let rect = geo::panel_rect(&at, work, px, py, W * k, h, GAP * k);
+    let (rect, at) = if how == How::Near {
+        let (r, corner) = geo::near_rect(work, px, py, W * k, h, NEAR_GAP * k);
+        (r, corner.to_string())
+    } else {
+        (geo::panel_rect(&at, work, px, py, W * k, h, GAP * k), at)
+    };
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let (icons, missing) = known_icons(&items);
     let payload = Payload { gen, how: how.name(), at: at.clone(), items, icons, platform: PLATFORM };
@@ -433,9 +508,12 @@ fn open_inner(app: &AppHandle, how: How) {
     if !with(|s| s.open).unwrap_or(false) || GEN.load(Ordering::SeqCst) != gen {
         return;
     }
-    show(&w, how == How::Keys);
+    show(&w, matches!(how, How::Keys | How::Near));
     // Open under the pointer (not with the keyboard): the number keys go to it.
-    NUMBERS.store(how != How::Keys, Ordering::SeqCst);
+    NUMBERS.store(!matches!(how, How::Keys | How::Near), Ordering::SeqCst);
+    if how == How::Near {
+        crate::log(&format!("switch: up beside the pointer ({at})"));
+    }
     if !missing.is_empty() {
         fetch_icons(missing);
     }
@@ -453,7 +531,7 @@ fn refresh() {
     let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
-    let rect = geo::panel_rect(&at, work, px, py, W * k, h, GAP * k);
+    let rect = if how == How::Near { geo::near_place(&at, work, px, py, W * k, h, NEAR_GAP * k) } else { geo::panel_rect(&at, work, px, py, W * k, h, GAP * k) };
     let (icons, missing) = known_icons(&items);
     let gen = GEN.load(Ordering::SeqCst);
     let payload = Payload { gen, how: how.name(), at, items, icons, platform: PLATFORM };
@@ -675,8 +753,8 @@ fn watch() {
     let mut away: Option<Instant> = None;
     let t0 = Instant::now();
     loop {
-        let Some((s, is_open, how, panel, opened, visited)) =
-            with(|st| (st.settings.clone(), st.open, st.how, st.panel, st.opened, st.visited))
+        let Some((s, is_open, how, panel, opened, visited, anchor)) =
+            with(|st| (st.settings.clone(), st.open, st.how, st.panel, st.opened, st.visited, st.anchor))
         else {
             std::thread::sleep(Duration::from_millis(500));
             continue;
@@ -716,6 +794,22 @@ fn watch() {
                 dwell.spend();
             }
             if how == How::Keys {
+                continue;
+            }
+            // Brought up by its key beside the pointer: the pointer moving off somewhere else
+            // (not onto the panel) puts it away.
+            if how == How::Near {
+                let moved = ((px - anchor.0).powi(2) + (py - anchor.1).powi(2)).sqrt() > NEAR_MOVE * k;
+                let on_it = panel.grow(SLACK * k).contains(px, py);
+                if on_it && !visited {
+                    with(|st| st.visited = true);
+                }
+                if !moved || on_it || opened.elapsed() < Duration::from_millis(250) {
+                    away = None;
+                } else if away.get_or_insert_with(Instant::now).elapsed() >= Duration::from_millis(120) {
+                    away = None;
+                    hide_panel();
+                }
                 continue;
             }
             let over = panel.grow(SLACK * k).contains(px, py);

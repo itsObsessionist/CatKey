@@ -916,6 +916,9 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
 /// The Cat Taskbar's Start: the Windows key pressed and let go on its own opens Cat Start
 /// instead of Windows' Start (a combo like Win+E still goes to Windows).
 pub static WIN_START: AtomicBool = AtomicBool::new(false);
+/// The Windows key on its own brings the paw switcher up beside the pointer (it comes before
+/// Cat Start: the cat's eye on the taskbar still opens that).
+pub static WIN_PAW: AtomicBool = AtomicBool::new(false);
 /// The Cat Taskbar's Windows key + 1, 2 … 0: its apps in order (Windows' own taskbar is
 /// hidden, so its Win+number would open what's pinned there instead).
 pub static WIN_NUMBERS: AtomicBool = AtomicBool::new(false);
@@ -970,6 +973,30 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                     return true;
                 }
             }
+        }
+        // The paw switcher's own key (Ctrl+Space, say): it comes up beside the pointer.
+        if !really_injected && crate::switcher::summon_key(ev.vk, ev.down, || {
+            use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+            let mut bits = 0u8;
+            for (i, vk) in [0xA2, 0xA3, 0xA0, 0xA1, 0xA4, 0xA5, 0x5B, 0x5C].into_iter().enumerate() {
+                if GetAsyncKeyState(vk) as u16 & 0x8000 != 0 {
+                    bits |= 1 << i;
+                }
+            }
+            bits
+        }) {
+            // Alt or the Windows key held: Windows saw it go down and, with this key gone, would
+            // take its release as on its own (the menu bar, or Start). The unassigned key first.
+            if ev.down {
+                use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+                if [0xA4, 0xA5, 0x5B, 0x5C].iter().any(|&vk| GetAsyncKeyState(vk) as u16 & 0x8000 != 0) {
+                    crate::win::tap_key(DUMMY_VK as u16, false);
+                }
+            }
+            if logging {
+                diag_line(format!("{}{}  from keyboard  → the paw switcher's own key", key_name(ev.vk), if ev.down { "↓" } else { "↑" }));
+            }
+            return true;
         }
         // The app switcher open under the pointer: a number key goes to its app.
         if !really_injected && crate::switcher::keys_busy() {
@@ -1046,19 +1073,24 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                         // from now on Windows never sees it as a key pressed on its own, so
                         // its Start can't open even if the release below slips past us (a
                         // slow moment, another program's hook). Combos like Win+E still work.
-                        if (WIN_START.load(Ordering::SeqCst) || WIN_NUMBERS.load(Ordering::SeqCst)) && !swallow {
+                        if (WIN_START.load(Ordering::SeqCst) || WIN_PAW.load(Ordering::SeqCst) || WIN_NUMBERS.load(Ordering::SeqCst)) && !swallow {
                             lone_win.push(Out::Dummy);
                         }
                     }
                 } else {
                     WIN_HELD.store(false, Ordering::SeqCst);
                     let ate = WIN_ATE.swap(false, Ordering::SeqCst);
-                    if WIN_ALONE.swap(false, Ordering::SeqCst) && WIN_START.load(Ordering::SeqCst) && !swallow {
+                    let paw = WIN_PAW.load(Ordering::SeqCst);
+                    if WIN_ALONE.swap(false, Ordering::SeqCst) && (paw || WIN_START.load(Ordering::SeqCst)) && !swallow {
                         swallow = true;
                         lone_win.push(Out::Dummy);
                         lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
                         LONE_WIN_AT.store(GetTickCount().max(1), Ordering::SeqCst);
-                        crate::catstart::from_win_key();
+                        if paw {
+                            crate::switcher::from_win_key();
+                        } else {
+                            crate::catstart::from_win_key();
+                        }
                     } else if ate && !swallow {
                         // Only our Win+number went with it: no Start either.
                         swallow = true;

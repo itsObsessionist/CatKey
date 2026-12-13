@@ -39,7 +39,9 @@ const colorFor = (s) => {
   return PALETTE[n % PALETTE.length];
 };
 
-const S = { gen: 0, how: 'spot', at: 'top-left', items: [], icons: {}, platform: 'windows', sel: -1, q: '', shown: [] };
+const S = { gen: 0, how: 'spot', at: 'top-left', items: [], icons: {}, platform: 'windows', sel: -1, q: '', shown: [], found: [], apps: null, sys: null, files: null, fileQ: '' };
+// Opened by a key (a shortcut, or its own key beside the pointer): the keyboard is here.
+const withKeys = () => S.how === 'keys' || S.how === 'near';
 
 // ------------------------------------------------------------------ the cat, dressed like the app
 
@@ -219,25 +221,116 @@ function gotKey(key) {
   stopAsking();
 }
 
+// ------------------------------------------------------------------ finding (beside the pointer)
+// Space (or a letter no app has) starts a search, as in a Start menu: the open windows that
+// match, then apps, settings and system places, then files and folders.
+
+function score(name, term) {
+  const n = name.toLowerCase();
+  if (!term) return 0;
+  if (n === term) return 100;
+  if (n.startsWith(term)) return 80;
+  const words = n.split(/[\s\-_.&]+/).filter(Boolean);
+  if (words.some((w) => w.startsWith(term))) return 60;
+  if (words.map((w) => w[0]).join('').startsWith(term)) return 50;
+  const parts = term.split(/\s+/).filter(Boolean);
+  if (parts.length > 1 && parts.every((p) => words.some((w) => w.startsWith(p)))) return 58;
+  if (n.includes(term)) return 40;
+  const flat = (x) => x.replace(/[^a-z0-9]/g, '');
+  if (flat(term).length > 2 && flat(n).includes(flat(term))) return 34;
+  return 0;
+}
+let fileTimer = 0;
+async function find() {
+  const term = S.q.trim().toLowerCase();
+  if (!term) { S.found = []; return; }
+  if (!S.apps) {
+    S.apps = [];
+    Promise.all([invoke('catstart_apps', {}).catch(() => null), invoke('catstart_system').catch(() => null)]).then(([apps, sys]) => {
+      S.apps = apps || [];
+      S.sys = sys || [];
+      if (S.q) { rank(); render(); }
+    });
+  }
+  rank();
+  clearTimeout(fileTimer);
+  if (term.length >= 2) {
+    fileTimer = setTimeout(async () => {
+      const q = S.q.trim();
+      const got = await invoke('catstart_files', { q }).catch(() => null);
+      if (S.q.trim() !== q) return;
+      S.files = got || [];
+      S.fileQ = q;
+      rank();
+      render();
+    }, 160);
+  }
+}
+function rank() {
+  const term = S.q.trim().toLowerCase();
+  const open = new Set(S.items.map((it) => (it.path || '').toLowerCase()).filter(Boolean));
+  const sysNames = new Set((S.sys || []).map((x) => x.name.toLowerCase()));
+  const apps = (S.apps || []).filter((a) => !sysNames.has(a.name.toLowerCase()) && !open.has((a.path || '').toLowerCase()))
+    .map((a) => [score(a.name, term), a]).filter(([sc]) => sc > 0).sort((x, y) => y[0] - x[0] || x[1].name.localeCompare(y[1].name)).slice(0, 6)
+    .map(([, a]) => ({ kind: 'find', what: 'app', name: a.name, path: a.path, sub: 'App' }));
+  const sys = (S.sys || []).map((x) => [score(x.name, term) || (x.keys.split(/\s+/).some((w) => w.startsWith(term)) ? 30 : 0), x]).filter(([sc]) => sc > 0)
+    .sort((x, y) => y[0] - x[0]).slice(0, 4).map(([, x]) => ({ kind: 'find', what: 'sys', name: x.name, path: x.path, sub: x.kind, icon: x.icon }));
+  const files = (S.files && S.fileQ.toLowerCase() === term ? S.files : []).slice(0, 8)
+    .map((f) => ({ kind: 'find', what: f.dir ? 'folder' : 'file', name: f.name, path: f.path, sub: f.path.replace(/[\\/][^\\/]*$/, ''), dir: f.dir }));
+  S.found = [...apps, ...sys, ...files];
+}
+const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>';
+const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';
+function foundIcon(f) {
+  if (f.what === 'folder') return h('span', { class: 'sw-ico glyph', html: FOLDER });
+  const from = f.what === 'sys' ? f.icon : f.path;
+  const key = `p:${(from || '').toLowerCase()}`;
+  if (S.icons[key]) return h('img', { class: 'sw-ico', src: S.icons[key], alt: '' });
+  const ph = h('span', { class: 'sw-ico glyph', 'data-pkey': key, html: f.what === 'sys' ? GEAR : f.what === 'file' ? FILE : '' });
+  if (f.what === 'app') { ph.classList.add('letter'); ph.classList.remove('glyph'); ph.style.background = colorFor(f.name.toLowerCase()); ph.textContent = (f.name[0] || '?').toUpperCase(); }
+  if (from && !(key in S.icons)) {
+    S.icons[key] = null;
+    invoke('appdock_icon', { path: from, window: null }).then((url) => {
+      if (!url) return;
+      S.icons[key] = url;
+      list.querySelectorAll(`[data-pkey="${CSS.escape(key)}"]`).forEach((e) => e.replaceWith(h('img', { class: 'sw-ico', src: url, alt: '' })));
+    }).catch(() => {});
+  }
+  return ph;
+}
+const SECTION = { app: 'Apps', sys: isMacNow() ? 'Settings' : 'Settings and Control Panel', file: 'Files and folders', folder: 'Files and folders' };
+function isMacNow() { return /Macintosh|Mac OS X/i.test(navigator.userAgent); }
+function startFinding(first = '') {
+  search.focus();
+  if (first) { search.value = first; S.q = first; S.sel = 0; find(); render(); }
+}
+
 // ------------------------------------------------------------------ drawing
 
 function render() {
-  const keys = S.how === 'keys';
-  root.dataset.how = keys ? 'keys' : 'spot';
+  const keys = withKeys();
+  const near = S.how === 'near';
+  root.dataset.how = near ? 'near' : keys ? 'keys' : 'spot';
   $('#search-wrap').hidden = !keys;
+  search.placeholder = near ? 'Space: find an app, a file or a folder' : 'Type to find a window';
+  root.classList.toggle('finding', near && (document.activeElement === search || !!S.q));
   $('#title').textContent = isMac() ? 'Your apps' : 'Your windows';
   $('#acts').hidden = isMac();
   S.nums = numbers(S.items);
   const shown = S.items.filter((it) => matches(it, S.q));
-  S.shown = shown;
+  const found = near && S.q ? S.found : [];
+  S.shown = [...shown, ...found];
   $('#count').textContent = String(shown.filter((it) => !it.closed).length);
   $('#count').title = 'Open windows';
-  $('#sub').textContent = keys
+  $('#sub').textContent = near
+    ? (S.q ? `${shown.length + found.length} found` : 'Press an app’s key · Space to search')
+    : keys
     ? (S.q ? `${shown.length} found` : 'Pick one, or type to find it')
     : (isMac() ? 'Click one to bring it to the front' : 'Click one to jump to it');
-  if (S.sel >= shown.length) S.sel = shown.length - 1;
+  if (S.sel >= S.shown.length) S.sel = S.shown.length - 1;
   list.textContent = '';
-  if (!shown.length) {
+  if (!shown.length && !found.length && !(near && S.q && (S.apps === null || S.fileQ.toLowerCase() !== S.q.trim().toLowerCase()))) {
     list.append(h('div', { class: 'sw-empty' },
       h('b', { text: S.q ? 'Nothing by that name' : (isMac() ? 'No other apps open' : 'No other windows open') }),
       h('span', { text: S.q ? 'Try another word.' : 'Everything is tidy. Purr.' })));
@@ -273,9 +366,24 @@ function render() {
     it.canClose ? tool('sw-close', X, isMac() ? `Quit ${plain(it.app)}` : `Close ${main}`, () => closeIt(it, row)) : null);
     list.append(row);
   });
+  let head = '';
+  found.forEach((f, j) => {
+    const i = shown.length + j;
+    const sec = SECTION[f.what];
+    if (sec !== head) { head = sec; list.append(h('div', { class: 'sw-sec', text: sec })); }
+    list.append(h('div', {
+      class: `sw-row found${i === S.sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === S.sel), style: { '--i': Math.min(i, 10) }, title: f.path,
+      onclick: () => jump(f), onmouseenter: () => select(i, false) },
+    foundIcon(f),
+    h('span', { class: 'sw-tx' }, h('b', {}, marked(f.name, S.q)), f.sub ? h('small', { text: f.sub }) : null),
+    h('span', { html: PAW, style: { display: 'contents' } })));
+  });
+  if (near && S.q && S.q.trim().length >= 2 && S.fileQ.toLowerCase() !== S.q.trim().toLowerCase()) list.append(h('div', { class: 'sw-sec busy', text: 'Looking through your folders…' }));
   const foot = $('#foot');
   foot.textContent = '';
-  if (keys) {
+  if (near) {
+    foot.append(h('kbd', { text: 'A' }), h('kbd', { text: '1' }), ' its app ·', h('kbd', { text: 'Space' }), ' search ·', h('kbd', { text: 'Enter' }), ' open ·', h('kbd', { text: 'Esc' }), ' close');
+  } else if (keys) {
     foot.append(h('kbd', { text: '↑' }), h('kbd', { text: '↓' }), ' pick ·', h('kbd', { text: 'Enter' }), ' jump ·', h('kbd', { text: 'Esc' }), ' close');
   } else {
     foot.append(isMac() ? 'Click, or press its key · click a key to give it one for good' : 'Click, or press its key · click a key to give it one for good · move away to close');
@@ -290,6 +398,7 @@ function select(i, scroll = true) {
     r.setAttribute('aria-selected', String(n === i));
   });
   if (scroll) list.querySelectorAll('.sw-row')[i]?.scrollIntoView({ block: 'nearest' });
+  // (rows are numbered across the windows and what a search found)
 }
 
 function origin(at) {
@@ -311,10 +420,14 @@ function open(p) {
   S.icons = { ...S.icons, ...(p.icons || {}) };
   S.platform = p.platform || 'windows';
   S.q = '';
+  S.found = [];
+  S.files = null;
+  S.fileQ = '';
   search.value = '';
+  search.blur();
   // With the keys, start on the window before this one (like Alt+Tab); with the mouse, on none.
-  S.sel = S.how === 'keys' ? Math.max(0, S.items.findIndex((it) => !it.front && !it.closed)) : -1;
-  if (S.how === 'keys' && !S.items.length) S.sel = -1;
+  S.sel = withKeys() ? Math.max(0, S.items.findIndex((it) => !it.front && !it.closed)) : -1;
+  if (withKeys() && !S.items.length) S.sel = -1;
   origin(S.at);
   root.classList.remove('on', 'off');
   render();
@@ -324,6 +437,13 @@ function open(p) {
   setTimeout(() => cat.setMood('awake'), 900);
   invoke('switch_ready', { gen: p.gen });
   if (S.how === 'keys') setTimeout(() => search.focus(), 30);
+  // Beside the pointer: the keyboard is the panel's (an app's key, Space to search), not the box's.
+  if (S.how === 'near') setTimeout(() => { window.focus(); search.blur(); root.focus?.(); }, 30);
+  // The app list for a search, fetched ahead so the first letter finds apps at once.
+  if (S.how === 'near' && !S.apps) {
+    S.apps = [];
+    Promise.all([invoke('catstart_apps', {}).catch(() => null), invoke('catstart_system').catch(() => null)]).then(([apps, sys]) => { S.apps = apps || []; S.sys = sys || []; });
+  }
 }
 
 function update(p) {
@@ -349,6 +469,7 @@ function close() {
 function jump(it) {
   if (!it) return;
   close();
+  if (it.kind === 'find') { invoke('catstart_open', { path: it.path }).catch(() => {}); invoke('switch_hide').catch(() => {}); return; }
   if (it.closed) { invoke('switch_open_pin', { path: it.path }); return; }
   invoke('switch_to', { id: it.id, reopen: !!(isMac() && it.min) });
 }
@@ -363,17 +484,32 @@ function closeIt(it, row) {
 search.addEventListener('input', () => {
   S.q = search.value.trim();
   S.sel = 0;
+  if (S.how === 'near') find();
   render();
 });
+search.addEventListener('focus', () => { if (S.how === 'near') root.classList.add('finding'); });
+search.addEventListener('blur', () => { if (S.how === 'near' && !S.q) root.classList.remove('finding'); });
 
 document.addEventListener('keydown', (e) => {
   // Asking for an app's own key (and this window has the keyboard).
   if (asking) { e.preventDefault(); e.stopPropagation(); if (!['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) gotKey(e.key.length === 1 && /[a-z0-9]/i.test(e.key) && !(e.metaKey || e.ctrlKey || e.altKey) ? e.key : e.key.length === 1 ? 'other' : e.key); return; }
-  if (S.how !== 'keys') return;
+  if (!withKeys()) return;
   const n = S.shown.length;
+  const typing = document.activeElement === search;
+  // Beside the pointer, before a search: a letter or number is an app's key, Space searches.
+  if (S.how === 'near' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); startFinding(); render(); return; }
+    if (/^[a-z0-9]$/i.test(e.key)) {
+      e.preventDefault();
+      const k = e.key.toUpperCase();
+      const has = S.items.some((x) => numOf(x) === k) || Object.values(ownKeys()).some((o) => o.key === k && o.path);
+      if (has) jumpKey(k); else startFinding(e.key);
+      return;
+    }
+  }
   if (e.key === 'Escape') {
     e.preventDefault();
-    if (S.q) { search.value = ''; S.q = ''; S.sel = 0; render(); } else { close(); invoke('switch_hide'); }
+    if (S.q) { search.value = ''; S.q = ''; S.sel = 0; S.found = []; if (S.how === 'near') search.blur(); render(); } else if (S.how === 'near' && typing) { search.blur(); render(); } else { close(); invoke('switch_hide'); }
   } else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
     e.preventDefault();
     if (n) select((S.sel + 1) % n);
@@ -383,10 +519,10 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     jump(S.shown[Math.max(0, S.sel)]);
-  } else if (/^[0-9]$/.test(e.key) && !S.q) {
+  } else if (/^[0-9]$/.test(e.key) && !S.q && S.how === 'keys') {
     e.preventDefault();
     jumpKey(e.key);
-  } else if (e.key === 'Delete' && S.shown[S.sel]?.canClose && !S.q) {
+  } else if (e.key === 'Delete' && S.shown[S.sel]?.canClose && !S.q && !typing) {
     e.preventDefault();
     closeIt(S.shown[S.sel], list.querySelectorAll('.sw-row')[S.sel]);
   }

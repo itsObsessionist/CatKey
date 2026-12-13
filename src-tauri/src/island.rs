@@ -220,7 +220,8 @@ fn watch() {
                             if v < 30.0 { 0.0 } else { v }
                         }
                     };
-                    let now = (side(l), side(r));
+                    // Resting as wide as the notch unless the eyes and clock are wanted beside it.
+                    let now = if s.beside { (side(l), side(r)) } else { (0.0, 0.0) };
                     let mut last = MENU_ROOM.lock().unwrap();
                     if *last != Some(now) {
                         *last = Some(now);
