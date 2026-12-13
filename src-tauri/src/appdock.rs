@@ -117,7 +117,7 @@ pub fn set_settings(s: &AppDockSettings) {
     }
     let _ = app.emit_to("appdock", "ck://appdock-settings", s);
     let moved = before.as_ref().map(|b| b.edge != s.edge || b.size != s.size).unwrap_or(true);
-    let replaced = before.as_ref().map(|b| (b.replace, b.autohide) != (s.replace, s.autohide)).unwrap_or(true);
+    let replaced = before.as_ref().map(|b| (b.replace, b.autohide, b.hide == "covered") != (s.replace, s.autohide, s.hide == "covered")).unwrap_or(true);
     // The Windows key alone opens Cat Start while the Cat Taskbar has the taskbar's place.
     #[cfg(windows)]
     crate::hook::WIN_START.store(s.on && s.replace && s.win_key, std::sync::atomic::Ordering::SeqCst);
@@ -155,7 +155,8 @@ pub fn set_settings(s: &AppDockSettings) {
             let s2 = settings();
             // The taskbar's place first, so the bar lands at the very edge of the screen.
             let k = w.scale_factor().unwrap_or(1.0);
-            let room = (!s2.autohide).then(|| (s2.edge.clone(), (room_for(&s2) * k).round() as i32));
+            // Hidden always, or over full windows: windows get the whole screen (no room kept).
+            let room = (!s2.autohide && s2.hide != "covered").then(|| (s2.edge.clone(), (room_for(&s2) * k).round() as i32));
             #[cfg(windows)]
             let bar = w.hwnd().map(|h| h.0 as isize).unwrap_or(0);
             #[cfg(not(windows))]
@@ -566,7 +567,7 @@ fn watch_edge() {
                     }
                 };
                 #[cfg(not(target_os = "macos"))]
-                let over = dist <= (40.0 + 56.0 * s.size.clamp(70, 160) as f64 / 100.0) * k;
+                let over = dist <= (24.0 + 52.0 * s.size.clamp(70, 160) as f64 / 100.0) * k;
                 if over {
                     away_since = None;
                 } else if away_since.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(140) {
@@ -584,7 +585,9 @@ fn tuck_wanted(s: &AppDockSettings) -> bool {
     #[cfg(windows)]
     unsafe {
         if s.replace {
-            return s.autohide || crate::coach::full_screen_app();
+            // Never (room kept for it), over full windows ("covered": a maximized window in
+            // front, and it slides away), or always.
+            return s.autohide || (s.hide == "covered" && crate::island::maximized_in_front()) || crate::coach::full_screen_app();
         }
         match s.hide.as_str() {
             "never" => false,

@@ -30,7 +30,7 @@ svg.i.fill { fill: currentColor; stroke: none; }
   transition: width .55s var(--spring), height .55s var(--spring), border-radius .5s var(--ease), box-shadow .4s; }
 .isl.notch .body { width: 204px; height: 32px; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; border-bottom-left-radius: 17px; border-bottom-right-radius: 17px;
   box-shadow: 0 10px 26px -12px rgba(0,0,0,.75); }
-.isl.notch.open .body { border-bottom-left-radius: 34px; border-bottom-right-radius: 34px; box-shadow: 0 24px 60px -18px rgba(0,0,0,.85), 0 0 70px -30px var(--glow); }
+.isl.notch.open .body { border-bottom-left-radius: 34px; border-bottom-right-radius: 34px; box-shadow: 0 24px 60px -18px rgba(0,0,0,.85); }
 /* the notch's shoulders: it melts into the top edge of the screen */
 .sh { position: absolute; top: 0; width: 14px; height: 14px; display: none; pointer-events: none; }
 .isl.notch .sh { display: block; }
@@ -49,7 +49,7 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .isl.note .body { width: var(--nw, 300px); }
 .isl.note.note2:not(.open) .body { height: 52px; }
 .isl.wide .body { width: 330px; }
-.isl.open .body { width: 560px; height: 236px; border-radius: 32px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px -18px rgba(0,0,0,.85), 0 0 70px -30px var(--glow); }
+.isl.open .body { width: 560px; height: 236px; border-radius: 32px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px -18px rgba(0,0,0,.85); }
 .isl.open.tall .body { height: 300px; }
 .isl.dragover .body { width: 380px; height: 120px; border-radius: 28px; box-shadow: 0 0 0 2px var(--ac), 0 0 40px -6px var(--glow); }
 
@@ -722,14 +722,13 @@ html.glassy { --bg: rgba(14,14,22,.8); --s1: rgba(255,255,255,.06); --s2: rgba(2
 html.glassy .body {
   background:
     linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 34%, rgba(255,255,255,0) 60%),
-    radial-gradient(140% 90% at 50% 125%, color-mix(in srgb, var(--ac) 22%, transparent), transparent 62%),
     var(--bg);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 color-mix(in srgb, var(--ac) 45%, transparent),
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.34),
     0 12px 30px -12px rgba(0,0,0,.5); }
 /* the notch sits on the screen's edge: no rim along it */
-html.glassy .isl.notch .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.16), inset -1px 0 0 rgba(255,255,255,.16), inset 0 -1.5px 0 rgba(255,255,255,.3), inset 0 -3px 6px -3px color-mix(in srgb, var(--ac) 55%, transparent), 0 12px 30px -12px rgba(0,0,0,.5); }
-html.glassy .isl.open .body { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.36), inset 0 -1px 0 color-mix(in srgb, var(--ac) 55%, transparent), 0 0 70px -30px var(--glow); }
-html.glassy .isl.notch.open .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.18), inset 0 -1.5px 0 rgba(255,255,255,.32), inset 0 -4px 8px -4px color-mix(in srgb, var(--ac) 60%, transparent), 0 0 70px -30px var(--glow); }
+html.glassy .isl.notch .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.16), inset -1px 0 0 rgba(255,255,255,.16), inset 0 -1.5px 0 rgba(255,255,255,.3), 0 12px 30px -12px rgba(0,0,0,.5); }
+html.glassy .isl.open .body { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.36); }
+html.glassy .isl.notch.open .body { box-shadow: inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.18), inset 0 -1.5px 0 rgba(255,255,255,.32); }
 /* the ears and tail are glass too; their inner ear and tail tip keep the cat's colour */
 html.glassy .ear .o { fill: var(--bg); stroke: rgba(255,255,255,.26); }
 /* live glass (Windows): the screen behind, blurred and bent at the rim. Over it a light tint,
@@ -742,15 +741,13 @@ html.glass-live .body { isolation: isolate; background: rgba(12,12,20,.55); }
 html.glass-live .lg-tint {
   background:
     linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 32%, rgba(255,255,255,0) 58%),
-    radial-gradient(140% 90% at 50% 130%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 60%),
     rgba(10,10,18,.16);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 14px rgba(255,255,255,.06), inset 0 -1px 0 color-mix(in srgb, var(--ac) 50%, transparent); }
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 14px rgba(255,255,255,.06); }
 /* open, there is a lot to read on it: a touch more smoke so words stay clear over anything */
 html.glass-live .isl.open .lg-tint { background:
     linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02) 22%, rgba(255,255,255,0) 50%),
-    radial-gradient(140% 90% at 50% 130%, color-mix(in srgb, var(--ac) 16%, transparent), transparent 60%),
     rgba(10,10,18,.34); }
-html.glass-live .isl.notch .lg-tint { box-shadow: inset 1px 0 0 rgba(255,255,255,.2), inset -1px 0 0 rgba(255,255,255,.2), inset 0 -1.5px 0 rgba(255,255,255,.38), inset 0 -4px 8px -4px color-mix(in srgb, var(--ac) 60%, transparent); }
+html.glass-live .isl.notch .lg-tint { box-shadow: inset 1px 0 0 rgba(255,255,255,.2), inset -1px 0 0 rgba(255,255,255,.2), inset 0 -1.5px 0 rgba(255,255,255,.38); }
 html.glass-live .sh path { fill: rgba(12,12,20,.62); }
 html.glass-live .ear .o { fill: rgba(12,12,20,.5); }
 html.glass-live .tail .tl { stroke: rgba(12,12,20,.6); }

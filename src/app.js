@@ -3137,8 +3137,13 @@ function appDockSection() {
       switchEl(d.on, 'Show the Cat Taskbar', () => setAppDock({ on: !d.on }))),
     settingRow('In the taskbar’s place', rep ? 'Windows’ taskbar stays out of sight while the Cat Taskbar is on, and windows maximize right up to the top of the bar, with its ears over them. Turn this off, or quit Cat Key, and the Windows taskbar comes straight back, just as it was.' : 'Off: the Cat Taskbar floats over the screen as a dock, and the Windows taskbar stays.',
       switchEl(rep, 'In the taskbar’s place', () => setAppDock({ replace: !rep }))),
-    rep ? settingRow('Hide it when the pointer’s away', d.autohide ? 'It slides away while your pointer isn’t on it; point at the edge of the screen and it comes back. Windows get the whole screen.' : 'Off: it’s always there (it still steps aside for a game or a full-screen video).',
-      switchEl(!!d.autohide, 'Hide it when the pointer’s away', () => setAppDock({ autohide: !d.autohide }))) : null,
+    rep ? (() => {
+      const tuck = d.autohide ? 'always' : d.hide === 'covered' ? 'covered' : 'never';
+      return settingRow('Tuck it away', tuck === 'always' ? 'Hidden until you point at the edge of the screen, then gone again the moment the pointer leaves it. Windows get the whole screen.'
+        : tuck === 'covered' ? 'While a maximized window is in front, it slides away and that window gets the whole screen. Point at the edge and it comes straight back; over the desktop and smaller windows it stays.'
+          : 'Always there, with its own room: windows maximize right up to the top of the bar (it still steps aside for a game or a full-screen video).',
+      seg('Tuck it away', tuck, [['covered', 'Over full windows'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock(v === 'always' ? { autohide: true } : { autohide: false, hide: v })));
+    })() : null,
     rep ? settingRow('The Windows key opens Cat Start', summonIsWin() ? 'The Windows key brings up the paw switcher now (App Switcher → Bring it up with a key). Pick another key there and this one decides again. The cat’s eye on the Cat Taskbar always opens Cat Start.' : d.winKey !== false ? 'Press the Windows key on its own and Cat Start opens: your pinned apps, recent files, every app and search, under a cat’s eye. Shortcuts like Win + E still go to Windows.' : 'Off: the Windows key opens Windows’ own Start. The cat’s eye on the Cat Taskbar still opens Cat Start.',
       switchEl(d.winKey !== false, 'The Windows key opens Cat Start', () => setAppDock({ winKey: d.winKey === false }))) : null,
     rep ? settingRow('Windows key + a number', d.winNumbers !== false ? 'Win + 1 opens (or switches to) the first app on the Cat Taskbar, Win + 2 the second, and so on to Win + 0 for the tenth, like Windows’ own taskbar.' : 'Off: Win + a number goes to Windows.',

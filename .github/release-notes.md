@@ -1,6 +1,14 @@
-## Cat Key 2.24.1: the Windows key is the paw's
+## Cat Key 2.24.2: tuck the Cat Taskbar away, your way
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**New**
+- **The Cat Taskbar has Tuck it away: Never, Over full windows or Always**, like the Mac's Cat Dock. Over full windows: while a maximized window is in front it slides away and that window gets the whole screen; point at the edge and it's back. Always: hidden until you point at the edge.
+- **It comes and goes as quickly as the Mac's**: back the moment the pointer reaches the edge, gone a moment after it leaves the bar.
+
+**Fixed**
+- **No more coloured glow round the open island**, the CatGPT card included, and none on the glass look either (its tint, rim and the light under it were still in your colour).
+### Also in 2.24.1: the Windows key is the paw's
 
 **Fixed**
 - **The Windows key opens only the paw switcher.** Cat Start no longer opens from it (the cat's eye on the Cat Taskbar opens Cat Start), and when Windows' own Start or Search tries to open anyway (a key press Windows kept from Cat Key for a moment), it's closed straight away, watched for every 25 ms right after the key, and the paw switcher comes up instead.
