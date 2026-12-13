@@ -119,3 +119,6 @@ html.glass-solid #sw { --bg: rgba(14,14,20,.94); }
 .sw-ico.glyph { display: flex; align-items: center; justify-content: center; background: var(--s1); border: 1px solid var(--line); box-sizing: border-box; }
 .sw-ico.glyph svg { width: 17px; height: 17px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .sw-sec.busy { font-style: italic; opacity: .75; }
+/* its own key brings it up: snappier still */
+#sw[data-how="near"].on .sw-panel { animation-duration: .17s; }
+#sw[data-how="near"] .sw-row { animation-duration: .16s; animation-delay: calc(var(--i, 0) * 10ms); }

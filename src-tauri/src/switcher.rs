@@ -173,6 +173,17 @@ pub fn from_win_key() {
     summon();
 }
 
+/// Up beside the pointer if it isn't out already (never puts it away).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn show_near() {
+    let Some(app) = app_handle() else { return };
+    std::thread::spawn(move || {
+        if !with(|s| s.open).unwrap_or(false) {
+            open(&app, How::Near);
+        }
+    });
+}
+
 /// Its own key: up beside the pointer, or away again if it's out.
 fn summon() {
     let Some(app) = app_handle() else { return };
@@ -457,6 +468,7 @@ fn open(app: &AppHandle, how: How) {
 }
 
 fn open_inner(app: &AppHandle, how: How) {
+    let t0 = Instant::now();
     let Some(spot) = with(|s| s.settings.spot.clone()) else { return };
     let Some((px, py)) = crate::win::pointer() else { return };
     let Some(scr) = crate::win::screen_at(px, py) else { return };
@@ -500,9 +512,11 @@ fn open_inner(app: &AppHandle, how: How) {
     };
     set_rect(&w, rect);
     let _ = w.emit("ck://switch-open", payload);
-    // Wait for the page to draw the new list, so the last one never flashes up.
+    // Wait for the page to draw the new list, so the last one never flashes up. Beside the
+    // pointer it has to be quick (the last one went with a fade, so nothing old shows).
     let t = Instant::now();
-    while READY.load(Ordering::SeqCst) < gen && t.elapsed() < Duration::from_millis(180) {
+    let wait = Duration::from_millis(if how == How::Near { 60 } else { 180 });
+    while READY.load(Ordering::SeqCst) < gen && t.elapsed() < wait {
         std::thread::sleep(Duration::from_millis(4));
     }
     if !with(|s| s.open).unwrap_or(false) || GEN.load(Ordering::SeqCst) != gen {
@@ -512,7 +526,16 @@ fn open_inner(app: &AppHandle, how: How) {
     // Open under the pointer (not with the keyboard): the number keys go to it.
     NUMBERS.store(!matches!(how, How::Keys | How::Near), Ordering::SeqCst);
     if how == How::Near {
-        crate::log(&format!("switch: up beside the pointer ({at})"));
+        crate::log(&format!("switch: up beside the pointer ({at}, {} ms)", t0.elapsed().as_millis()));
+        // Its own key was the Windows key: Windows must not think it's still held (the next
+        // key typed into the panel would be Win + that key).
+        #[cfg(windows)]
+        std::thread::spawn(|| {
+            for ms in [40, 260] {
+                std::thread::sleep(Duration::from_millis(ms));
+                crate::hook::unstick_win();
+            }
+        });
     }
     if !missing.is_empty() {
         fetch_icons(missing);

@@ -37,19 +37,24 @@ pub fn start(app: &AppHandle) {
 /// Until when Windows' own Start may open (asked for with Cat Start's Windows Start button).
 static ALLOW_WIN_START: AtomicU64 = AtomicU64::new(0);
 
-/// While the Cat Taskbar has the taskbar's place and the Windows key opens Cat Start,
-/// Windows' own Start must not open by itself. It still could: a Windows key the keyboard
-/// hook never saw (pressed over a window that runs as administrator, or in a slow moment),
-/// or a click that landed on Windows' hidden taskbar. When it shows up uninvited, it's
-/// closed and Cat Start opens in its place.
+/// While the Windows key is Cat Key's (it opens the paw switcher, or Cat Start in the Cat
+/// Taskbar's place), Windows' own Start must not open by itself. It still could: a Windows key
+/// the keyboard hook never saw (pressed over a window that runs as administrator, or while
+/// Windows had let go of the hook for a moment), or a click on Windows' hidden taskbar. When
+/// it shows up uninvited it's closed at once, and what the Windows key opens comes instead.
+/// Right after a Windows key it's looked for every 25 ms, so it's gone before it's seen.
 #[cfg(windows)]
 fn watch_windows_start() {
     use windows_sys::Win32::System::SystemInformation::GetTickCount;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
     let mut prev: usize = 0;
     loop {
-        std::thread::sleep(Duration::from_millis(120));
-        if !crate::taskbar::replacing() || !crate::hook::WIN_START.load(Ordering::SeqCst) {
+        let now_t = unsafe { GetTickCount() };
+        let lately = |at: u32, ms: u32| at != 0 && now_t.wrapping_sub(at) < ms;
+        let keen = lately(crate::hook::WIN_UP_AT.load(Ordering::SeqCst), 2500);
+        std::thread::sleep(Duration::from_millis(if keen { 25 } else { 120 }));
+        let paw = crate::hook::WIN_PAW.load(Ordering::SeqCst);
+        if !paw && !(crate::taskbar::replacing() && crate::hook::WIN_START.load(Ordering::SeqCst)) {
             prev = 0;
             continue;
         }
@@ -76,15 +81,27 @@ fn watch_windows_start() {
         }
         let host = matches!(exe.as_str(), "startmenuexperiencehost.exe" | "searchhost.exe" | "searchapp.exe");
         let now_t = unsafe { GetTickCount() };
-        let lately = |at: u32| at != 0 && now_t.wrapping_sub(at) < 1500;
+        let lately = |at: u32, ms: u32| at != 0 && now_t.wrapping_sub(at) < ms;
         // "Start", or "Search" (newer Windows shows its Start under that name too). Search asked
         // for on purpose (Win+S, Win+Q) went with another key, which the check below lets be.
         let start = host && (title == "Start" || title == "Search");
-        if !start || lately(crate::hook::WIN_COMBO_AT.load(Ordering::SeqCst)) || now_ms() < ALLOW_WIN_START.load(Ordering::SeqCst) {
+        if !start || lately(crate::hook::WIN_COMBO_AT.load(Ordering::SeqCst), 1500) || now_ms() < ALLOW_WIN_START.load(Ordering::SeqCst) {
+            continue;
+        }
+        crate::win::tap_key(0x1B, false);
+        // A Windows key it slipped past may still be down as far as Windows knows.
+        crate::hook::unstick_win();
+        if paw {
+            // The Windows key brings up the paw switcher: Cat Start never opens from it.
+            let from_key = lately(crate::hook::WIN_UP_AT.load(Ordering::SeqCst), 1500);
+            crate::log(&format!("cat start: Windows' own Start opened by itself ({exe} \"{title}\"); closed it{}", if from_key { ", the paw switcher instead" } else { "" }));
+            if from_key {
+                std::thread::sleep(Duration::from_millis(40));
+                crate::switcher::show_near();
+            }
             continue;
         }
         crate::log(&format!("cat start: Windows' own Start opened by itself ({exe} \"{title}\"); closed it, Cat Start instead"));
-        crate::win::tap_key(0x1B, false);
         std::thread::sleep(Duration::from_millis(140));
         show_now();
     }

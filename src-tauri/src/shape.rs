@@ -105,6 +105,13 @@ pub fn solid_box(label: &str) -> Option<(f64, f64, f64, f64)> {
     mac::solid_box(label)
 }
 
+/// Where a window is, as last measured (points, Mac): x, y, w, h. Asking the window itself
+/// waits for the main thread; this never does.
+#[cfg(target_os = "macos")]
+pub fn frame_of(label: &str) -> Option<(f64, f64, f64, f64)> {
+    mac::frame_of(label)
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     use super::Shape;
@@ -202,6 +209,11 @@ mod mac {
         if let Some(w) = w {
             store(label, measure(&w));
         }
+    }
+
+    pub fn frame_of(label: &str) -> Option<(f64, f64, f64, f64)> {
+        let g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+        g.iter().find(|t| t.label == label && t.frame.2 > 0.0).map(|t| t.frame)
     }
 
     pub fn solid_box(label: &str) -> Option<(f64, f64, f64, f64)> {

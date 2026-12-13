@@ -919,6 +919,31 @@ pub static WIN_START: AtomicBool = AtomicBool::new(false);
 /// The Windows key on its own brings the paw switcher up beside the pointer (it comes before
 /// Cat Start: the cat's eye on the taskbar still opens that).
 pub static WIN_PAW: AtomicBool = AtomicBool::new(false);
+/// When a Windows key was last let go (GetTickCount), whatever came of it.
+pub static WIN_UP_AT: AtomicU32 = AtomicU32::new(0);
+
+/// Windows still thinks a Windows key is held while it's up (its release was ours, and the
+/// one we sent in its place got lost): let it go now. A key typed next would otherwise be
+/// Win + that key (Win + S opened Windows' Search).
+pub fn unstick_win() {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    if WIN_HELD.load(Ordering::SeqCst) {
+        return;
+    }
+    let mut outs: Vec<Out> = Vec::new();
+    for vk in [0x5Bu8, 0x5C] {
+        if unsafe { GetAsyncKeyState(vk as i32) } as u16 & 0x8000 != 0 {
+            if outs.is_empty() {
+                outs.push(Out::Dummy);
+            }
+            outs.push(Out::Raw { vk, scan: vk as u16, extended: true, down: false });
+        }
+    }
+    if !outs.is_empty() {
+        enqueue(&outs);
+        kb_log("keyboard: Windows still had the Windows key down after it was let go; let it go");
+    }
+}
 /// The Cat Taskbar's Windows key + 1, 2 … 0: its apps in order (Windows' own taskbar is
 /// hidden, so its Win+number would open what's pinned there instead).
 pub static WIN_NUMBERS: AtomicBool = AtomicBool::new(false);
@@ -1079,6 +1104,7 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                     }
                 } else {
                     WIN_HELD.store(false, Ordering::SeqCst);
+                    WIN_UP_AT.store(GetTickCount().max(1), Ordering::SeqCst);
                     let ate = WIN_ATE.swap(false, Ordering::SeqCst);
                     let paw = WIN_PAW.load(Ordering::SeqCst);
                     if WIN_ALONE.swap(false, Ordering::SeqCst) && (paw || WIN_START.load(Ordering::SeqCst)) && !swallow {

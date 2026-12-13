@@ -492,16 +492,25 @@ fn should_tuck(s: &AppDockSettings) -> bool {
 fn at_edge(s: &AppDockSettings) -> Option<(bool, f64, f64)> {
     let (x, y) = crate::win::pointer()?;
     let scr = crate::win::screen_at(x, y)?;
-    // The bar's screen: the one its window is on.
-    let w = app_handle()?.get_webview_window("appdock")?;
-    let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
+    // The bar's screen: the one its window is on. A Mac answers that from where the window
+    // was last measured: asking the window waits for the main thread (every 50 ms, that
+    // slowed the bar's coming and going, and the main thread with it).
     #[cfg(target_os = "macos")]
-    let (cx, cy) = {
-        let k = w.scale_factor().unwrap_or(1.0);
-        ((pos.x as f64 + size.width as f64 / 2.0) / k, (pos.y as f64 + size.height as f64 / 2.0) / k)
+    let (cx, cy) = match crate::shape::frame_of("appdock") {
+        Some((fx, fy, fw, fh)) => (fx + fw / 2.0, fy + fh / 2.0),
+        None => {
+            let w = app_handle()?.get_webview_window("appdock")?;
+            let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
+            let k = w.scale_factor().unwrap_or(1.0);
+            ((pos.x as f64 + size.width as f64 / 2.0) / k, (pos.y as f64 + size.height as f64 / 2.0) / k)
+        }
     };
     #[cfg(not(target_os = "macos"))]
-    let (cx, cy) = (pos.x as f64 + size.width as f64 / 2.0, pos.y as f64 + size.height as f64 / 2.0);
+    let (cx, cy) = {
+        let w = app_handle()?.get_webview_window("appdock")?;
+        let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
+        (pos.x as f64 + size.width as f64 / 2.0, pos.y as f64 + size.height as f64 / 2.0)
+    };
     let f = scr.full;
     if cx < f.x || cx >= f.x + f.w || cy < f.y || cy >= f.y + f.h {
         return None;
@@ -524,7 +533,9 @@ fn watch_edge() {
             let mut away_since: Option<Instant> = None;
             loop {
                 let peeking = PEEK.load(Ordering::SeqCst);
-                std::thread::sleep(Duration::from_millis(if peeking { 80 } else { 50 }));
+                // Quick both ways: it comes as soon as the pointer reaches the edge, and goes
+                // as soon as the pointer has left it.
+                std::thread::sleep(Duration::from_millis(if peeking { 25 } else { 30 }));
                 let s = settings();
                 if !s.on {
                     PEEK.store(false, Ordering::SeqCst);
@@ -535,25 +546,33 @@ fn watch_edge() {
                     if at && tuck_wanted(&s) {
                         PEEK.store(true, Ordering::SeqCst);
                         away_since = None;
-                        push(true);
+                        push_tuck();
                     }
                     continue;
                 }
                 // Still over the bar (it reaches about this far from the edge, at its size)?
                 // A Mac counts in points already: no scaling there (it was twice as far).
+                // On a Mac: over what the bar draws right now (its icons risen with the wave
+                // too), with a little room around it.
                 #[cfg(target_os = "macos")]
-                let reach = {
+                let over = {
                     let _ = k;
-                    40.0 + 60.0 * s.size.clamp(70, 160) as f64 / 100.0
+                    match (crate::shape::solid_box("appdock"), crate::mac_switch::pointer()) {
+                        (Some((bx, by, bw, bh)), Some((px, py))) if bw > 20.0 && bh > 20.0 => {
+                            const ROOM: f64 = 14.0;
+                            (px >= bx - ROOM && px <= bx + bw + ROOM && py >= by - ROOM && py <= by + bh + ROOM) || dist <= 3.0
+                        }
+                        _ => dist <= 40.0 + 60.0 * s.size.clamp(70, 160) as f64 / 100.0,
+                    }
                 };
                 #[cfg(not(target_os = "macos"))]
-                let reach = (40.0 + 56.0 * s.size.clamp(70, 160) as f64 / 100.0) * k;
-                if dist <= reach {
+                let over = dist <= (40.0 + 56.0 * s.size.clamp(70, 160) as f64 / 100.0) * k;
+                if over {
                     away_since = None;
-                } else if away_since.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(450) {
+                } else if away_since.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(140) {
                     PEEK.store(false, Ordering::SeqCst);
                     away_since = None;
-                    push(true);
+                    push_tuck();
                 }
             }
         })
@@ -635,6 +654,21 @@ pub fn appdock_room(room: f64) {
 static BAR_SPOT: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
 
 /// Tell the page what's on the dock, if it changed (or `force`).
+/// Only whether it's tucked away, at once (the bar coming or going), without listing the
+/// apps again or redrawing them.
+fn push_tuck() {
+    let s = settings();
+    let tuck = should_tuck(&s);
+    if let Ok(mut last) = LAST.lock() {
+        if let Some(l) = last.as_mut() {
+            l.1 = tuck;
+        }
+    }
+    if let Some(app) = app_handle() {
+        let _ = app.emit_to("appdock", "ck://appdock-tuck", tuck);
+    }
+}
+
 fn push(force: bool) {
     let s = settings();
     let list = apps(&s);

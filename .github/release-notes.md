@@ -1,6 +1,13 @@
-## Cat Key 2.24.0: the paw switcher on a key
+## Cat Key 2.24.1: the Windows key is the paw's
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Fixed**
+- **The Windows key opens only the paw switcher.** Cat Start no longer opens from it (the cat's eye on the Cat Taskbar opens Cat Start), and when Windows' own Start or Search tries to open anyway (a key press Windows kept from Cat Key for a moment), it's closed straight away, watched for every 25 ms right after the key, and the paw switcher comes up instead.
+- **No more Windows Search popping up a moment after the switcher opened**: Windows could still think the Windows key was held, so the next key you typed was Win + that key. Cat Key now makes sure Windows lets go of it.
+- **The paw switcher comes up faster**, and grows in quicker.
+- **Mac: the auto-hide Cat Dock comes and goes quickly.** It shows as soon as the pointer reaches the edge, and goes about a seventh of a second after the pointer leaves the bar (it waited almost half a second, plus another two thirds). Sliding in and out is snappier, and Cat Key no longer waits on the Mac's main thread twenty times a second to check where the bar is, which made it lag.
+### Also in 2.24.0: the paw switcher on a key
 
 **New**
 - **Press the Windows key (⌘ Space on a Mac) and the paw switcher pops up right beside the pointer**, on whichever side has more room, growing out of the pointer like the paws do. Press an app's letter or number and you're there, and it's gone. Give an app its own key for good from its row and that key stays locked to it. Move the pointer away, click somewhere else or press Esc and it goes.

@@ -742,7 +742,7 @@ let tuckTimer = 0;
 function setHover(on) {
   clearTimeout(tuckTimer);
   if (on) { S.hover = true; paintState(); return; }
-  tuckTimer = setTimeout(() => { if (!menu.hidden) return; S.hover = false; paintState(); }, S.tucked ? 650 : 0);
+  tuckTimer = setTimeout(() => { if (!menu.hidden) return; S.hover = false; paintState(); }, S.tucked ? 140 : 0);
 }
 dock.addEventListener('pointerenter', () => setHover(true));
 dock.addEventListener('pointerleave', () => { setHover(false); hideTip(); });
@@ -776,6 +776,8 @@ async function boot() {
   if (d) S.timer = d.timer || null;
   renderTiles();
   listen('ck://appdock', (e) => take(e.payload));
+  // The bar coming or going (the pointer at the edge, or gone from it): just that, at once.
+  listen('ck://appdock-tuck', (e) => { const t = !!e.payload; if (t === S.tucked) return; S.tucked = t; if (t) { clearTimeout(tuckTimer); S.hover = false; } paintState(); });
   listen('ck://appdock-settings', (e) => take({ settings: e.payload }));
   listen('ck://media', (e) => { S.media = e.payload || null; renderTiles(); });
   listen('ck://catstart', (e) => startBtn.classList.toggle('open', !!e.payload));

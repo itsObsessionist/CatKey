@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.24.1",
+  "date": "2026-12-14",
+  "lines": [
+   "The Windows key opens only the paw switcher, never Cat Start or Windows' own Start",
+   "No more Windows Search popping up after the switcher opened",
+   "The paw switcher comes up faster",
+   "Mac: the auto-hide Cat Dock shows and hides quickly, without lag"
+  ]
+ },
+ {
   "version": "2.24.0",
   "date": "2026-12-14",
   "lines": [
