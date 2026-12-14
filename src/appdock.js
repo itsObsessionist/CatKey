@@ -745,7 +745,14 @@ function setHover(on) {
   if (on) { S.hover = true; paintState(); return; }
   tuckTimer = setTimeout(() => { if (!menu.hidden) return; S.hover = false; paintState(); }, S.tucked ? 140 : 0);
 }
-dock.addEventListener('pointerenter', () => setHover(true));
+// Tucked away, only the bottom edge brings it up: the pointer passing anywhere else over its
+// (tall, mostly see-through) window never does.
+dock.addEventListener('pointerenter', (e) => { if (S.tucked && !S.hover && !edgeTouch(e)) return; setHover(true); });
+dock.addEventListener('pointermove', (e) => { if (S.tucked && !S.hover && edgeTouch(e)) setHover(true); });
+function edgeTouch(e) {
+  const ed = S.settings.edge || 'bottom';
+  return ed === 'left' ? e.clientX <= 14 : ed === 'right' ? e.clientX >= innerWidth - 14 : e.clientY >= innerHeight - 14;
+}
 dock.addEventListener('pointerleave', () => { setHover(false); hideTip(); });
 
 // The ears flick now and then.

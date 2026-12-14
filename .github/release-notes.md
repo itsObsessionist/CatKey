@@ -1,6 +1,14 @@
-## Cat Key 2.25.0: lighter on your computer
+## Cat Key 2.25.1: the tucked dock stays tucked
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Fixed (Mac)**
+- **Pointing at the island (or anywhere but the bottom edge) no longer brings up a tucked-away Cat Dock.** Once a window has covered it, it stays away and comes up only while you touch the bottom edge, then goes again.
+
+**Lighter still**
+- **Cat Key's windows measure their outline 30 times a second on a timer** while something on them moves, instead of waking on every frame of the screen. A clock ticking now costs one look, not a second of following.
+- **The dock's edge watcher rests while the pointer rests.**
+### Also in 2.25.0: lighter on your computer
 
 **Faster and lighter, nothing given up**
 - **Cat Key's little idle moves no longer keep the computer busy.** The cat's eye sniffing on the Cat Dock, Cat Finder's blink, the widgets' eye and clock tail, and the paw's tail now play as one short move every few seconds. Before, each ran as an endless animation that made its window recalculate every frame of the screen (120 a second on a ProMotion Mac), even through the still parts. They look the same.

@@ -205,20 +205,23 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
       cut = setTimeout(() => apply(shapes), 110);
     } else apply(shapes).then(again);
   };
-  const frame = (t) => {
+  // Measured on a timer at `fps`, not on every frame of the screen: asking for every frame
+  // (120 a second on a ProMotion Mac) to measure 30 times woke the page four times as often.
+  const frame = () => {
     raf = 0;
-    if (t - prev >= 1000 / fps) {
-      prev = t;
-      if (!document.hidden) send(performance.now() < holdUntil ? whole() : shapesOf(parts));
-    }
-    if (follow || performance.now() < until) raf = requestAnimationFrame(frame);
+    const t = performance.now();
+    prev = t;
+    if (!document.hidden) send(t < holdUntil ? whole() : shapesOf(parts));
+    if (follow || performance.now() < until) raf = setTimeout(frame, 1000 / fps);
   };
   // Track for a moment after anything changes (transitions and spins settle within it).
   const kick = (ms = 900) => {
     until = Math.max(until, performance.now() + ms);
-    if (!raf) raf = requestAnimationFrame(frame);
+    if (!raf) raf = setTimeout(frame, Math.max(0, 1000 / fps - (performance.now() - prev)));
   };
-  new MutationObserver(() => kick()).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  // A class, style or hidden change can move or resize what's drawn: follow it for a while.
+  // New text (a clock ticking, a song's name) only needs one look a moment later.
+  new MutationObserver((list) => kick(list.some((m) => m.type === 'attributes') ? 900 : 120)).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
   for (const ev of ['transitionend', 'animationend', 'resize']) window.addEventListener(ev, () => kick(300), true);
   document.addEventListener('visibilitychange', () => { last = ''; kick(); });
   kick();

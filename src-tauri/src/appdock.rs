@@ -117,6 +117,10 @@ pub fn set_settings(s: &AppDockSettings) {
     }
     let _ = app.emit_to("appdock", "ck://appdock-settings", s);
     let moved = before.as_ref().map(|b| b.edge != s.edge || b.size != s.size).unwrap_or(true);
+    #[cfg(target_os = "macos")]
+    if before.as_ref().map(|b| (b.hide.as_str(), b.autohide) != (s.hide.as_str(), s.autohide)).unwrap_or(true) {
+        TUCK_HELD.store(false, Ordering::SeqCst);
+    }
     let replaced = before.as_ref().map(|b| (b.replace, b.autohide, b.hide == "covered") != (s.replace, s.autohide, s.hide == "covered")).unwrap_or(true);
     // The Windows key alone opens Cat Start while the Cat Taskbar has the taskbar's place.
     #[cfg(windows)]
@@ -533,6 +537,7 @@ fn watch_edge() {
         .spawn(|| {
             let mut away_since: Option<Instant> = None;
             let mut next_wait: u64 = 60;
+            let mut last_dist: f64 = -1.0;
             loop {
                 let peeking = PEEK.load(Ordering::SeqCst);
                 // Quick both ways: it comes as soon as the pointer reaches the edge, and goes
@@ -546,7 +551,10 @@ fn watch_edge() {
                     continue;
                 }
                 let Some((at, dist, k)) = at_edge(&s) else { next_wait = 120; continue };
-                next_wait = if dist <= 120.0 * k { 16 } else if dist <= 360.0 * k { 30 } else { 60 };
+                // Resting (not at the edge): it can only get there by moving, so look calmly.
+                let resting = (dist - last_dist).abs() < 0.5 && !at;
+                last_dist = dist;
+                next_wait = if resting { 100 } else if dist <= 120.0 * k { 16 } else if dist <= 360.0 * k { 30 } else { 60 };
                 if !peeking {
                     if at && tuck_wanted(&s) {
                         PEEK.store(true, Ordering::SeqCst);
@@ -584,6 +592,11 @@ fn watch_edge() {
         .ok();
 }
 
+/// Mac, "When covered": a window covered the bar once, so it stays tucked away and only the
+/// bottom edge brings it up (until the setting changes).
+#[cfg(target_os = "macos")]
+static TUCK_HELD: AtomicBool = AtomicBool::new(false);
+
 /// Should the dock tuck itself away right now, leaving aside being pointed at?
 fn tuck_wanted(s: &AppDockSettings) -> bool {
     #[cfg(windows)]
@@ -611,10 +624,11 @@ fn tuck_wanted(s: &AppDockSettings) -> bool {
             "always" => true,
             _ => {
                 let tucked = LAST.lock().ok().and_then(|l| l.as_ref().map(|x| x.1)).unwrap_or(false);
-                // Once tucked away it stays away until the pointer touches the bottom edge:
-                // a window moving off it, another app coming forward, or Cat Key's own island
-                // or menus taking the front must never bring it up by themselves.
-                if tucked {
+                // Once a window has covered it, it stays away and comes up only while the
+                // pointer touches the bottom edge (and goes again after): a window moving off
+                // it, another app coming forward, or Cat Key's own island or menus taking the
+                // front never bring it up by themselves.
+                if tucked || TUCK_HELD.load(Ordering::SeqCst) {
                     return true;
                 }
                 let mut spot = BAR_SPOT.lock().unwrap_or_else(|e| e.into_inner());
@@ -623,10 +637,14 @@ fn tuck_wanted(s: &AppDockSettings) -> bool {
                         *spot = Some(b);
                     }
                 }
-                match *spot {
+                let covered = match *spot {
                     Some((x, y, w, h)) => crate::mac_switch::front_covers(x, y, w, h),
                     None => crate::mac_switch::front_fills_screen(),
+                };
+                if covered {
+                    TUCK_HELD.store(true, Ordering::SeqCst);
                 }
+                covered
             }
         }
     }
