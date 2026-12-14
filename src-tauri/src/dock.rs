@@ -204,7 +204,7 @@ pub fn set_settings(s: &DockSettings) {
 
 fn show(app: &AppHandle) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         let w = match app.get_webview_window("dock") {
             Some(w) => w,
             None => match build(&app) {
@@ -241,7 +241,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     w.on_window_event(|e| match e {
         // Clicking somewhere else tucks the cat back in (unless the panel is pinned).
         tauri::WindowEvent::Focused(false) => {
-            std::thread::spawn(|| {
+            spawn!(|| {
                 std::thread::sleep(Duration::from_millis(250));
                 let close = with(|d| d.open && !d.pinned).unwrap_or(false) && !DRAGGING_OUT.load(Ordering::SeqCst);
                 if close {
@@ -357,7 +357,7 @@ pub fn dock_info(state: tauri::State<AppState>) -> Option<DockInfo> {
 #[tauri::command]
 pub fn dock_open(app: AppHandle, open: bool) {
     let app2 = app.clone();
-    std::thread::spawn(move || set_open(&app2, open));
+    spawn!(move || set_open(&app2, open));
 }
 
 /// The ball peeks out of its edge while the pointer is on it.
@@ -389,7 +389,7 @@ pub fn dock_tab(tab: String) {
 /// nearest side of the screen. A press that hardly moves is a click: open or close.
 #[tauri::command]
 pub fn dock_press(app: AppHandle) {
-    std::thread::spawn(move || {
+    spawn!(move || {
         let Some(w) = app.get_webview_window("dock") else { return };
         let (Ok(start), Ok(pos)) = (app.cursor_position(), w.outer_position()) else { return };
         let (gx, gy) = (start.x - pos.x as f64, start.y - pos.y as f64);
@@ -845,7 +845,7 @@ pub fn timer_stop() {
 }
 
 fn run_timer(app: AppHandle, gen: u64) {
-    std::thread::spawn(move || loop {
+    spawn!(move || loop {
         std::thread::sleep(Duration::from_millis(400));
         let Some(t) = with(|d| d.timer.clone()) else { return };
         if t.gen != gen || t.state != "running" {
@@ -896,7 +896,7 @@ pub fn ending(app: &AppHandle, text: String, kind: &'static str, end: &TimerEnd)
     let p = WalkPayload { text, seq, kind, motion: end.motion, sound: end.sound };
     *LAST_WALK.lock().unwrap() = Some(p.clone());
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         let w = match app.get_webview_window("walk") {
             Some(w) => w,
             None => {

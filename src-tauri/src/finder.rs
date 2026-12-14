@@ -318,7 +318,7 @@ fn trash(app: &AppHandle, paths: &[String]) -> Result<(), String> {
 /// never finishes being made, and nothing else reaches the app after that.
 pub fn open(app: &AppHandle, path: Option<String>) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if OPENING.swap(true, std::sync::atomic::Ordering::SeqCst) {
             return; // a second click while the first is still opening it
@@ -696,13 +696,13 @@ pub fn check(dir: &str) {
         let _ = std::fs::metadata(&p);
         eprintln!("finder check: {p}: kind (own thread)");
         let p1 = p.clone();
-        let k = std::thread::spawn(move || crate::mac_meta::kind(&p1)).join();
+        let k = spawn!(move || crate::mac_meta::kind(&p1)).join();
         eprintln!("finder check: {p}: kind {k:?}; media (own thread)");
         let p1 = p.clone();
-        let m = std::thread::spawn(move || crate::mac_meta::media(&p1)).join();
+        let m = spawn!(move || crate::mac_meta::media(&p1)).join();
         eprintln!("finder check: {p}: media {m:?}; quick look (own thread)");
         let p2 = p.clone();
-        let t = std::thread::spawn(move || crate::mac_meta::quick_look(&p2, 256).map(|u| u.len())).join();
+        let t = spawn!(move || crate::mac_meta::quick_look(&p2, 256).map(|u| u.len())).join();
         eprintln!("finder check: {p}: quick look {t:?}; icon");
         let i = crate::win::icon_data_url_sized(&p, 256.0).map(|u| u.len());
         eprintln!("finder check: {p}: icon {i:?}; details");

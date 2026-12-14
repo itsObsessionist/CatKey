@@ -214,7 +214,7 @@ fn worker(app: AppHandle, rx: Receiver<Input>) {
 #[tauri::command]
 pub fn paws_try() {
     let was = ON.swap(true, Ordering::SeqCst);
-    std::thread::spawn(move || {
+    spawn!(move || {
         for i in [Input::Down, Input::Up] {
             input(i);
             std::thread::sleep(Duration::from_millis(60));

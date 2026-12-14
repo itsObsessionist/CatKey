@@ -438,7 +438,7 @@ pub fn demo() {
 /// The tip's own buttons, the window's Dismiss and the timer all end here.
 pub fn hide() {
     let Some(app) = APP.lock().ok().and_then(|g| g.clone()) else { return };
-    std::thread::spawn(move || {
+    spawn!(move || {
         if let Some(w) = app.get_webview_window("coach") {
             if let Ok(h) = w.hwnd() {
                 unsafe { ShowWindow(h.0 as HWND, SW_HIDE) };
@@ -470,7 +470,7 @@ fn show(mut p: TipPayload) {
     let mut pt = POINT { x: 0, y: 0 };
     unsafe { GetCursorPos(&mut pt) };
     // Windows are made and moved from their own thread (never from a window callback).
-    std::thread::spawn(move || {
+    spawn!(move || {
         let w = match app.get_webview_window("coach") {
             Some(w) => w,
             None => match build(&app) {

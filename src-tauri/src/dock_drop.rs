@@ -83,7 +83,7 @@ impl IDropTarget_Impl for DockTarget_Impl {
         unsafe { *effect = if ok { DROPEFFECT_COPY } else { DROPEFFECT_NONE } };
         if ok {
             let to = self.to;
-            std::thread::spawn(move || crate::dock::drag_phase("enter", to));
+            spawn!(move || crate::dock::drag_phase("enter", to));
         }
         Ok(())
     }
@@ -96,7 +96,7 @@ impl IDropTarget_Impl for DockTarget_Impl {
     fn DragLeave(&self) -> windows::core::Result<()> {
         if self.ok.get() {
             let to = self.to;
-            std::thread::spawn(move || crate::dock::drag_phase("leave", to));
+            spawn!(move || crate::dock::drag_phase("leave", to));
         }
         Ok(())
     }
@@ -111,7 +111,7 @@ impl IDropTarget_Impl for DockTarget_Impl {
         let (paths, text) = unsafe { read(o) };
         unsafe { *effect = DROPEFFECT_COPY };
         let to = self.to;
-        std::thread::spawn(move || {
+        spawn!(move || {
             crate::dock::dropped(paths, text);
             crate::dock::drag_phase("drop", to);
         });
@@ -131,7 +131,7 @@ pub fn attach(w: &tauri::WebviewWindow) {
     // WebView2 can make its inner windows a little after the window itself: look again, so
     // the ones that came later catch drops too (the island missed every drop otherwise).
     let w = w.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         for wait in [700u64, 2500, 6000] {
             std::thread::sleep(std::time::Duration::from_millis(wait));
             let w2 = w.clone();
@@ -179,7 +179,7 @@ unsafe extern "system" fn dropped_files(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
     DragFinish(h);
     let to = ADMIN_TO.with(|m| m.borrow().iter().find(|(k, _)| *k == hwnd.0 as isize).map(|(_, t)| *t)).unwrap_or("dock");
     if !paths.is_empty() {
-        std::thread::spawn(move || {
+        spawn!(move || {
             crate::dock::drag_phase("enter", to);
             crate::dock::dropped(paths, String::new());
             crate::dock::drag_phase("drop", to);

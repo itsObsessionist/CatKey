@@ -268,7 +268,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
             .map_err(|e| format!("couldn't start the new version: {e}"))?;
     }
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_millis(400));
         app.exit(0);
     });
@@ -340,7 +340,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         .spawn()
         .map_err(|e| e.to_string())?;
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_millis(400));
         app.exit(0);
     });
@@ -393,7 +393,7 @@ fn idle_secs() -> u64 {
 /// nobody is using the computer (no key or mouse for 3 minutes); otherwise the window
 /// just says a new version is ready.
 pub fn start_background(app: AppHandle) {
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_secs(8));
         report_last_update(&app);
         std::thread::sleep(Duration::from_secs(37));

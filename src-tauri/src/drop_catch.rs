@@ -95,7 +95,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             ShowWindow(hwnd, SW_HIDE);
             crate::log(&format!("drops: {} dropped on the island (admin mode)", paths.len()));
             if !paths.is_empty() {
-                std::thread::spawn(move || {
+                spawn!(move || {
                     crate::dock::dropped(paths, String::new());
                     crate::dock::drag_phase("drop", "island");
                 });

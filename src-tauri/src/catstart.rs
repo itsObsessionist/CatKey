@@ -31,7 +31,7 @@ fn now_ms() -> u64 {
 pub fn start(app: &AppHandle) {
     *APP.lock().unwrap() = Some(app.clone());
     #[cfg(windows)]
-    std::thread::spawn(watch_windows_start);
+    spawn!(watch_windows_start);
 }
 
 /// Until when Windows' own Start may open (asked for with Cat Start's Windows Start button).
@@ -110,7 +110,7 @@ fn watch_windows_start() {
 /// Open Cat Start (never close it), even straight after it was hidden.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn show_now() {
-    std::thread::spawn(|| {
+    spawn!(|| {
         let Some(app) = app_handle() else { return };
         if app.get_webview_window("catstart").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false) {
             return;
@@ -205,7 +205,7 @@ fn place(w: &WebviewWindow) {
 /// page never finishes being made, and nothing else reaches the app after that (no windows,
 /// no pictures, no settings) until it's restarted.
 pub fn toggle() {
-    std::thread::spawn(toggle_now);
+    spawn!(toggle_now);
 }
 
 fn toggle_now() {
@@ -817,7 +817,7 @@ pub fn catstart_windows_start(app: AppHandle, q: Option<String>) {
     let q = q.unwrap_or_default().trim().chars().take(80).collect::<String>();
     ALLOW_WIN_START.store(now_ms() + if q.is_empty() { 4000 } else { 6000 }, Ordering::SeqCst);
     #[cfg(windows)]
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_millis(160));
         crate::taskbar::peek();
         std::thread::sleep(Duration::from_millis(60));

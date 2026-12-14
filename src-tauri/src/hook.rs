@@ -660,7 +660,7 @@ pub fn start(compiled: Arc<Compiled>, enabled: bool, effects: Sender<Effect>) {
     if !spawn_keyboard_thread(compiled, enabled, effects) {
         crate::log("could not start the keyboard thread");
     }
-    std::thread::spawn(|| {
+    spawn!(|| {
         // Once, for the log: how long Windows waits for a keyboard hook before skipping it
         // (and, from Windows 7 on, dropping it without a word).
         let t = hooks_timeout_ms();
@@ -710,7 +710,7 @@ fn kb_log(text: &str) {
     }
     LAST_KB_LOG.store(now.max(1), Ordering::Relaxed);
     let text = text.to_string();
-    std::thread::spawn(move || crate::log(&text));
+    spawn!(move || crate::log(&text));
 }
 
 unsafe fn install() -> HHOOK {

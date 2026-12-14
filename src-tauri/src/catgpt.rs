@@ -116,7 +116,7 @@ fn folder(kind: &str) -> PathBuf {
 pub fn start(app: &AppHandle) {
     *APP.lock().unwrap() = Some(app.clone());
     // Look for Claude and ChatGPT once, early and quietly, so the wheel never waits for it.
-    std::thread::spawn(|| {
+    spawn!(|| {
         std::thread::sleep(Duration::from_secs(6));
         detect_apps();
     });
@@ -209,12 +209,12 @@ fn apps_now() -> Vec<AiApp> {
     match cached {
         Some((age, list)) => {
             if age > Duration::from_secs(90) {
-                std::thread::spawn(detect_apps);
+                spawn!(detect_apps);
             }
             list
         }
         None => {
-            std::thread::spawn(detect_apps);
+            spawn!(detect_apps);
             let (claude, codex) = (crate::win::has_protocol("claude"), crate::win::has_protocol("codex"));
             vec![
                 AiApp { id: "claude", name: "Claude", installed: claude, deep: claude },
@@ -601,7 +601,7 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
     }
     // Put back what was on the clipboard before (if it was words).
     if let Some(t) = old_clip.filter(|t| !t.is_empty()) {
-        std::thread::spawn(move || {
+        spawn!(move || {
             std::thread::sleep(Duration::from_millis(1500));
             crate::win::clipboard_write_text(&t);
         });
@@ -781,7 +781,7 @@ static LAST_WHEEL: Mutex<Option<WheelPayload>> = Mutex::new(None);
 /// runs, it stops the recording.
 pub fn wheel() {
     let Some(a) = app() else { return };
-    std::thread::spawn(move || {
+    spawn!(move || {
         if RECORDING.lock().map(|r| r.is_some()).unwrap_or(false) {
             let _ = record_stop();
             return;
@@ -800,7 +800,7 @@ pub fn wheel() {
 #[allow(dead_code)]
 fn wheel_at_pointer() {
     let Some(a) = app() else { return };
-    std::thread::spawn(move || {
+    spawn!(move || {
         let Some(w) = window(&a, "catgpt", "catgpt.html", true) else { return };
         if !w.is_visible().unwrap_or(false) {
             remember_front();
@@ -824,7 +824,7 @@ fn wheel_at_pointer() {
 pub fn from_shortcut(what: &str) {
     match what {
         "shot" | "screenshot" => {
-            std::thread::spawn(|| {
+            spawn!(|| {
                 if let Err(e) = shot_blocking() {
                     notify(&e);
                 } else {
@@ -835,12 +835,12 @@ pub fn from_shortcut(what: &str) {
         "draw" | "canvas" => {
             remember_front();
             *CANVAS_AREA.lock().unwrap() = None;
-            std::thread::spawn(|| {
+            spawn!(|| {
                 let _ = canvas_open(false);
             });
         }
         "record" => {
-            std::thread::spawn(|| {
+            spawn!(|| {
                 let on = RECORDING.lock().map(|r| r.is_some()).unwrap_or(false);
                 let r = if on { record_stop().map(|_| ()) } else { record_start() };
                 if let Err(e) = r {
@@ -1128,7 +1128,7 @@ fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
     pill(true);
     give_back();
     // Stop by itself at the limit (only this recording, not a later one).
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_secs(MAX_REC_SECS + 2));
         if RECORDING.lock().map(|r| r.as_ref().map(|r| r.gen) == Some(gen)).unwrap_or(false) {
             let _ = record_stop();
@@ -2089,7 +2089,7 @@ fn ci_clicks() {
     let answers = |what: &str| -> bool {
         let (tx, rx) = channel();
         let a2 = a.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let (tx2, rx2) = channel();
             let _ = a2.run_on_main_thread(move || {
                 let _ = tx2.send(());
@@ -2103,7 +2103,7 @@ fn ci_clicks() {
     let shown = |label: &'static str| -> String {
         let (tx, rx) = channel();
         let a2 = a.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let _ = tx.send(a2.get_webview_window(label).map(|w| w.is_visible().unwrap_or(false)));
         });
         match rx.recv_timeout(Duration::from_secs(3)) {

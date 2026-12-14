@@ -191,7 +191,7 @@ mod mac {
             w.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
                     let (w3, l3) = (w2.clone(), l2.clone());
-                    std::thread::spawn(move || store(&l3, measure(&w3)));
+                    spawn!(move || store(&l3, measure(&w3)));
                 }
             });
             crate::log(&format!("shape: {label} lets the pointer through outside what it draws"));
@@ -266,7 +266,7 @@ mod mac {
                     .collect()
             };
             if !stale.is_empty() && !MEASURING.swap(true, Ordering::SeqCst) {
-                std::thread::spawn(move || {
+                spawn!(move || {
                     for (label, w) in stale {
                         store(&label, measure(&w));
                     }

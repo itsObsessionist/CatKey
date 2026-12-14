@@ -9,7 +9,7 @@ const LABEL: &str = "permit";
 /// Ask for `kind` ("mic"). From any thread: the window is made on one of its own.
 pub fn show(app: &AppHandle, kind: &'static str) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.eval(&format!("window.__permit && window.__permit('{kind}')"));
             place(&app, &w);
@@ -86,7 +86,7 @@ const GUIDE: &str = "guide";
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn guide(app: &AppHandle, list: &'static str) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         if let Some(w) = app.get_webview_window(GUIDE) {
             let _ = w.close();
             std::thread::sleep(std::time::Duration::from_millis(250));
@@ -117,7 +117,7 @@ pub fn guide(app: &AppHandle, list: &'static str) {
         crate::mac_win::set_layer(&w, crate::mac_win::level::OVER_MENU_BAR, crate::mac_win::behavior::EVERYWHERE);
         // It closes by itself after a while.
         let w2 = w.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             std::thread::sleep(std::time::Duration::from_secs(180));
             let _ = w2.close();
         });

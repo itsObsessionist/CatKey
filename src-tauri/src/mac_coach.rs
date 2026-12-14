@@ -343,7 +343,7 @@ pub fn demo() {
 /// The tip's own buttons, the window's Dismiss and the timer all end here.
 pub fn hide() {
     let Some(app) = APP.lock().ok().and_then(|g| g.clone()) else { return };
-    std::thread::spawn(move || {
+    spawn!(move || {
         if let Some(w) = app.get_webview_window("coach") {
             let _ = w.hide();
         }
@@ -371,7 +371,7 @@ fn show(mut p: TipPayload) {
         *g = Some(p.clone());
     }
     let at = crate::win::pointer().unwrap_or((0.0, 0.0));
-    std::thread::spawn(move || {
+    spawn!(move || {
         let w = match app.get_webview_window("coach") {
             Some(w) => w,
             None => match build(&app) {

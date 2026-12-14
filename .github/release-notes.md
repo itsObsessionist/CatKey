@@ -1,6 +1,10 @@
-## Cat Key 2.25.1: the tucked dock stays tucked
+## Cat Key 2.25.2: knowing what costs what
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Windows**
+- **The usage note in Cat Key's log now names who's busy:** each busy web-view process by the window it draws (the island, the dock, the widgets, the wallpaper…) or as the graphics helper, and, when Cat Key itself is working hard, its busiest threads. It's what the next round of trimming is measured with.
+### Also in 2.25.1: the tucked dock stays tucked
 
 **Fixed (Mac)**
 - **Pointing at the island (or anywhere but the bottom edge) no longer brings up a tucked-away Cat Dock.** Once a window has covered it, it stays away and comes up only while you touch the bottom edge, then goes away again.

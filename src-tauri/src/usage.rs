@@ -13,6 +13,121 @@ use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCES
 /// (processor seconds used so far, memory in bytes, how many) for Cat Key and for its web views.
 type Each = Vec<(u32, f64)>;
 
+/// Which window (or helper) each web-view process works for, as WebView2 tells it: "island",
+/// "appdock", "gpu"… So the busiest few in the log say whose work it is.
+static NAMES: std::sync::Mutex<Vec<(u32, String)>> = std::sync::Mutex::new(Vec::new());
+
+fn ask_names(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    use webview2_com::GetProcessExtendedInfosCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows::core::Interface;
+    let Some(w) = app.webview_windows().into_values().next() else { return };
+    let _ = w.with_webview(|pw| unsafe {
+        let Ok(core) = pw.controller().CoreWebView2() else { return };
+        let Ok(env) = core.cast::<ICoreWebView2_2>().and_then(|c| c.Environment()) else { return };
+        let Ok(env) = env.cast::<ICoreWebView2Environment13>() else { return };
+        let handler = GetProcessExtendedInfosCompletedHandler::create(Box::new(|_hr, list| {
+            let Some(list) = list else { return Ok(()) };
+            let mut out: Vec<(u32, String)> = Vec::new();
+            let mut n = 0u32;
+            list.Count(&mut n)?;
+            for i in 0..n {
+                let Ok(x) = list.GetValueAtIndex(i) else { continue };
+                let Ok(info) = x.ProcessInfo() else { continue };
+                let (mut pid, mut kind) = (0i32, COREWEBVIEW2_PROCESS_KIND(0));
+                let _ = info.ProcessId(&mut pid);
+                let _ = info.Kind(&mut kind);
+                let mut name = match kind.0 { 0 => "browser", 1 => "page", 2 => "utility", 3 => "sandbox", 4 => "gpu", _ => "helper" }.to_string();
+                if kind.0 == 1 {
+                    let mut pages: Vec<String> = Vec::new();
+                    if let Ok(frames) = x.AssociatedFrameInfos() {
+                        if let Ok(it) = frames.GetIterator() {
+                            let mut has = windows::core::BOOL(0);
+                            let _ = it.HasCurrent(&mut has);
+                            while has.as_bool() {
+                                if let Ok(f) = it.GetCurrent() {
+                                    let mut src = windows::core::PWSTR::null();
+                                    if f.Source(&mut src).is_ok() && !src.is_null() {
+                                        let url = src.to_string().unwrap_or_default();
+                                        windows::Win32::System::Com::CoTaskMemFree(Some(src.0 as _));
+                                        let page = url.rsplit('/').next().unwrap_or("").split(['?', '#']).next().unwrap_or("").trim_end_matches(".html").to_string();
+                                        if !page.is_empty() && !pages.contains(&page) {
+                                            pages.push(page);
+                                        }
+                                    }
+                                }
+                                let _ = it.MoveNext(&mut has);
+                            }
+                        }
+                    }
+                    if !pages.is_empty() {
+                        name = pages.join("+");
+                    }
+                }
+                out.push((pid as u32, name));
+            }
+            if let Ok(mut m) = NAMES.lock() {
+                *m = out;
+            }
+            Ok(())
+        }));
+        let _ = env.GetProcessExtendedInfos(&handler);
+    });
+}
+
+/// Cat Key's own threads: (id, processor seconds so far, name).
+fn threads() -> Vec<(u32, f64, String)> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32};
+    use windows_sys::Win32::System::Threading::{GetThreadDescription, GetThreadTimes, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
+    let me = std::process::id();
+    let mut out = Vec::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return out;
+        }
+        let mut te: THREADENTRY32 = std::mem::zeroed();
+        te.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+        let mut ok = Thread32First(snap, &mut te) != 0;
+        while ok {
+            if te.th32OwnerProcessID == me {
+                let h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, 0, te.th32ThreadID);
+                if !h.is_null() {
+                    let z = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+                    let (mut c, mut e, mut k, mut u) = (z, z, z, z);
+                    if GetThreadTimes(h, &mut c, &mut e, &mut k, &mut u) != 0 {
+                        let t = |f: FILETIME| ((f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64) as f64 / 1e7;
+                        let mut p: *mut u16 = std::ptr::null_mut();
+                        let mut name = String::new();
+                        if GetThreadDescription(h, &mut p) >= 0 && !p.is_null() {
+                            let mut n = 0;
+                            while *p.add(n) != 0 && n < 256 {
+                                n += 1;
+                            }
+                            name = String::from_utf16_lossy(std::slice::from_raw_parts(p, n));
+                            LocalFree(p as _);
+                        }
+                        if name.is_empty() {
+                            name = format!("#{}", te.th32ThreadID);
+                        }
+                        out.push((te.th32ThreadID, t(k) + t(u), name));
+                    }
+                    CloseHandle(h);
+                }
+            }
+            ok = Thread32Next(snap, &mut te) != 0;
+        }
+        CloseHandle(snap);
+    }
+    out
+}
+
+fn name_of(pid: u32) -> String {
+    NAMES.lock().ok().and_then(|m| m.iter().find(|(p, _)| *p == pid).map(|(_, n)| n.clone())).unwrap_or_else(|| "?".into())
+}
+
 fn sample() -> Option<([(f64, u64, u32); 2], Each)> {
     let me = std::process::id();
     let mut all: Vec<(u32, u32)> = Vec::new();
@@ -74,10 +189,10 @@ fn sample() -> Option<([(f64, u64, u32); 2], Each)> {
     Some((out, each))
 }
 
-pub fn start() {
+pub fn start(app: tauri::AppHandle) {
     std::thread::Builder::new()
         .name("catkey-usage".into())
-        .spawn(|| {
+        .spawn(move || {
             let cores = unsafe {
                 let mut si: SYSTEM_INFO = std::mem::zeroed();
                 GetSystemInfo(&mut si);
@@ -87,10 +202,13 @@ pub fn start() {
             std::thread::sleep(Duration::from_secs(120));
             let mut wait = Duration::from_secs(60);
             loop {
+                let ta = threads();
                 let Some((a, ea)) = sample() else { return };
                 let t0 = Instant::now();
                 std::thread::sleep(wait);
+                ask_names(&app);
                 let Some((b, eb)) = sample() else { return };
+                let tb = threads();
                 let secs = t0.elapsed().as_secs_f64().max(1.0);
                 // (A web view that closed meanwhile takes its seconds with it: never below zero.)
                 let pct = |i: usize| ((b[i].0 - a[i].0).max(0.0) / secs / cores * 100.0, (b[i].0 - a[i].0).max(0.0) / secs * 100.0);
@@ -109,9 +227,15 @@ pub fn start() {
                 ));
                 // The busiest few web-view processes, each as a share of one core: one of them
                 // doing most of the work points at one window (or the graphics helper).
-                let mut top: Vec<f64> = eb.iter().filter_map(|(pid, t1)| ea.iter().find(|(p, _)| p == pid).map(|(_, t0)| (t1 - t0).max(0.0) / secs * 100.0)).collect();
-                top.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
-                crate::log(&format!("usage: the busiest web-view processes, of one core: {}", top.iter().take(5).map(|v| format!("{v:.1}%")).collect::<Vec<_>>().join(", ")));
+                let mut top: Vec<(f64, u32)> = eb.iter().filter_map(|(pid, t1)| ea.iter().find(|(p, _)| p == pid).map(|(_, t0)| ((t1 - t0).max(0.0) / secs * 100.0, *pid))).collect();
+                top.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
+                // And inside Cat Key itself, the busiest threads (by name), when it's doing much.
+                if own1 >= 2.0 {
+                    let mut th: Vec<(f64, String)> = tb.iter().filter_map(|(id, t1, n)| ta.iter().find(|(i, _, _)| i == id).map(|(_, t0, _)| ((t1 - t0).max(0.0) / secs * 100.0, n.clone()))).collect();
+                    th.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
+                    crate::log(&format!("usage: Cat Key's busiest threads, of one core: {}", th.iter().take(6).map(|(v, n)| format!("{n} {v:.1}%")).collect::<Vec<_>>().join(", ")));
+                }
+                crate::log(&format!("usage: the busiest web-view processes, of one core: {}", top.iter().take(6).map(|(v, pid)| format!("{} {v:.1}%", name_of(*pid))).collect::<Vec<_>>().join(", ")));
                 wait = Duration::from_secs(300);
             }
         })

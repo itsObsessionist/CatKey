@@ -141,7 +141,7 @@ pub fn permission_allow(app: AppHandle, id: String) -> Result<(), String> {
         // when no question came up, so nothing covers the question.
         let app2 = app.clone();
         let which = id.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let (page, list, asked): (&str, &'static str, bool) = match which.as_str() {
                 "accessibility" => {
                     let asked = if crate::win::keyboard_allowed() {

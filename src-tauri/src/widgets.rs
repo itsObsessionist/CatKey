@@ -71,7 +71,7 @@ pub fn set_settings(s: &WidgetSettings) {
     }
     if any {
         let app2 = app.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let w = match app2.get_webview_window("widgets") {
                 Some(w) => w,
                 None => match build(&app2) {

@@ -89,7 +89,7 @@ pub fn set_settings(s: &WallpaperSettings) {
     let _ = app.emit_to("wallpaper", "ck://wallpaper", s);
     if s.on {
         let app2 = app.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             if app2.get_webview_window("wallpaper").is_none() && !BUILDING.load(Ordering::SeqCst) {
                 set_status("starting", String::new());
                 if let Some(w) = build(&app2) {

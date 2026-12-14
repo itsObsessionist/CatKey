@@ -5,6 +5,13 @@
 //! the app reads the same: `win` (system helpers), `hook` (the keyboard engine's eyes and
 //! hands), `coach` and `purr`. On a Mac they come from the `mac*` files.
 
+/// A thread named after where it starts (file:line), so the usage log can say which one is busy.
+macro_rules! spawn {
+    ($f:expr) => {
+        std::thread::Builder::new().name(concat!(file!(), ":", line!()).into()).spawn($f).expect("failed to spawn thread")
+    };
+}
+
 mod app;
 mod catgpt;
 mod commands;

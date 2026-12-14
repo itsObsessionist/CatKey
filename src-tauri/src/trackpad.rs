@@ -287,7 +287,7 @@ fn act(o: SwipeOut) {
             crate::alttab::pad(Some(d));
             // If Windows' own swipe is still on (Windows reads the setting only at sign-in on
             // some PCs), its switcher comes up too: say so, once.
-            std::thread::spawn(|| {
+            spawn!(|| {
                 std::thread::sleep(Duration::from_millis(300));
                 let f = crate::win::front_window().to_lowercase();
                 static SAID: AtomicBool = AtomicBool::new(false);

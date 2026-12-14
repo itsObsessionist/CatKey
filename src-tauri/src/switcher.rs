@@ -177,7 +177,7 @@ pub fn from_win_key() {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn show_near() {
     let Some(app) = app_handle() else { return };
-    std::thread::spawn(move || {
+    spawn!(move || {
         if !with(|s| s.open).unwrap_or(false) {
             open(&app, How::Near);
         }
@@ -187,7 +187,7 @@ pub fn show_near() {
 /// Its own key: up beside the pointer, or away again if it's out.
 fn summon() {
     let Some(app) = app_handle() else { return };
-    std::thread::spawn(move || {
+    spawn!(move || {
         if with(|s| s.open).unwrap_or(false) {
             hide_panel();
             return;
@@ -309,7 +309,7 @@ pub fn set_settings(s: &SwitcherSettings) {
 /// Make the window ahead of time, so the first pop-up is as quick as the rest.
 fn prepare(app: &AppHandle) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         build(&app);
     });
 }
@@ -354,7 +354,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     w.on_window_event(|e| {
         // Opened with a shortcut: clicking anywhere else puts it away.
         if let tauri::WindowEvent::Focused(false) = e {
-            std::thread::spawn(|| {
+            spawn!(|| {
                 std::thread::sleep(Duration::from_millis(150));
                 let keys = with(|s| s.open && matches!(s.how, How::Keys | How::Near)).unwrap_or(false);
                 let focused = app_handle()
@@ -530,7 +530,7 @@ fn open_inner(app: &AppHandle, how: How) {
         // Its own key was the Windows key: Windows must not think it's still held (the next
         // key typed into the panel would be Win + that key).
         #[cfg(windows)]
-        std::thread::spawn(|| {
+        spawn!(|| {
             for ms in [40, 260] {
                 std::thread::sleep(Duration::from_millis(ms));
                 crate::hook::unstick_win();
@@ -614,7 +614,7 @@ pub fn switch_capture_key(on: bool) {
 }
 
 fn tell_switch(event: &'static str, what: String) {
-    std::thread::spawn(move || {
+    spawn!(move || {
         if let Some(w) = app_handle().and_then(|a| a.get_webview_window("switch")) {
             let _ = w.emit_to("switch", event, what);
         }
@@ -679,7 +679,7 @@ fn hide_panel() {
     }
     let Some(w) = app.get_webview_window("switch") else { return };
     let _ = w.emit("ck://switch-close", ());
-    std::thread::spawn(move || {
+    spawn!(move || {
         // Let it fade, unless it opened again meanwhile.
         std::thread::sleep(Duration::from_millis(120));
         if !with(|s| s.open).unwrap_or(false) {
@@ -695,7 +695,7 @@ pub fn from_shortcut() {
         hide_panel();
         return;
     }
-    std::thread::spawn(move || open(&app, How::Keys));
+    spawn!(move || open(&app, How::Keys));
 }
 
 // ------------------------------------------------------------------ icons
@@ -723,7 +723,7 @@ fn known_icons(items: &[SwitchItem]) -> (HashMap<String, String>, Vec<(String, S
 }
 
 fn fetch_icons(missing: Vec<(String, String, String)>) {
-    std::thread::spawn(move || {
+    spawn!(move || {
         let mut got = HashMap::new();
         for (key, path, id) in missing {
             #[cfg(windows)]
@@ -910,7 +910,7 @@ fn place_bow_later() {
     if BOW_BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    spawn!(|| {
         place_bow();
         BOW_BUSY.store(false, Ordering::SeqCst);
     });
@@ -1111,7 +1111,7 @@ pub fn switch_minimize(id: String) {
     }
     #[cfg(not(windows))]
     let _ = id;
-    std::thread::spawn(|| {
+    spawn!(|| {
         std::thread::sleep(Duration::from_millis(250));
         refresh();
     });
@@ -1121,7 +1121,7 @@ pub fn switch_minimize(id: String) {
 #[tauri::command(async)]
 pub fn switch_pin(app: AppHandle, path: String, name: String, pin: bool) {
     crate::appdock::appdock_pin(app, path, name, pin, None);
-    std::thread::spawn(|| {
+    spawn!(|| {
         std::thread::sleep(Duration::from_millis(150));
         refresh();
     });
@@ -1171,7 +1171,7 @@ pub fn switch_hide() {
 /// "Try it" in the settings: show it at the chosen spot.
 #[tauri::command]
 pub fn switch_try(app: AppHandle) {
-    std::thread::spawn(move || open(&app, How::Try));
+    spawn!(move || open(&app, How::Try));
 }
 
 /// For the release check: put the panel away as a click outside would.
@@ -1184,7 +1184,7 @@ pub fn self_test(app: &AppHandle) {
     let n = crate::win::switch_windows().len();
     crate::log(&format!("switch: {n} windows to switch to"));
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         open(&app, How::Try);
         let shown = app.get_webview_window("switch").and_then(|w| w.is_visible().ok()).unwrap_or(false);
         crate::log(&format!("switch: panel shown {shown}"));

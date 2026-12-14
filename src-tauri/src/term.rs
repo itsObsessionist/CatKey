@@ -168,7 +168,7 @@ fn open(app: &AppHandle, kind: &str, shell_id: Option<&str>, cwd: Option<&str>, 
     let mut reader = pty.master.try_clone_reader().map_err(|e| e.to_string())?;
     let mut writer = pty.master.take_writer().map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
-    std::thread::spawn(move || {
+    spawn!(move || {
         for bytes in rx {
             if writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
                 break;
@@ -181,7 +181,7 @@ fn open(app: &AppHandle, kind: &str, shell_id: Option<&str>, cwd: Option<&str>, 
     // What it prints, to the window (and kept), as it comes.
     let o = out.clone();
     let a = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         let mut buf = vec![0u8; 32 * 1024];
         loop {
             match reader.read(&mut buf) {
@@ -229,7 +229,7 @@ fn open(app: &AppHandle, kind: &str, shell_id: Option<&str>, cwd: Option<&str>, 
     };
     if let Some(c) = starter {
         let tx = tx.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             std::thread::sleep(Duration::from_millis(if cfg!(windows) { 900 } else { 450 }));
             let _ = tx.send(format!("{c}\r").into_bytes());
         });
@@ -351,7 +351,7 @@ pub fn open_hub(app: &AppHandle, view: Option<&str>) {
     // 2.14.0). Like Cat Finder, it opens from a thread of its own.
     let app = app.clone();
     let view = view.map(String::from);
-    std::thread::spawn(move || {
+    spawn!(move || {
         static OPENING: AtomicBool = AtomicBool::new(false);
         if OPENING.swap(true, Ordering::SeqCst) {
             return; // a second click while the first is still opening it
@@ -530,7 +530,7 @@ pub fn self_check() -> bool {
         let mut reader = pty.master.try_clone_reader().map_err(|e| e.to_string())?;
         let mut writer = pty.master.take_writer().map_err(|e| e.to_string())?;
         let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let mut buf = [0u8; 8192];
             while let Ok(n) = reader.read(&mut buf) {
                 if n == 0 || tx.send(buf[..n].to_vec()).is_err() {

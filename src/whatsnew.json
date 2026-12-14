@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.25.2",
+  "date": "2026-12-14",
+  "lines": [
+   "Windows: the usage note in the log says which window or part of Cat Key is busy"
+  ]
+ },
+ {
   "version": "2.25.1",
   "date": "2026-12-14",
   "lines": [

@@ -175,7 +175,7 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
         || old.settings.admin_mode != cfg.settings.admin_mode
     {
         let s = cfg.settings.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             if let Err(e) = apply_startup(&s) {
                 crate::log(&format!("startup setting: {e}"));
             }
@@ -270,7 +270,7 @@ pub fn pulse() {
 /// window can open, no setting gets through and no picture loads: the log says so, once when
 /// it stops and once if it comes back.
 fn watch_answers(app: AppHandle) {
-    std::thread::spawn(move || {
+    spawn!(move || {
         let mut misses = 0u32;
         let mut stuck = false;
         loop {
@@ -368,7 +368,7 @@ pub fn show_main(app: &AppHandle) {
     // On Windows, creating a webview from the main thread inside an event handler
     // (tray click, menu, second-instance callback) deadlocks. Build it from a thread.
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         build_main(&app);
         CREATING.store(false, Ordering::SeqCst);
     });
@@ -464,7 +464,7 @@ pub fn tool_keys_set(app: AppHandle, tool: String, name: String) {
     let target = format!("catkey://{}", tool.trim().trim_end_matches('/'));
     let a = app.clone();
     // The page may still be waking up: say it twice, it opens one editor.
-    std::thread::spawn(move || {
+    spawn!(move || {
         for wait in [150u64, 900] {
             std::thread::sleep(Duration::from_millis(wait));
             let _ = a.emit_to("main", "ck://new-rule", serde_json::json!({ "target": target, "name": name }));
@@ -933,7 +933,7 @@ pub fn run(args: Vec<String>) {
             #[cfg(windows)]
             crate::privacy::start(&handle);
             #[cfg(windows)]
-            crate::usage::start();
+            crate::usage::start(handle.clone());
             tray::create(&handle)?;
             start_dispatcher(handle.clone(), rx);
             crate::coach::start(handle.clone(), handle.state::<AppState>().dir.clone(), &coach_settings);
@@ -951,7 +951,7 @@ pub fn run(args: Vec<String>) {
             crate::perms::watch(handle.clone());
             // For the release checks: a real shell in the CatGPT app's terminal answers; then quit.
             if std::env::args().any(|a| a == "--term-check") {
-                std::thread::spawn(|| {
+                spawn!(|| {
                     std::thread::sleep(std::time::Duration::from_secs(3));
                     let ok = crate::term::self_check();
                     std::process::exit(if ok { 0 } else { 3 });
@@ -961,7 +961,7 @@ pub fn run(args: Vec<String>) {
             // folder, on the threads Cat Finder itself uses; then quit.
             #[cfg(target_os = "macos")]
             if let Some(dir) = std::env::args().skip_while(|a| a != "--finder-check").nth(1) {
-                std::thread::spawn(move || {
+                spawn!(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
                     crate::finder::check(&dir);
                     eprintln!("finder check: all done");
@@ -984,7 +984,7 @@ pub fn run(args: Vec<String>) {
             // (this window hidden, the widgets and the wallpaper on), then opens Cat Start.
             if std::env::args().any(|a| a == "--show-off") {
                 let h = handle.clone();
-                std::thread::spawn(move || {
+                spawn!(move || {
                     std::thread::sleep(Duration::from_secs(36));
                     if let Some(w) = h.get_webview_window("main") {
                         let _ = w.hide();
@@ -1001,7 +1001,7 @@ pub fn run(args: Vec<String>) {
             }
             if dock_test {
                 let h = handle.clone();
-                std::thread::spawn(move || {
+                spawn!(move || {
                     std::thread::sleep(Duration::from_secs(3));
                     crate::dock::walk(&h, "Release check: the cat walks.".into());
                     crate::dock::timer_start(h.clone(), 0.1, "Release check".into());
@@ -1043,7 +1043,7 @@ pub fn run(args: Vec<String>) {
                 });
             }
             let saver = handle.clone();
-            std::thread::spawn(move || loop {
+            spawn!(move || loop {
                 std::thread::sleep(Duration::from_secs(120));
                 save_stats(&saver);
             });
@@ -1068,7 +1068,7 @@ pub fn run(args: Vec<String>) {
                     }
                 })
                 .ok();
-            std::thread::spawn(move || {
+            spawn!(move || {
                 if let Err(e) = apply_startup(&settings) {
                     crate::log(&format!("startup setting: {e}"));
                 }

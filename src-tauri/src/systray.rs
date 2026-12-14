@@ -92,7 +92,7 @@ pub fn active() -> bool {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn explorer_restarted() {
     #[cfg(windows)]
-    std::thread::spawn(|| {
+    spawn!(|| {
         std::thread::sleep(std::time::Duration::from_millis(1500));
         unsafe { imp::after_explorer() };
     });

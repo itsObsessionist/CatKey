@@ -88,7 +88,7 @@ fn build_page(app: &AppHandle, url: &str) -> Option<WebviewWindow> {
         .on_new_window(move |u, _features| {
             // A link that wants a new window: open it right here instead.
             let app = app3.clone();
-            std::thread::spawn(move || {
+            spawn!(move || {
                 if let Some(w) = app.get_webview_window("islandpage") {
                     let _ = w.navigate(u);
                 }
@@ -200,7 +200,7 @@ fn to_url(text: &str) -> String {
 #[tauri::command]
 pub fn islandweb_open(app: AppHandle, url: Option<String>) {
     let url = url.filter(|u| !u.trim().is_empty()).map(|u| to_url(&u));
-    std::thread::spawn(move || open(&app, url));
+    spawn!(move || open(&app, url));
 }
 
 #[tauri::command]

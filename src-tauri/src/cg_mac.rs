@@ -250,7 +250,7 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
     }
     let stop_stills = Arc::new(AtomicBool::new(false));
     let (stop2, dir, num) = (stop_stills.clone(), frames_dir.to_path_buf(), wh.clone());
-    let stills = std::thread::spawn(move || {
+    let stills = spawn!(move || {
         let mut out = Vec::new();
         let start = Instant::now();
         let mut next = Duration::from_millis(1500);

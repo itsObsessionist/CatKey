@@ -474,7 +474,7 @@ fn show(app: &AppHandle, ses: &mut Session) {
     // Icons the switcher hasn't met yet come a moment later.
     if !missing.is_empty() {
         let app = app.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let mut got = HashMap::new();
             for it in &missing {
                 if let (key, Some(url)) = crate::switcher::icon_now(it) {

@@ -213,7 +213,7 @@ pub fn all() -> Controls {
 /// left to finish by itself).
 fn within<T: Send + 'static>(ms: u64, f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    spawn!(move || {
         let _ = tx.send(f());
     });
     rx.recv_timeout(std::time::Duration::from_millis(ms)).ok()

@@ -98,7 +98,7 @@ fn quit_on_term(app: &AppHandle) {
         libc::signal(libc::SIGTERM, on_term as extern "C" fn(libc::c_int) as libc::sighandler_t);
     }
     let app = app.clone();
-    std::thread::spawn(move || loop {
+    spawn!(move || loop {
         std::thread::sleep(Duration::from_millis(200));
         if TERM.load(Ordering::SeqCst) {
             crate::log("asked to stop: quitting properly");
@@ -133,7 +133,7 @@ pub fn set_settings(s: &AppDockSettings) {
     // The first time it takes the taskbar's place, the apps pinned there come along.
     if s.on && s.replace && !s.windows_pins {
         let app3 = app.clone();
-        std::thread::spawn(move || bring_windows_pins(&app3));
+        spawn!(move || bring_windows_pins(&app3));
     }
     // Pins brought over before 2.11 that point at Update.exe (which opens nothing on its
     // own): switch them to the app itself, once.
@@ -142,12 +142,12 @@ pub fn set_settings(s: &AppDockSettings) {
         static FIXED: AtomicBool = AtomicBool::new(false);
         if !FIXED.swap(true, Ordering::SeqCst) {
             let app4 = app.clone();
-            std::thread::spawn(move || fix_update_pins(&app4));
+            spawn!(move || fix_update_pins(&app4));
         }
     }
     if s.on {
         let app2 = app.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             let w = match app2.get_webview_window("appdock") {
                 Some(w) => w,
                 None => match build(&app2) {
@@ -198,7 +198,7 @@ fn reveal(w: &WebviewWindow) {
     {
         crate::mac_win::show_quietly(w);
         let w2 = w.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             std::thread::sleep(Duration::from_millis(250));
             crate::shape::moved(&w2);
         });
@@ -845,7 +845,7 @@ pub async fn appdock_click(key: String) -> Result<String, String> {
 /// Windows' own taskbar does it.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn win_number(n: usize) {
-    std::thread::spawn(move || {
+    spawn!(move || {
         let list = apps(&settings());
         if let Some(a) = list.get(n) {
             if let Err(e) = click_key(&a.key) {
@@ -932,7 +932,7 @@ pub fn appdock_new(path: String) -> Result<(), String> {
         match open {
             Some(a) => {
                 crate::win::switch_to(&a.pid.to_string(), false);
-                std::thread::spawn(|| {
+                spawn!(|| {
                     std::thread::sleep(Duration::from_millis(350));
                     crate::cg::press(&["cmd"], "n");
                 });
@@ -1039,7 +1039,7 @@ pub fn appdock_system(app: AppHandle, what: String) -> Result<(), String> {
     {
         match what.as_str() {
             "desktop" => {
-                std::thread::spawn(move || show_desktop_mac(&app));
+                spawn!(move || show_desktop_mac(&app));
                 Ok(())
             }
             "taskmgr" => crate::win::launch("/System/Applications/Utilities/Activity Monitor.app", ""),
@@ -1177,7 +1177,7 @@ pub fn appdock_menu(open: bool) {
     let was = MENU_OPEN.swap(open, Ordering::SeqCst);
     #[cfg(windows)]
     if open && !was {
-        std::thread::spawn(|| unsafe {
+        spawn!(|| unsafe {
             use windows_sys::Win32::Foundation::POINT;
             use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GetCursorPos, GetForegroundWindow, WindowFromPoint, GA_ROOT};
             let ours = app_handle().and_then(|a| a.get_webview_window("appdock")).and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
@@ -1209,7 +1209,7 @@ pub fn appdock_menu(open: bool) {
     // closes it.
     #[cfg(target_os = "macos")]
     if open && !was {
-        std::thread::spawn(|| {
+        spawn!(|| {
             let front0 = crate::win::front_app().map(|(_, p)| p);
             let mut was_down = crate::win::mouse_down();
             let t0 = std::time::Instant::now();

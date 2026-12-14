@@ -414,7 +414,7 @@ pub fn start(app: &AppHandle) {
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    spawn!(|| {
         let mut newest: i64 = i64::MIN;
         loop {
             let on = crate::island::settings().on && crate::island::settings().notices;

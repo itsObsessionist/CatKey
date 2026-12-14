@@ -436,7 +436,7 @@ fn drift_window(want: Option<i64>) {
     fly(&app, "in", id, rect, (x, y, side), &scr, snap);
     // The bubble shows as the flight lands in it.
     let a = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_millis(380));
         bubble_window(&a, id, x, y, side);
     });
@@ -551,7 +551,7 @@ fn fly(app: &AppHandle, dir: &str, id: u32, rect: (f64, f64, f64, f64), bubble: 
     }
     let _ = w.set_ignore_cursor_events(true);
     let a = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         // A first flight waits for its page (once).
         let t0 = Instant::now();
         while !FX_READY.load(Ordering::SeqCst) && t0.elapsed() < Duration::from_millis(1500) {
@@ -614,7 +614,7 @@ fn back_as(id: u32, beside: Option<bool>) {
     }
     close_bubble(&app, id, 150);
     let key = b.key;
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_millis(300));
         show_target_at(key, at);
     });
@@ -659,7 +659,7 @@ fn watch_bubbles() {
     if ON.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    spawn!(|| {
         let mut n = 0u32;
         loop {
             std::thread::sleep(Duration::from_millis(350));
@@ -716,7 +716,7 @@ fn watch_bubbles() {
 
 fn close_bubble(app: &AppHandle, id: u32, after_ms: u64) {
     let a = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         std::thread::sleep(Duration::from_millis(after_ms));
         if let Some(w) = a.get_webview_window(&format!("drift-{id}")) {
             let _ = w.close();
@@ -775,7 +775,7 @@ fn swim() {
     if MOVING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    spawn!(|| {
         let mut last = Instant::now();
         loop {
             std::thread::sleep(Duration::from_millis(if cfg!(windows) { 7 } else { 14 }));
@@ -931,12 +931,12 @@ pub fn drift_menu(app: AppHandle, id: u32) {
 /// From a shortcut, the dots, or the switcher.
 #[tauri::command]
 pub fn drift_now() {
-    std::thread::spawn(drift_front);
+    spawn!(drift_front);
 }
 
 #[tauri::command]
 pub fn drift_all_back() {
-    std::thread::spawn(bring_all_back);
+    spawn!(bring_all_back);
 }
 
 #[tauri::command]
@@ -996,7 +996,7 @@ fn watch_dots(app: &AppHandle) {
         return;
     }
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         let mut shown_at: Option<(i32, i32)> = None;
         let mut near_since: Option<Instant> = None;
         let mut away_since: Option<Instant> = None;
@@ -1170,7 +1170,7 @@ pub fn drift_dots_click(app: AppHandle) {
         let _ = w.hide();
     }
     let key = DOTS_ON.load(Ordering::SeqCst);
-    std::thread::spawn(move || drift_window(Some(key)));
+    spawn!(move || drift_window(Some(key)));
 }
 
 // ------------------------------------------------------------------ the build's own check (Windows)

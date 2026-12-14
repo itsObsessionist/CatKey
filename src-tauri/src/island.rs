@@ -69,7 +69,7 @@ pub fn set_settings(s: &IslandSettings) {
 
 fn show(app: &AppHandle) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    spawn!(move || {
         let w = match app.get_webview_window("island") {
             Some(w) => w,
             None => match build(&app) {
@@ -174,7 +174,7 @@ pub fn place(w: &WebviewWindow) {
         crate::mac_win::set_frame(w, x, 0.0, W, H);
         let _ = w.emit_to("island", "ck://island-notch", n);
         let w2 = w.clone();
-        std::thread::spawn(move || {
+        spawn!(move || {
             std::thread::sleep(Duration::from_millis(250));
             crate::shape::moved(&w2);
         });
@@ -196,7 +196,7 @@ fn watch() {
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| loop {
+    spawn!(|| loop {
         std::thread::sleep(Duration::from_millis(900));
         let Some(app) = app_handle() else { continue };
         let s = settings();
@@ -230,7 +230,7 @@ fn watch() {
                         if let Some(w) = app.get_webview_window("island") {
                             let _ = w.emit_to("island", "ck://island-room", serde_json::json!({ "l": now.0, "r": now.1 }));
                             let w2 = w.clone();
-                            std::thread::spawn(move || {
+                            spawn!(move || {
                                 std::thread::sleep(Duration::from_millis(650));
                                 crate::shape::moved(&w2);
                             });
@@ -482,7 +482,7 @@ pub fn volume_key(vk: u8) {
     let mut g = TX.lock().unwrap();
     if g.is_none() {
         let (tx, rx) = channel::<u8>();
-        std::thread::spawn(move || {
+        spawn!(move || {
             while let Ok(vk) = rx.recv() {
                 let (v, muted) = crate::control::volume(None, None);
                 let Some(v) = v else { continue };

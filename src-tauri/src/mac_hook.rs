@@ -596,7 +596,7 @@ fn run() {
             ask_permission();
             crate::log("waiting for the Accessibility permission");
             // macOS's question mustn't open behind Cat Key's window (after an update, say).
-            std::thread::spawn(|| {
+            spawn!(|| {
                 if crate::mac_switch::prompt_to_front(4000) {
                     crate::log("brought macOS's Accessibility question to the front");
                 }
