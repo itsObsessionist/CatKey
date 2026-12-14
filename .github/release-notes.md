@@ -3,7 +3,7 @@
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
 **Fixed (Mac)**
-- **Pointing at the island (or anywhere but the bottom edge) no longer brings up a tucked-away Cat Dock.** Once a window has covered it, it stays away and comes up only while you touch the bottom edge, then goes again.
+- **Pointing at the island (or anywhere but the bottom edge) no longer brings up a tucked-away Cat Dock.** Once a window has covered it, it stays away and comes up only while you touch the bottom edge, then goes away again.
 
 **Lighter still**
 - **Cat Key's windows measure their outline 30 times a second on a timer** while something on them moves, instead of waking on every frame of the screen. A clock ticking now costs one look, not a second of following.
