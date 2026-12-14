@@ -38,7 +38,10 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .sh svg { display: block; width: 100%; height: 100%; }
 .sh path { fill: var(--bg); }
 /* a tail hangs from the notch's side and swishes now and then */
-.tail { position: absolute; right: -15px; top: 9px; width: 26px; height: 46px; z-index: -1; display: none; transform-origin: 5px 2px; animation: swish 7s ease-in-out infinite; }
+.tail { position: absolute; right: -15px; top: 9px; width: 26px; height: 46px; z-index: -1; display: none; transform-origin: 5px 2px; }
+/* the idle swish: once every 7 s (periodic.js), nothing drawn in between */
+.tail.go { animation: swish-once 2.1s ease-in-out; }
+@keyframes swish-once { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(3deg); } }
 .isl.notch .tail { display: block; }
 .tail svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .tail .tl { fill: none; stroke: var(--bg); stroke-width: 6; stroke-linecap: round; }
@@ -121,7 +124,9 @@ svg.i.fill { fill: currentColor; stroke: none; }
 
 /* the cat's eyes, resting in the island: they blink and look around */
 .eyes { display: flex; gap: 7px; padding-left: 4px; }
-.eyes i { width: 7px; height: 9px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 8px var(--glow); animation: blink 6s infinite; transform-origin: 50% 60%; }
+.eyes i { width: 7px; height: 9px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 8px var(--glow); transform-origin: 50% 60%; }
+.eyes i.go { animation: blink-once .26s ease-in-out; }
+@keyframes blink-once { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
 .eyes i:last-child { animation-delay: .04s; }
 @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
 .eyes.happy i { height: 5px; border-radius: 6px 6px 0 0; background: transparent; border: 2px solid var(--ac); border-bottom: 0; box-shadow: none; animation: none; }
@@ -699,7 +704,7 @@ html.m-smooth .ear, html.m-smooth .paw, html.m-smooth .tail { transition-duratio
 html.calm.m-smooth .card, html.calm.m-smooth .isl.open .card { filter: none; transform: none; }
 
 /* ---------- the privacy light: something is listening, watching or recording */
-.pv-dot { width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; flex: none; animation: pv-breathe 2.4s ease-in-out infinite; }
+.pv-dot { width: 9px; height: 9px; margin: 0 2px; border-radius: 50%; flex: none; } /* steady (a breathing dot redrew the island all the time a call held the microphone) */
 .pv-dot.mic { background: #FF9F0A; box-shadow: 0 0 0 3px rgba(255,159,10,.22); }
 .pv-dot.camera { background: #30D158; box-shadow: 0 0 0 3px rgba(48,209,88,.22); }
 .pv-dot.screen { background: #BF5AF2; box-shadow: 0 0 0 3px rgba(191,90,242,.22); }

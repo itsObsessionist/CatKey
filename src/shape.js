@@ -219,7 +219,14 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
     until = Math.max(until, performance.now() + ms);
     if (!raf) raf = setTimeout(frame, Math.max(0, 1000 / fps - (performance.now() - prev)));
   };
-  new MutationObserver(() => kick()).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  // (A one-shot idle move, periodic.js's 'go' class, never changes the outline: no follow.)
+  const onlyGo = (m) => {
+    if (m.type !== 'attributes' || m.attributeName !== 'class') return false;
+    const a = new Set((m.oldValue || '').split(/\s+/).filter(Boolean)); a.delete('go');
+    const b = new Set(m.target.classList); b.delete('go');
+    return a.size === b.size && [...a].every((c) => b.has(c));
+  };
+  new MutationObserver((list) => { if (!list.every(onlyGo)) kick(); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'style'] });
   for (const ev of ['transitionend', 'animationend', 'resize']) window.addEventListener(ev, () => kick(300), true);
   document.addEventListener('visibilitychange', () => { last = ''; kick(); });
   kick();

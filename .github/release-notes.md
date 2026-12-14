@@ -1,6 +1,12 @@
-## Cat Key 2.25.4: Cat Spot, and no more stray Start
+## Cat Key 2.25.5: the island and the taskbar rest
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Lighter (Windows and Mac)**
+- **The island and the Cat Taskbar stop redrawing all the time.** The cat's tail swish, the island's blink and the taskbar's CatGPT sparkle were endless animations, so the screen was redrawn on every frame all day (on a PC, about a tenth of a core each plus the graphics work). They now play once every few seconds, and nothing is drawn in between. They look the same.
+- **The privacy dot holds steady** while an app uses the microphone or camera, instead of breathing (a call can hold the microphone for hours).
+- **Those little moves no longer make the island re-measure its outline.**
+### Also in 2.25.4: Cat Spot, and no more stray Start
 
 **Cat Spot** (the wide panel in the middle of the screen that the Windows key or ⌘ Space brings up now has a name)
 - **Its shadow falls whole,** soft all round, instead of being cut off in a straight line at the window's edge. A click anywhere around it puts it away.

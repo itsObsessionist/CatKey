@@ -5,6 +5,7 @@
 // the music and runs the shelf; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
+import { periodic } from './periodic.js';
 import { glassLook, liveGlass } from './glass.js';
 import { macHover } from './machover.js';
 import { furOf, lum } from './fur.js';
@@ -1416,3 +1417,8 @@ boot();
 if (MOCK) {
   window.__isl = { S, setOpen, renderRest, renderCard, note, dragPhase, applySettings, set: (p) => { Object.assign(S, p); renderRest(); if (S.open) renderCard(); } };
 }
+
+// Idle moves once every few seconds (periodic.js): an endless animation redrew the island on
+// every frame of the screen, all day.
+periodic('.eyes i', 6000, 260, { when: () => !S.calm });
+periodic('.tail', 7000, 2100, { when: () => !S.calm });

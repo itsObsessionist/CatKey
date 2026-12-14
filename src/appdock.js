@@ -892,3 +892,5 @@ if (MOCK) window.__dock.under = under;
 // only while the bar is out (periodic.js).
 periodic('.start .nose', 11000, 880, { when: () => !(S.tucked && !S.hover) && !S.calm });
 periodic('.finder .fe', 7000, 490, { when: () => !(S.tucked && !S.hover) && !S.calm });
+periodic('.tail', 7000, 1960, { when: () => !(S.tucked && !S.hover) && !S.calm });
+periodic('.cgpt svg', 7200, 1800, { when: () => !(S.tucked && !S.hover) && !S.calm });
