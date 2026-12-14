@@ -948,6 +948,16 @@ pub fn unstick_win() {
 /// hidden, so its Win+number would open what's pinned there instead).
 pub static WIN_NUMBERS: AtomicBool = AtomicBool::new(false);
 static WIN_HELD: AtomicBool = AtomicBool::new(false);
+/// The Windows key's press, held back from Windows (it's the paw switcher's or Cat Start's key):
+/// 0, or 1 + (vk | scan << 8 | extended << 24). Windows only ever hears of it if another key
+/// comes while it's held (it goes first then, so Win+E and the rest work); a press on its own
+/// never reaches Windows at all, so its Start can't open, however slow a moment is.
+static WIN_BACK: AtomicU32 = AtomicU32::new(0);
+/// The held-back press went out after all (a combo): its release goes to Windows too.
+static WIN_REPLAYED: AtomicBool = AtomicBool::new(false);
+/// Win+L while the press was held back: Cat Key locks the PC itself (Windows won't lock for a
+/// Windows key that was typed), and keeps L's release.
+static WIN_L_ATE: AtomicBool = AtomicBool::new(false);
 static WIN_ALONE: AtomicBool = AtomicBool::new(false);
 /// When the Windows key was last let go on its own and opened Cat Start (GetTickCount).
 pub static LONE_WIN_AT: AtomicU32 = AtomicU32::new(0);
@@ -1094,30 +1104,45 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                     if !WIN_HELD.swap(true, Ordering::SeqCst) || stale {
                         WIN_ALONE.store(true, Ordering::SeqCst);
                         WIN_ATE.store(false, Ordering::SeqCst);
-                        // Tap the unassigned key right away, while the Windows key is down:
-                        // from now on Windows never sees it as a key pressed on its own, so
-                        // its Start can't open even if the release below slips past us (a
-                        // slow moment, another program's hook). Combos like Win+E still work.
-                        if (WIN_START.load(Ordering::SeqCst) || WIN_PAW.load(Ordering::SeqCst) || WIN_NUMBERS.load(Ordering::SeqCst)) && !swallow {
+                        WIN_REPLAYED.store(false, Ordering::SeqCst);
+                        WIN_BACK.store(0, Ordering::SeqCst);
+                        if (WIN_START.load(Ordering::SeqCst) || WIN_PAW.load(Ordering::SeqCst)) && !swallow && ctx.engine.out.is_empty() {
+                            // Cat Key's own key: Windows doesn't hear of it yet (see WIN_BACK).
+                            WIN_BACK.store(1 + (ev.vk as u32 | (ev.scan as u32 & 0xFFFF) << 8 | (ev.extended as u32) << 24), Ordering::SeqCst);
+                            swallow = true;
+                        } else if WIN_NUMBERS.load(Ordering::SeqCst) && !swallow {
+                            // Tap the unassigned key right away, while the Windows key is
+                            // down: Windows never takes it as pressed on its own, so its Start
+                            // can't open. Combos like Win+E still work.
                             lone_win.push(Out::Dummy);
                         }
+                    } else if WIN_BACK.load(Ordering::SeqCst) != 0 {
+                        swallow = true; // its repeats, held back with it
                     }
                 } else {
                     WIN_HELD.store(false, Ordering::SeqCst);
                     WIN_UP_AT.store(GetTickCount().max(1), Ordering::SeqCst);
                     let ate = WIN_ATE.swap(false, Ordering::SeqCst);
                     let paw = WIN_PAW.load(Ordering::SeqCst);
-                    if WIN_ALONE.swap(false, Ordering::SeqCst) && (paw || WIN_START.load(Ordering::SeqCst)) && !swallow {
+                    let back = WIN_BACK.swap(0, Ordering::SeqCst) != 0;
+                    let replayed = WIN_REPLAYED.swap(false, Ordering::SeqCst);
+                    if back && !replayed {
+                        // Windows never heard it go down: nor does it hear it come up.
                         swallow = true;
-                        lone_win.push(Out::Dummy);
-                        lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
+                    }
+                    if WIN_ALONE.swap(false, Ordering::SeqCst) && (paw || WIN_START.load(Ordering::SeqCst)) && !swallow_was(back, replayed, swallow) {
+                        if !back {
+                            swallow = true;
+                            lone_win.push(Out::Dummy);
+                            lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
+                        }
                         LONE_WIN_AT.store(GetTickCount().max(1), Ordering::SeqCst);
                         if paw {
                             crate::switcher::from_win_key();
                         } else {
                             crate::catstart::from_win_key();
                         }
-                    } else if ate && !swallow {
+                    } else if ate && !swallow && !back {
                         // Only our Win+number went with it: no Start either.
                         swallow = true;
                         lone_win.push(Out::Dummy);
@@ -1142,6 +1167,28 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                 WIN_ALONE.store(false, Ordering::SeqCst);
                 if WIN_HELD.load(Ordering::SeqCst) {
                     WIN_COMBO_AT.store(GetTickCount().max(1), Ordering::SeqCst);
+                }
+            }
+            // Another key with the held-back Windows key: Windows hears the Windows key first,
+            // then this key (both from here, in that order), and from then on it's an ordinary
+            // combo. Win+L: Cat Key locks the PC itself.
+            let back = WIN_BACK.load(Ordering::SeqCst);
+            if ev.vk != 0x5B && ev.vk != 0x5C && back != 0 && !WIN_REPLAYED.load(Ordering::SeqCst) {
+                if ev.down && ev.vk == 0x4C && !swallow {
+                    swallow = true;
+                    WIN_ATE.store(true, Ordering::SeqCst);
+                    WIN_L_ATE.store(true, Ordering::SeqCst);
+                    spawn!(|| unsafe {
+                        windows_sys::Win32::System::Shutdown::LockWorkStation();
+                    });
+                } else if !ev.down && ev.vk == 0x4C && WIN_L_ATE.swap(false, Ordering::SeqCst) {
+                    swallow = true;
+                } else if ev.down && !swallow {
+                    WIN_REPLAYED.store(true, Ordering::SeqCst);
+                    let b = back - 1;
+                    lone_win.push(Out::Raw { vk: (b & 0xFF) as u8, scan: ((b >> 8) & 0xFFFF) as u16, extended: (b >> 24) & 1 == 1, down: true });
+                    lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: true });
+                    swallow = true;
                 }
             }
         }
@@ -1185,6 +1232,16 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
         }
         swallow
     })
+}
+
+/// The lone Windows key's release: a release we keep from Windows doesn't stop it counting as
+/// Cat Key's own lone press (held back and never replayed).
+fn swallow_was(back: bool, replayed: bool, swallow: bool) -> bool {
+    if back && !replayed {
+        false
+    } else {
+        swallow
+    }
 }
 
 /// A bug in the engine must never leave keys stuck: reset and carry on.

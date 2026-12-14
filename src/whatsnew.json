@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.25.4",
+  "date": "2026-12-14",
+  "lines": [
+   "The panel your Windows key or ⌘ Space brings up is now Cat Spot, with a whole, soft shadow",
+   "Windows: the Windows key never opens Windows' own Start as well"
+  ]
+ },
+ {
   "version": "2.25.3",
   "date": "2026-12-14",
   "lines": [

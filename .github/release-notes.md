@@ -1,6 +1,13 @@
-## Cat Key 2.25.3: the switcher in the middle
+## Cat Key 2.25.4: Cat Spot, and no more stray Start
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Cat Spot** (the wide panel in the middle of the screen that the Windows key or ⌘ Space brings up now has a name)
+- **Its shadow falls whole,** soft all round, instead of being cut off in a straight line at the window's edge. A click anywhere around it puts it away.
+
+**Fixed (Windows)**
+- **The Windows key never opens Windows' own Start or Search as well as Cat Spot.** When it's Cat Key's key, Windows doesn't hear the press at all unless another key comes with it (then the Windows key goes first, so Win + E, Win + Shift + S and the rest work as always; Win + L locks the PC). Before, Windows heard the key go down and a slow moment let its Start open too, and closing that closed Cat Spot, which had to come up again.
+### Also in 2.25.3: the switcher in the middle
 
 **The paw switcher's own key (the Windows key, or ⌘ Space)**
 - **It opens wide, right in the middle of the screen,** wherever the pointer is: a big search bar on top, your open apps as tiles with their keys, one line of hints below. Press an app's key, use the arrows and Enter, or just start typing to find apps, files, folders and settings. Moving the mouse no longer closes it; Esc, a click elsewhere or the key again does.

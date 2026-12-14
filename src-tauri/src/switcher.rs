@@ -66,6 +66,10 @@ const SLACK: f64 = 30.0;
 /// size (nothing jumps as you type), in points.
 const CENTER_W: f64 = 720.0;
 const CENTER_H: f64 = 468.0;
+/// Clear room around the panel inside its window, so its shadow falls whole (it was cut off
+/// at the window's edge): sides, top, bottom (the shadow falls downward). The page draws
+/// the panel this far in, and a click out there puts it away.
+const CENTER_PAD: (f64, f64, f64) = (48.0, 32.0, 72.0);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum How {
@@ -254,9 +258,12 @@ fn icon_key(it: &SwitchItem) -> String {
 /// The middle of the screen's free area, at the summoned panel's size (never bigger than
 /// the screen leaves room for).
 fn center_rect(work: Rect, k: f64) -> Rect {
+    let (sx, top, bottom) = (CENTER_PAD.0 * k, CENTER_PAD.1 * k, CENTER_PAD.2 * k);
     let w = (CENTER_W * k).min(work.w - 40.0 * k);
     let h = (CENTER_H * k).min(work.h - 40.0 * k);
-    Rect::new((work.x + (work.w - w) / 2.0).round(), (work.y + (work.h - h) / 2.0).round(), w.round(), h.round())
+    // The panel itself in the very middle; the window reaches past it by the room above.
+    let (px, py) = (work.x + (work.w - w) / 2.0, work.y + (work.h - h) / 2.0);
+    Rect::new((px - sx).round(), (py - top).round(), (w + 2.0 * sx).round(), (h + top + bottom).round())
 }
 
 /// The panel's height in points: a row per window, and the search box when it has the keys.

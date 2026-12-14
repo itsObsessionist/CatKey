@@ -456,10 +456,10 @@ function summonRow(mac) {
   const cur = switcherNow().summon || 'auto';
   const opts = SUMMON_KEYS[mac ? 'mac' : 'windows'];
   const name = (opts.find(([v]) => v === cur) || opts[0])[1];
-  return settingRow('Bring it up with a key',
+  return settingRow('Cat Spot: its own key',
     cur === 'off' ? 'No key brings it up: only the corners do.'
-      : `Press ${name.replace(', on its own', '')} and the switcher opens wide in the middle of the screen: your open apps as tiles. Press an app’s letter or number to jump to it (give an app its own key for good from its tile), use the arrow keys and Enter, or just start typing to search apps, settings, files and folders like a Start menu. Esc, a click elsewhere or the key again puts it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? ' Combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.' : ''}`,
-    h('select', { class: 'keysel', 'aria-label': 'The switcher’s key', onchange: (e) => setSwitcher({ summon: e.target.value }).then(() => toast(e.target.value === 'off' ? 'No key for the switcher.' : `Press ${(opts.find(([v]) => v === e.target.value) || opts[0])[1].replace(', on its own', '')} to bring it up.`)) },
+      : `Press ${name.replace(', on its own', '')} and Cat Spot opens wide in the middle of the screen: your open apps as tiles. Press an app’s letter or number to jump to it (give an app its own key for good from its tile), use the arrow keys and Enter, or just start typing to search apps, settings, files and folders like a Start menu. Esc, a click elsewhere or the key again puts it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? ' Windows never sees that press, so its own Start can’t open; combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.' : ''}`,
+    h('select', { class: 'keysel', 'aria-label': 'The switcher’s key', onchange: (e) => setSwitcher({ summon: e.target.value }).then(() => toast(e.target.value === 'off' ? 'No key for Cat Spot.' : `Press ${(opts.find(([v]) => v === e.target.value) || opts[0])[1].replace(', on its own', '')} for Cat Spot.`)) },
       ...opts.map(([v, l]) => h('option', { value: v, selected: v === cur, text: l }))));
 }
 function setSwitcher(patch) {

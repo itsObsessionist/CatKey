@@ -119,8 +119,10 @@ html.glass-solid #sw { --bg: rgba(14,14,20,.94); }
 .sw-ico.glyph svg { width: 17px; height: 17px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .sw-sec.busy { font-style: italic; opacity: .75; }
 
-#sw[data-how="center"] .sw-panel { inset: 10px; border-radius: 26px; transform-origin: 50% 50%;
-  box-shadow: 0 40px 90px -30px rgba(0,0,0,.8), 0 12px 28px -12px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
+/* The window leaves 48px each side, 32 above and 72 below the panel (switcher.rs CENTER_PAD):
+   room for the whole shadow, which stays inside it. */
+#sw[data-how="center"] .sw-panel { inset: 32px 48px 72px; border-radius: 26px; transform-origin: 50% 50%;
+  box-shadow: 0 28px 56px -18px rgba(0,0,0,.62), 0 8px 18px -8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06); }
 #sw[data-how="center"].on .sw-panel { animation: sw-mid .2s cubic-bezier(.2,.9,.3,1.15); }
 @keyframes sw-mid { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 

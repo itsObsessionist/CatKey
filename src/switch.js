@@ -579,6 +579,10 @@ const glass = glassWindow('#panel', 20);
 listen('ck://switch-items', (e) => { update(e.payload); setTimeout(glass.fit, 60); });
 listen('ck://switch-icons', (e) => addIcons(e.payload));
 listen('ck://switch-close', () => close());
+// In the middle: a click in the clear room around the panel is a click elsewhere.
+root.addEventListener('pointerdown', (e) => {
+  if (S.how === 'center' && !e.target.closest('.sw-panel')) { close(); invoke('switch_hide').catch(() => {}); }
+});
 // A number key while the switcher is open under the pointer (Cat Key's keyboard hears it).
 listen('ck://switch-number', (e) => (typeof e.payload === 'number' ? jumpNumber(e.payload) : jumpKey(e.payload)));
 // The key you pressed for an app's own key (Cat Key's keyboard heard it).
