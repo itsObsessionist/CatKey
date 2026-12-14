@@ -2,7 +2,7 @@
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
-Small tidy-ups behind the scenes. Nothing changes in how Cat Key works.
+Small tidy-ups behind the scenes; nothing changes in how Cat Key works.
 
 ### Also in 2.24.2: tuck the Cat Taskbar away, your way
 
