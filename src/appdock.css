@@ -196,7 +196,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .start svg { width: 32px; height: 32px; overflow: visible; }
 /* Start is the cat's nose, in your cat's colour: it sniffs when the pointer comes near, and
    now and then on its own. */
-.start .nose { transform-origin: 16px 17px; animation: sniff-idle 11s ease-in-out infinite; }
+.start .nose { transform-origin: 16px 17px; }
+/* a sniff every 11 s, played once each time (periodic.js): nothing runs in between */
+.start .nose.go { animation: sniff-once .88s ease-in-out; }
 /* A real cat nose is pink: the pad is a soft pink, mixed with your cat's colour. */
 .start { --nose: color-mix(in srgb, #FF8FAB 58%, var(--ac)); }
 #nosefill stop:nth-child(1) { stop-color: color-mix(in srgb, #FFD3DE 62%, var(--act)); }
@@ -212,7 +214,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .start:active .nose { transform: scale(.88); animation: none; }
 @keyframes sniff { 0%, 52%, 100% { transform: scale(1) translateY(0); } 10% { transform: scale(1.07, .93) translateY(.4px); } 20% { transform: scale(.97, 1.04) translateY(-.3px); } 32% { transform: scale(1.07, .93) translateY(.4px); } 42% { transform: scale(.98, 1.03); } }
 @keyframes nostril { 0%, 52%, 100% { transform: scale(1); } 10%, 32% { transform: scale(1.45, 1.2); } 20%, 42% { transform: scale(.85); } }
-@keyframes sniff-idle { 0%, 88%, 100% { transform: scale(1); } 90% { transform: scale(1.06, .94); } 92% { transform: scale(.98, 1.03); } 94% { transform: scale(1.06, .94); } 96% { transform: scale(1); } }
+@keyframes sniff-once { 0%, 100% { transform: scale(1); } 25% { transform: scale(1.06, .94); } 50% { transform: scale(.98, 1.03); } 75% { transform: scale(1.06, .94); } }
 @keyframes blink { 0%, 91%, 100% { transform: scaleY(1); } 93.5% { transform: scaleY(.08); } 96% { transform: scaleY(1); } }
 
 /* ---------- the network, sound and battery: one button for Windows' quick settings */
@@ -249,7 +251,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tb .cgpt { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; margin-top: 8px; align-self: center; flex: none; border-radius: 17px; border: 1.5px solid transparent;
   background: linear-gradient(#0b0b0e, #0b0b0e) padding-box, linear-gradient(120deg, var(--ac), #9C8CFF 55%, #5EC8FF) border-box; transition: box-shadow .2s, transform .2s var(--spring); }
 .tb .cgpt:hover { box-shadow: 0 0 18px -6px var(--glow); transform: translateY(-1px); }
-.cgpt svg { width: 17px; height: 17px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linejoin: round; animation: twinkle 3.6s ease-in-out infinite; }
+.cgpt svg { width: 17px; height: 17px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linejoin: round; animation: twinkle 3.6s ease-in-out infinite; will-change: transform; }
 @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.15) rotate(12deg); } }
 .tb.left .cgpt, .tb.right .cgpt { width: 38px; height: 38px; padding: 0; justify-content: center; margin-top: 0; border-radius: 19px; }
 .calm .cgpt svg { animation: none; }
@@ -261,10 +263,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tb .finder:hover { background: rgba(255,255,255,.07); }
 .finder svg { width: 24px; height: 24px; overflow: visible; }
 .finder .fo { fill: color-mix(in srgb, var(--ac) 26%, #15151a); stroke: var(--ac); stroke-width: 1.5; stroke-linejoin: round; }
-.finder .fe { fill: var(--tx); transform-box: fill-box; transform-origin: center; animation: fblink 7s infinite; }
+.finder .fe { fill: var(--tx); transform-box: fill-box; transform-origin: center; }
+.finder .fe.go { animation: fblink-once .49s; }
 .finder .fm { fill: none; stroke: var(--tx); stroke-width: 1.3; stroke-linecap: round; opacity: .8; }
 .finder:hover .fo { fill: color-mix(in srgb, var(--ac) 40%, #15151a); }
-@keyframes fblink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.15); } }
+@keyframes fblink-once { 0%, 100% { transform: scaleY(1); } 28.6% { transform: scaleY(.15); } }
 .dock.nofinder .finder { display: none !important; }
 
 /* ---------- the tail shows the desktop (like the corner of Windows' own taskbar): click it */
@@ -425,3 +428,6 @@ html.under .tile { background: rgba(255,255,255,.1); }
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ac) 40%, transparent)); }
 html.under #rim { display: block; }
 #rim path { fill: none; stroke: url(#rimg); stroke-width: 1.6; stroke-linejoin: round; }
+
+/* Tucked away (out of sight), its little moves wait: nothing animates where no one sees it. */
+.dock.tucked .bar, .dock.tucked .bar *, .dock.tucked .ear, .dock.tucked .tail { animation-play-state: paused !important; }

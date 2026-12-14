@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.25.0",
+  "date": "2026-12-14",
+  "lines": [
+   "Lighter on your computer: idle moves play now and then instead of endlessly, and Cat Key rests when the pointer does",
+   "Mac: a tucked-away Cat Dock comes up only when you touch the bottom edge"
+  ]
+ },
+ {
   "version": "2.24.2",
   "date": "2026-12-14",
   "lines": [

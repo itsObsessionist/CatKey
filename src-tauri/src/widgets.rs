@@ -369,6 +369,12 @@ pub fn widgets_move(app: AppHandle, kind: String, x: f64, y: f64) {
 /// follow it. None while it can't be told.
 #[tauri::command]
 pub fn widgets_cursor(app: AppHandle) -> Option<(f64, f64)> {
+    // On a Mac: from where the window was last measured (asking the window itself waits for
+    // the main thread, and this is asked several times a second).
+    #[cfg(target_os = "macos")]
+    if let (Some((fx, fy, _, _)), Some((px, py))) = (crate::shape::frame_of("widgets"), crate::mac_switch::pointer()) {
+        return Some((px - fx, py - fy));
+    }
     let w = app.get_webview_window("widgets")?;
     let k = w.scale_factor().ok()?;
     let at = w.inner_position().ok()?;

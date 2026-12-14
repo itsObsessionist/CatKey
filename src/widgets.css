@@ -182,20 +182,22 @@ input { font: inherit; color: inherit; }
 .meye .me-p { fill: #050507; opacity: .82; transition: rx .4s; }
 .meye .me-s { fill: #fff; opacity: .85; }
 .meye .me-r { fill: none; stroke: var(--tint); stroke-opacity: .65; stroke-width: 1.6; }
-.meye .me-lid { fill: rgba(8,8,10,.7); transform: translateY(-34px); animation: me-blink 6.5s infinite; }
+.meye .me-lid { fill: rgba(8,8,10,.7); transform: translateY(-34px); }
+.meye .me-lid.go { animation: me-blink-once .33s; }
 .meye .look { transition: transform .35s cubic-bezier(.22,1,.36,1); }
-@keyframes me-blink { 0%, 92%, 100% { transform: translateY(-34px); } 94.5% { transform: translateY(14px); } 97% { transform: translateY(-34px); } }
+@keyframes me-blink-once { 0%, 100% { transform: translateY(-34px); } 50% { transform: translateY(14px); } }
 /* the tail clock (the default): big, the tail curling off the time, the date centred under it */
 .clock.mini.tail { display: flex; flex-direction: column; align-items: center; }
 .clock.mini.tail .row { display: flex; align-items: flex-end; }
 .clock.mini.tail .tm { font-size: 96px; letter-spacing: -.035em; }
-.clock.mini.tail .mtail { width: 56px; height: 80px; margin: 0 0 10px 2px; transform-origin: 4px 70px; animation: mt-swish 7s ease-in-out infinite; }
+.clock.mini.tail .mtail { width: 56px; height: 80px; margin: 0 0 10px 2px; transform-origin: 4px 70px; }
+.clock.mini.tail .mtail.go { animation: mt-swish-once 2.1s ease-in-out; }
 .clock.mini.tail .dt { width: 100%; text-align: center; font-size: 17px; letter-spacing: .32em; margin-top: 10px; padding-right: 58px; box-sizing: border-box; }
 .clock.mini.tail .dt::before, .clock.mini.tail .dt::after { content: ''; display: inline-block; width: 28px; height: 2px; margin: 0 12px; vertical-align: middle; border-radius: 2px; background: currentColor; opacity: .35; }
 .mtail svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .mtail .mt-t { fill: none; stroke: var(--tint); stroke-width: 5.5; stroke-linecap: round; }
 .mtail .mt-tip { fill: none; stroke: color-mix(in srgb, var(--tint) 30%, white); stroke-width: 5.5; stroke-linecap: round; }
-@keyframes mt-swish { 0%, 70%, 100% { rotate: 0deg; } 77% { rotate: -10deg; } 84% { rotate: 7deg; } 91% { rotate: -3deg; } }
+@keyframes mt-swish-once { 0%, 100% { rotate: 0deg; } 23.3% { rotate: -10deg; } 46.7% { rotate: 7deg; } 70% { rotate: -3deg; } }
 .clock.mini.line { display: flex; align-items: baseline; gap: 12px; }
 .clock.mini.line .tm { font-size: 34px; }
 .clock.mini.line .dt { margin: 0; font-size: 14px; }

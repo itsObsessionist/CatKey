@@ -163,6 +163,8 @@ export function startCatClock(cursor) {
       flicks();
     }, 5000 + Math.random() * 8000);
   })();
+  // With no way to ask where the pointer is, the page that shows the clock tells it (look).
+  if (!cursor) return;
   let busy = false;
   setInterval(async () => {
     if (busy || !live || !live.el.isConnected || document.hidden || calm) return;

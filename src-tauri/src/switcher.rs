@@ -773,6 +773,7 @@ fn fetch_icons(missing: Vec<(String, String, String)>) {
 
 fn watch() {
     let mut dwell = Dwell::default();
+    let mut wait: u64 = 45;
     let mut away: Option<Instant> = None;
     let t0 = Instant::now();
     loop {
@@ -788,10 +789,15 @@ fn watch() {
             std::thread::sleep(Duration::from_millis(400));
             continue;
         }
-        std::thread::sleep(Duration::from_millis(if is_open { 30 } else { 45 }));
+        std::thread::sleep(Duration::from_millis(if is_open { 30 } else { wait }));
         let Some((px, py)) = crate::win::pointer() else { continue };
         let Some(scr) = crate::win::screen_at(px, py) else { continue };
         let k = scr.scale.max(1.0);
+        // The spots (and the paws peeking in) are all at the screen's edges: far from them the
+        // pointer needs a moment to get there, so it's looked at less often.
+        let f = scr.full;
+        let edge = (px - f.x).min(f.right() - px).min(py - f.y).min(f.bottom() - py) / k;
+        wait = if edge < 80.0 { 45 } else if edge < 240.0 { 80 } else { 130 };
         let on_bow = if s.bow { BOW.lock().ok().and_then(|b| b.iter().find(|(r, _, _)| r.contains(px, py)).map(|(_, _, sp)| sp.clone())) } else { None };
         let hit = geo::spot_at(&s.spot, scr.full, px, py, 2.0 * k).map(str::to_string).or(on_bow);
         let hot = s.on && hit.is_some();

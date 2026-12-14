@@ -248,6 +248,9 @@ mod mac {
     /// Watch the pointer: over something a window draws, that window takes it (and its page
     /// hears where it is); anywhere else it goes through to whatever is underneath.
     fn run() {
+        // Where the pointer was on the last look, and how many looks it has stayed there.
+        let mut last_at: Option<(f64, f64)> = None;
+        let mut still: u32 = 0;
         loop {
             // Now and then, where each window is. Asking a window waits for the main thread,
             // which can be busy for a while: done on a thread of its own, so the pointer never
@@ -273,13 +276,22 @@ mod mac {
             let mut near = false;
             let mut through: Vec<(WebviewWindow, bool)> = Vec::new();
             let mut tell: Vec<(WebviewWindow, String, Option<[i32; 2]>)> = Vec::new();
-            if let Some((px, py)) = crate::mac_switch::pointer() {
+            let at = crate::mac_switch::pointer();
+            match (at, last_at) {
+                (Some(p), Some(q)) if (p.0 - q.0).abs() < 0.5 && (p.1 - q.1).abs() < 0.5 => still = still.saturating_add(1),
+                _ => still = 0,
+            }
+            last_at = at;
+            if let Some((px, py)) = at {
                 let mut g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
                 for t in g.iter_mut() {
                     let (fx, fy, fw, fh) = t.frame;
                     let over_window = t.visible && px >= fx && px < fx + fw && py >= fy && py < fy + fh;
-                    near |= over_window;
                     let (lx, ly) = (px - fx, py - fy);
+                    // Near what a window draws (not just inside its window, which for the
+                    // widgets is the whole screen): that's where the pointer is watched closely.
+                    const CLOSE: f64 = 70.0;
+                    near |= over_window && t.shapes.iter().filter(|s| s.w > 0.5 && s.h > 0.5).any(|s| lx >= s.x - CLOSE && lx <= s.x + s.w + CLOSE && ly >= s.y - CLOSE && ly <= s.y + s.h + CLOSE);
                     let mut hit = over_window && t.shapes.iter().any(|s| inside(s, lx, ly));
                     // Already over it, and still within a few points of what it draws: still
                     // over it. What it draws moves while it animates (the Dock rising, an icon
@@ -308,8 +320,11 @@ mod mac {
             for (w, label, at) in tell {
                 let _ = w.emit_to(label.as_str(), "ck://hover", at);
             }
-            // Over a window: about 120 times a second, so the Dock's wave keeps up with the pointer.
-            std::thread::sleep(Duration::from_millis(if near { 8 } else { 33 }));
+            // Moving near what a window draws: about 120 times a second, so the Dock's wave keeps
+            // up with the pointer. Moving elsewhere: 30 times. Resting: about 12 times, and the
+            // first move is caught within a frame or two.
+            let wait = if still > 6 { 80 } else if near { 8 } else { 33 };
+            std::thread::sleep(Duration::from_millis(wait));
         }
     }
 }

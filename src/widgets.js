@@ -7,6 +7,7 @@ import { autoShape } from './shape.js';
 import { macHover } from './machover.js';
 import { furOf } from './fur.js';
 import { catClock, startCatClock, catClockNow, setCalm } from './catclock.js';
+import { periodic } from './periodic.js';
 
 const T = window.__TAURI__;
 const MOCK = !T;
@@ -351,23 +352,40 @@ window.addEventListener('resize', () => paint());
 const pointer = { x: null, y: null };
 window.addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; });
 const cursorNow = () => (MOCK ? Promise.resolve(pointer.x == null ? null : [pointer.x, pointer.y]) : invoke('widgets_cursor').catch(() => null));
-startCatClock(cursorNow);
-// The little eye watches it too.
-let eyeBusy = false;
-setInterval(async () => {
+startCatClock(null);
+// One look at the pointer for the cat clock's eyes and the little eye: about 11 times a
+// second while it moves, and only now and then while it rests (it used to ask 17 times a
+// second, moving or not, and each ask woke Cat Key).
+let lastAt = null, still = 0;
+async function lookLoop() {
   const eye = board.querySelector('.meye');
-  if (!eye || eyeBusy || document.hidden || S.calm) return;
-  eyeBusy = true;
-  const p = await cursorNow();
-  eyeBusy = false;
-  if (!p) return;
+  const cc = catClockNow();
+  if ((eye || cc) && !document.hidden && !S.calm && !S.dragging) {
+    const p = await cursorNow();
+    const moved = p && (!lastAt || Math.abs(p[0] - lastAt[0]) + Math.abs(p[1] - lastAt[1]) > 0.5);
+    if (moved) {
+      lastAt = p;
+      still = 0;
+      if (cc) cc.look(p[0], p[1]);
+      if (eye) lookEye(eye, p);
+    } else still++;
+  }
+  setTimeout(lookLoop, still > 8 ? 420 : 90);
+}
+lookLoop();
+// The eye widget's blink and the clock's tail: one short move each time (periodic.js).
+periodic('.meye .me-lid', 6500, 330, { when: () => !S.calm });
+periodic('.clock.mini.tail .mtail', 7000, 2100, { when: () => !S.calm });
+function lookEye(eye, p) {
   const r = eye.getBoundingClientRect();
   const dx = p[0] - (r.left + r.width / 2), dy = p[1] - (r.top + r.height / 2);
   const dd = Math.hypot(dx, dy) || 1;
   const k = Math.min(1, dd / 320);
   eye.querySelector('.look').style.transform = `translate(${((dx / dd) * 6 * k).toFixed(1)}px, ${((dy / dd) * 2.6 * k).toFixed(1)}px)`;
-  eye.querySelector('.me-p').setAttribute('rx', dd < 60 ? '4.6' : new Date().getHours() >= 20 || new Date().getHours() < 6 ? '4' : '2.3');
-}, 90);
+  const rx = dd < 60 ? '4.6' : new Date().getHours() >= 20 || new Date().getHours() < 6 ? '4' : '2.3';
+  const pupil = eye.querySelector('.me-p');
+  if (pupil.getAttribute('rx') !== rx) pupil.setAttribute('rx', rx);
+}
 
 async function boot() {
   S.settings = await invoke('widgets_info').catch(() => null);

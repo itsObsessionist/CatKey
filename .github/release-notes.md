@@ -1,6 +1,19 @@
-## Cat Key 2.24.4: small fixes
+## Cat Key 2.25.0: lighter on your computer
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Faster and lighter, nothing given up**
+- **Cat Key's little idle moves no longer keep the computer busy.** The cat's eye sniffing on the Cat Dock, Cat Finder's blink, the widgets' eye and clock tail, and the paw's tail now play as one short move every few seconds. Before, each ran as an endless animation that made its window recalculate every frame of the screen (120 a second on a ProMotion Mac), even through the still parts. They look the same.
+- **The Cat Dock's moves wait while it's tucked away.**
+- **Mac: Cat Key watches the pointer closely only near what it draws, and rests when the pointer rests.** The widgets' window covers the whole screen, so the pointer was being read 120 times a second everywhere.
+- **The widgets' eyes ask where the pointer is only while it moves** (17 times a second before, moving or not).
+- **A living wallpaper wakes its window 30 times a second, not 120.**
+- **Mac: the island no longer asks the menu bar for room every second** unless the eyes and clock beside the notch are on.
+- The dock's edge watcher and the corner switcher look less often far from the screen's edges, and just as quickly near them.
+
+**Fixed (Mac)**
+- **A tucked-away Cat Dock comes up only when you touch the bottom edge**: not when another app comes forward, a window moves off it, or you use the island or the menu bar.
+### Also in 2.24.4: small fixes
 
 Small tidy-ups behind the scenes; nothing changes in how Cat Key works.
 

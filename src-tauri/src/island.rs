@@ -212,7 +212,9 @@ fn watch() {
             // the left and the menu bar icons on the right keep their room.
             if !HIDDEN.load(Ordering::SeqCst) {
                 if let Some(n) = (*NOTCH.lock().unwrap()).filter(|n| n.real) {
-                    let (l, r) = crate::mac_switch::menu_bar_room(n.x, n.x + n.w, n.h);
+                    // Asking the menu bar how much room it has is real work: only when the eyes
+                    // and clock are wanted beside the notch.
+                    let (l, r) = if s.beside { crate::mac_switch::menu_bar_room(n.x, n.x + n.w, n.h) } else { (Some(0.0), Some(0.0)) };
                     let side = |free: Option<f64>| match free {
                         None => SIDE,
                         Some(f) => {

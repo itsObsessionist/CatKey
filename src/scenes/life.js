@@ -140,23 +140,26 @@ export async function start(canvas, { src, quality = 'auto', rain = true, grain 
   size();
   addEventListener('resize', size);
 
-  let raf = 0, last = 0, time = Math.random() * 100, paused = false, stopped = false;
+  // Drawn 30 times a second (24 on low): a timer waits out the gap between frames and the
+  // drawing goes on the screen's next frame. Asking for every one of the screen's frames
+  // (120 a second on a ProMotion Mac) and skipping three in four woke the page for nothing.
+  let raf = 0, timer = 0, last = 0, time = Math.random() * 100, paused = false, stopped = false;
   const fps = quality === 'low' ? 24 : 30;
-  const frame = (now) => {
+  const draw = (now) => {
     raf = 0;
     if (paused || stopped) return;
-    raf = requestAnimationFrame(frame);
-    if (now - last < 1000 / fps - 2) return;
     time += Math.min(0.1, (now - (last || now)) / 1000);
     last = now;
     gl.uniform1f(u.t, time);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    timer = setTimeout(() => { timer = 0; if (!paused && !stopped) raf = requestAnimationFrame(draw); }, Math.max(4, 1000 / fps - 6));
   };
-  raf = requestAnimationFrame(frame);
+  const halt = () => { if (raf) cancelAnimationFrame(raf); if (timer) clearTimeout(timer); raf = 0; timer = 0; };
+  raf = requestAnimationFrame(draw);
   return {
-    pause() { paused = true; if (raf) cancelAnimationFrame(raf); raf = 0; },
-    resume() { if (stopped || !paused) return; paused = false; last = 0; raf = requestAnimationFrame(frame); },
-    stop() { stopped = true; if (raf) cancelAnimationFrame(raf); removeEventListener('resize', size); gl.deleteTexture(tex); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    pause() { paused = true; halt(); },
+    resume() { if (stopped || !paused) return; paused = false; last = 0; halt(); raf = requestAnimationFrame(draw); },
+    stop() { stopped = true; halt(); removeEventListener('resize', size); gl.deleteTexture(tex); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
     frame(tm) { time = tm; gl.uniform1f(u.t, time); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
   };
 }

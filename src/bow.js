@@ -5,6 +5,7 @@
 // fur, outline and toe beans.
 
 import { furOf, beanFor } from './fur.js';
+import { periodic } from './periodic.js';
 
 export { beanFor };
 const T = window.__TAURI__;
@@ -60,3 +61,6 @@ if (T) {
   // The pointer rests at this paw's spot (the window itself lets clicks through).
   T.event.listen('ck://bow-hover', (e) => { hov = !!e.payload; document.body.classList.toggle('hov', hov); });
 }
+
+// The tail's idle swish: once every few seconds (periodic.js), not an endless animation.
+periodic('#tail .swish', 6000, 1200, { when: () => !document.body.classList.contains('calm') });

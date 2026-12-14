@@ -7,6 +7,7 @@
 import { autoShape } from './shape.js';
 import { glassLook, liveGlass } from './glass.js';
 import { macHover } from './machover.js';
+import { periodic } from './periodic.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
 const T = window.__TAURI__;
@@ -879,3 +880,8 @@ const lgGlass = liveGlass(lgCanvas, () => under.box);
 glassLook((live) => under.set(live));
 function underKick() { try { under.kick(); } catch { /* not set up yet */ } }
 if (MOCK) window.__dock.under = under;
+
+// The cat's eye sniffs now and then, and Cat Finder's eye blinks: one short move each time,
+// only while the bar is out (periodic.js).
+periodic('.start .nose', 11000, 880, { when: () => !(S.tucked && !S.hover) && !S.calm });
+periodic('.finder .fe', 7000, 490, { when: () => !(S.tucked && !S.hover) && !S.calm });

@@ -532,17 +532,21 @@ fn watch_edge() {
         .name("catkey-appdock-edge".into())
         .spawn(|| {
             let mut away_since: Option<Instant> = None;
+            let mut next_wait: u64 = 60;
             loop {
                 let peeking = PEEK.load(Ordering::SeqCst);
                 // Quick both ways: it comes as soon as the pointer reaches the edge, and goes
-                // as soon as the pointer has left it.
-                std::thread::sleep(Duration::from_millis(if peeking { 25 } else { 30 }));
+                // as soon as the pointer has left it. Far from the edge, or resting, it looks
+                // less often (the pointer needs a moment to get there anyway).
+                std::thread::sleep(Duration::from_millis(if peeking { 25 } else { next_wait }));
                 let s = settings();
                 if !s.on {
                     PEEK.store(false, Ordering::SeqCst);
+                    next_wait = 200;
                     continue;
                 }
-                let Some((at, dist, k)) = at_edge(&s) else { continue };
+                let Some((at, dist, k)) = at_edge(&s) else { next_wait = 120; continue };
+                next_wait = if dist <= 120.0 * k { 16 } else if dist <= 360.0 * k { 30 } else { 60 };
                 if !peeking {
                     if at && tuck_wanted(&s) {
                         PEEK.store(true, Ordering::SeqCst);
@@ -607,6 +611,12 @@ fn tuck_wanted(s: &AppDockSettings) -> bool {
             "always" => true,
             _ => {
                 let tucked = LAST.lock().ok().and_then(|l| l.as_ref().map(|x| x.1)).unwrap_or(false);
+                // Once tucked away it stays away until the pointer touches the bottom edge:
+                // a window moving off it, another app coming forward, or Cat Key's own island
+                // or menus taking the front must never bring it up by themselves.
+                if tucked {
+                    return true;
+                }
                 let mut spot = BAR_SPOT.lock().unwrap_or_else(|e| e.into_inner());
                 if !tucked {
                     if let Some(b) = crate::shape::solid_box("appdock").filter(|b| b.2 > 60.0 && b.3 > 30.0) {
