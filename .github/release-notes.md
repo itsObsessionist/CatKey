@@ -4,7 +4,7 @@
 
 **Faster and lighter, nothing given up**
 - **Cat Key's little idle moves no longer keep the computer busy.** The cat's eye sniffing on the Cat Dock, Cat Finder's blink, the widgets' eye and clock tail, and the paw's tail now play as one short move every few seconds. Before, each ran as an endless animation that made its window recalculate every frame of the screen (120 a second on a ProMotion Mac), even through the still parts. They look the same.
-- **The Cat Dock's moves wait while it's tucked away.**
+- **The Cat Dock's moves wait while it's tucked away**, out of sight.
 - **Mac: Cat Key watches the pointer closely only near what it draws, and rests when the pointer rests.** The widgets' window covers the whole screen, so the pointer was being read 120 times a second everywhere.
 - **The widgets' eyes ask where the pointer is only while it moves** (17 times a second before, moving or not).
 - **A living wallpaper wakes its window 30 times a second, not 120.**
