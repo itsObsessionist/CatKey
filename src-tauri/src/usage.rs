@@ -235,6 +235,19 @@ pub fn start(app: tauri::AppHandle) {
                     th.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
                     crate::log(&format!("usage: Cat Key's busiest threads, of one core: {}", th.iter().take(6).map(|(v, n)| format!("{n} {v:.1}%")).collect::<Vec<_>>().join(", ")));
                 }
+                // Every page process, and the windows there are: a busy one that no window owns
+                // shows up here by elimination.
+                {
+                    use tauri::Manager;
+                    let mut all: Vec<String> = eb.iter().filter(|(pid, _)| { let n = name_of(*pid); n != "gpu" && n != "browser" && n != "utility" }).map(|(pid, t1)| {
+                        let used = ea.iter().find(|(p, _)| p == pid).map(|(_, t0)| (t1 - t0).max(0.0) / secs * 100.0).unwrap_or(-1.0);
+                        format!("{}[{pid}] {used:.1}%", name_of(*pid))
+                    }).collect();
+                    all.sort();
+                    let mut labels: Vec<String> = app.webview_windows().into_iter().map(|(l, w)| format!("{l}{}", if w.is_visible().unwrap_or(false) { "" } else { "(hidden)" })).collect();
+                    labels.sort();
+                    crate::log(&format!("usage: page processes: {} | windows: {} | wallpaper paused: {}", all.join(", "), labels.join(" "), crate::wallpaper::wallpaper_paused()));
+                }
                 crate::log(&format!("usage: the busiest web-view processes, of one core: {}", top.iter().take(6).map(|(v, pid)| format!("{} {v:.1}%", name_of(*pid))).collect::<Vec<_>>().join(", ")));
                 wait = Duration::from_secs(300);
             }

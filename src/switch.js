@@ -41,7 +41,7 @@ const colorFor = (s) => {
 
 const S = { gen: 0, how: 'spot', at: 'top-left', items: [], icons: {}, platform: 'windows', sel: -1, q: '', shown: [], found: [], apps: null, sys: null, files: null, fileQ: '' };
 // Opened by a key (a shortcut, or its own key beside the pointer): the keyboard is here.
-const withKeys = () => S.how === 'keys' || S.how === 'near';
+const withKeys = () => S.how === 'keys' || S.how === 'center';
 
 // ------------------------------------------------------------------ the cat, dressed like the app
 
@@ -310,12 +310,15 @@ function startFinding(first = '') {
 
 function render() {
   const keys = withKeys();
-  const near = S.how === 'near';
-  root.dataset.how = near ? 'near' : keys ? 'keys' : 'spot';
+  const near = S.how === 'center';
+  root.dataset.how = near ? 'center' : keys ? 'keys' : 'spot';
   $('#search-wrap').hidden = !keys;
-  search.placeholder = near ? 'Space: find an app, a file or a folder' : 'Type to find a window';
+  search.placeholder = near ? 'Search apps, files, folders and settings' : 'Type to find a window';
   root.classList.toggle('finding', near && (document.activeElement === search || !!S.q));
-  $('#title').textContent = isMac() ? 'Your apps' : 'Your windows';
+  // In the middle, before a search: the open apps as a grid of tiles.
+  const grid = near && !S.q;
+  list.classList.toggle('grid', grid);
+  $('#title').textContent = near ? (S.q ? 'Results' : (isMac() ? 'Open apps' : 'Open windows')) : isMac() ? 'Your apps' : 'Your windows';
   $('#acts').hidden = isMac();
   S.nums = numbers(S.items);
   const shown = S.items.filter((it) => matches(it, S.q));
@@ -324,7 +327,7 @@ function render() {
   $('#count').textContent = String(shown.filter((it) => !it.closed).length);
   $('#count').title = 'Open windows';
   $('#sub').textContent = near
-    ? (S.q ? `${shown.length + found.length} found` : 'Press an app’s key · Space to search')
+    ? (S.q ? `${shown.length + found.length} found` : 'Press an app’s key, or just start typing')
     : keys
     ? (S.q ? `${shown.length} found` : 'Pick one, or type to find it')
     : (isMac() ? 'Click one to bring it to the front' : 'Click one to jump to it');
@@ -345,6 +348,23 @@ function render() {
     if (it.closed && !pinsHead) {
       pinsHead = true;
       list.append(h('div', { class: 'sw-sec', text: 'Pinned, not open' }));
+    }
+    if (grid) {
+      const tile = h('div', {
+        class: `sw-row sw-tile${i === S.sel ? ' sel' : ''}${it.min ? ' min' : ''}${it.closed ? ' closed' : ''}${it.front ? ' front' : ''}`, role: 'option', 'aria-selected': String(i === S.sel),
+        'data-id': it.id, style: { '--i': Math.min(i, 12) }, title: [plain(it.app), plain(it.title)].filter(Boolean).join(' · '),
+        onclick: () => jump(it), onmouseenter: () => select(i, false),
+        onauxclick: (e) => { if (e.button === 1 && it.canClose) { e.preventDefault(); closeIt(it, tile); } },
+      },
+      iconEl(it),
+      h('span', { class: 'sw-tx' }, h('b', { text: plain(it.app) || main }), h('small', { text: plain(it.title) && plain(it.title) !== plain(it.app) ? plain(it.title) : (it.closed ? 'Pinned' : it.min ? 'Minimised' : '') })),
+      h('button', { type: 'button', class: `sw-key${isOwn(it) ? ' own' : ''}${numOf(it) ? '' : ' none'}`,
+        title: numOf(it) ? `Press ${numText(numOf(it))}${isOwn(it) ? ' (its own key)' : ''}. Click to give it a key of its own.` : 'Click to give it a key of its own',
+        text: numOf(it) ? numText(numOf(it)) : '+',
+        onclick: (e) => { e.stopPropagation(); askKey(it, e.currentTarget); } }),
+      it.canClose ? tool('sw-close', X, isMac() ? `Quit ${plain(it.app)}` : `Close ${main}`, () => closeIt(it, tile)) : null);
+      list.append(tile);
+      return;
     }
     const row = h('div', {
       class: `sw-row${i === S.sel ? ' sel' : ''}${it.min ? ' min' : ''}${it.closed ? ' closed' : ''}${it.front ? ' front' : ''}`, role: 'option', 'aria-selected': String(i === S.sel),
@@ -382,12 +402,28 @@ function render() {
   const foot = $('#foot');
   foot.textContent = '';
   if (near) {
-    foot.append(h('kbd', { text: 'A' }), h('kbd', { text: '1' }), ' its app ·', h('kbd', { text: 'Space' }), ' search ·', h('kbd', { text: 'Enter' }), ' open ·', h('kbd', { text: 'Esc' }), ' close');
+    const hint = (keysTx, label) => h('span', { class: 'sw-hint' }, ...keysTx.map((k) => h('kbd', { text: k })), h('span', { text: label }));
+    if (S.q) foot.append(hint(['↑', '↓'], 'pick'), hint(['Enter'], 'open'), hint(['Esc'], 'back to your apps'));
+    else foot.append(
+      hint(['A', '1'], 'its app'),
+      hint(['←', '→', '↑', '↓'], 'move'),
+      hint(['Enter'], 'open'),
+      hint(['Space'], 'search'),
+      hint(['Esc'], 'close'));
   } else if (keys) {
     foot.append(h('kbd', { text: '↑' }), h('kbd', { text: '↓' }), ' pick ·', h('kbd', { text: 'Enter' }), ' jump ·', h('kbd', { text: 'Esc' }), ' close');
   } else {
     foot.append(isMac() ? 'Click, or press its key · click a key to give it one for good' : 'Click, or press its key · click a key to give it one for good · move away to close');
   }
+}
+
+/** How many tiles a row of the grid holds (as drawn). */
+function gridCols() {
+  const tiles = [...list.querySelectorAll('.sw-tile')];
+  if (tiles.length < 2) return 1;
+  const top = tiles[0].offsetTop;
+  const n = tiles.findIndex((t) => t.offsetTop !== top);
+  return n < 0 ? tiles.length : n;
 }
 
 function select(i, scroll = true) {
@@ -438,9 +474,9 @@ function open(p) {
   invoke('switch_ready', { gen: p.gen });
   if (S.how === 'keys') setTimeout(() => search.focus(), 30);
   // Beside the pointer: the keyboard is the panel's (an app's key, Space to search), not the box's.
-  if (S.how === 'near') setTimeout(() => { window.focus(); search.blur(); root.focus?.(); }, 30);
+  if (S.how === 'center') setTimeout(() => { window.focus(); search.blur(); root.focus?.(); }, 30);
   // The app list for a search, fetched ahead so the first letter finds apps at once.
-  if (S.how === 'near' && !S.apps) {
+  if (S.how === 'center' && !S.apps) {
     S.apps = [];
     Promise.all([invoke('catstart_apps', {}).catch(() => null), invoke('catstart_system').catch(() => null)]).then(([apps, sys]) => { S.apps = apps || []; S.sys = sys || []; });
   }
@@ -484,11 +520,11 @@ function closeIt(it, row) {
 search.addEventListener('input', () => {
   S.q = search.value.trim();
   S.sel = 0;
-  if (S.how === 'near') find();
+  if (S.how === 'center') find();
   render();
 });
-search.addEventListener('focus', () => { if (S.how === 'near') root.classList.add('finding'); });
-search.addEventListener('blur', () => { if (S.how === 'near' && !S.q) root.classList.remove('finding'); });
+search.addEventListener('focus', () => { if (S.how === 'center') root.classList.add('finding'); });
+search.addEventListener('blur', () => { if (S.how === 'center' && !S.q) root.classList.remove('finding'); });
 
 document.addEventListener('keydown', (e) => {
   // Asking for an app's own key (and this window has the keyboard).
@@ -497,7 +533,7 @@ document.addEventListener('keydown', (e) => {
   const n = S.shown.length;
   const typing = document.activeElement === search;
   // Beside the pointer, before a search: a letter or number is an app's key, Space searches.
-  if (S.how === 'near' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  if (S.how === 'center' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); startFinding(); render(); return; }
     if (/^[a-z0-9]$/i.test(e.key)) {
       e.preventDefault();
@@ -509,7 +545,15 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     e.preventDefault();
-    if (S.q) { search.value = ''; S.q = ''; S.sel = 0; S.found = []; if (S.how === 'near') search.blur(); render(); } else if (S.how === 'near' && typing) { search.blur(); render(); } else { close(); invoke('switch_hide'); }
+    if (S.q) { search.value = ''; S.q = ''; S.sel = 0; S.found = []; if (S.how === 'center') search.blur(); render(); } else if (S.how === 'center' && typing) { search.blur(); render(); } else { close(); invoke('switch_hide'); }
+  } else if (list.classList.contains('grid') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    // The grid: left and right step, up and down go a whole row.
+    e.preventDefault();
+    if (!n) return;
+    const cols = gridCols();
+    const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
+    const at = S.sel < 0 ? 0 : S.sel + d;
+    select(Math.max(0, Math.min(n - 1, at)));
   } else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
     e.preventDefault();
     if (n) select((S.sel + 1) % n);

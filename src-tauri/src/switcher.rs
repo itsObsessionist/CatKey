@@ -62,9 +62,10 @@ const GAP: f64 = 10.0;
 /// How far the pointer may wander off the panel before it goes.
 const SLACK: f64 = 30.0;
 /// Beside the pointer: this far from it.
-const NEAR_GAP: f64 = 14.0;
-/// Beside the pointer: moved this far from where it was (and not onto the panel), it goes.
-const NEAR_MOVE: f64 = 56.0;
+/// Brought up by its own key: a wide panel in the very middle of the screen, always the same
+/// size (nothing jumps as you type), in points.
+const CENTER_W: f64 = 720.0;
+const CENTER_H: f64 = 468.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum How {
@@ -85,7 +86,7 @@ impl How {
             How::Spot => "spot",
             How::Keys => "keys",
             How::Try => "try",
-            How::Near => "near",
+            How::Near => "center",
         }
     }
 }
@@ -248,6 +249,14 @@ fn icon_key(it: &SwitchItem) -> String {
     } else {
         it.path.to_lowercase()
     }
+}
+
+/// The middle of the screen's free area, at the summoned panel's size (never bigger than
+/// the screen leaves room for).
+fn center_rect(work: Rect, k: f64) -> Rect {
+    let w = (CENTER_W * k).min(work.w - 40.0 * k);
+    let h = (CENTER_H * k).min(work.h - 40.0 * k);
+    Rect::new((work.x + (work.w - w) / 2.0).round(), (work.y + (work.h - h) / 2.0).round(), w.round(), h.round())
 }
 
 /// The panel's height in points: a row per window, and the search box when it has the keys.
@@ -486,8 +495,7 @@ fn open_inner(app: &AppHandle, how: How) {
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let (rect, at) = if how == How::Near {
-        let (r, corner) = geo::near_rect(work, px, py, W * k, h, NEAR_GAP * k);
-        (r, corner.to_string())
+        (center_rect(work, k), "center".to_string())
     } else {
         (geo::panel_rect(&at, work, px, py, W * k, h, GAP * k), at)
     };
@@ -526,7 +534,7 @@ fn open_inner(app: &AppHandle, how: How) {
     // Open under the pointer (not with the keyboard): the number keys go to it.
     NUMBERS.store(!matches!(how, How::Keys | How::Near), Ordering::SeqCst);
     if how == How::Near {
-        crate::log(&format!("switch: up beside the pointer ({at}, {} ms)", t0.elapsed().as_millis()));
+        crate::log(&format!("switch: up in the middle of the screen ({} ms)", t0.elapsed().as_millis()));
         // Its own key was the Windows key: Windows must not think it's still held (the next
         // key typed into the panel would be Win + that key).
         #[cfg(windows)]
@@ -554,7 +562,7 @@ fn refresh() {
     let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
-    let rect = if how == How::Near { geo::near_place(&at, work, px, py, W * k, h, NEAR_GAP * k) } else { geo::panel_rect(&at, work, px, py, W * k, h, GAP * k) };
+    let rect = if how == How::Near { center_rect(work, k) } else { geo::panel_rect(&at, work, px, py, W * k, h, GAP * k) };
     let (icons, missing) = known_icons(&items);
     let gen = GEN.load(Ordering::SeqCst);
     let payload = Payload { gen, how: how.name(), at, items, icons, platform: PLATFORM };
@@ -777,7 +785,7 @@ fn watch() {
     let mut away: Option<Instant> = None;
     let t0 = Instant::now();
     loop {
-        let Some((s, is_open, how, panel, opened, visited, anchor)) =
+        let Some((s, is_open, how, panel, opened, visited, _anchor)) =
             with(|st| (st.settings.clone(), st.open, st.how, st.panel, st.opened, st.visited, st.anchor))
         else {
             std::thread::sleep(Duration::from_millis(500));
@@ -825,20 +833,9 @@ fn watch() {
             if how == How::Keys {
                 continue;
             }
-            // Brought up by its key beside the pointer: the pointer moving off somewhere else
-            // (not onto the panel) puts it away.
+            // Brought up by its own key, in the middle: it stays until Esc, a click somewhere
+            // else (the focus going) or its key again; the pointer moving doesn't matter.
             if how == How::Near {
-                let moved = ((px - anchor.0).powi(2) + (py - anchor.1).powi(2)).sqrt() > NEAR_MOVE * k;
-                let on_it = panel.grow(SLACK * k).contains(px, py);
-                if on_it && !visited {
-                    with(|st| st.visited = true);
-                }
-                if !moved || on_it || opened.elapsed() < Duration::from_millis(250) {
-                    away = None;
-                } else if away.get_or_insert_with(Instant::now).elapsed() >= Duration::from_millis(120) {
-                    away = None;
-                    hide_panel();
-                }
                 continue;
             }
             let over = panel.grow(SLACK * k).contains(px, py);

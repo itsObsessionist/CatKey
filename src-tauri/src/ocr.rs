@@ -135,10 +135,14 @@ function run(argv) {
   const req = $.VNRecognizeTextRequest.alloc.init;
   req.recognitionLevel = 0;
   req.usesLanguageCorrection = true;
-  const handler = $.VNImageRequestHandler.alloc.initWithURLOptions(url, $({}));
-  const ok = handler.performRequestsError($([req]), null);
-  if (!ok) return '';
+  // macOS 13 and later: read whatever language it is.
+  try { req.automaticallyDetectsLanguage = true; } catch (e) {}
+  const handler = $.VNImageRequestHandler.alloc.initWithURLOptions(url, $.NSDictionary.dictionary);
+  const err = $();
+  const ok = handler.performRequestsError($.NSArray.arrayWithObject(req), err);
+  if (!ok) { let why = 'no answer'; try { why = ObjC.unwrap(err.localizedDescription) || why; } catch (e) {} throw new Error('Vision: ' + why); }
   const res = req.results;
+  if (!res || res.isNil()) return '';
   const out = [];
   for (let i = 0; i < res.count; i++) {
     const c = res.objectAtIndex(i).topCandidates(1);

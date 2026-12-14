@@ -151,25 +151,15 @@ pub fn screenshot_area(out: &Path, max_w: u32, quality: u8, area: Option<(i32, i
     let tmp = out.with_extension("full.jpg");
     let t = tmp.to_string_lossy().to_string();
     let w = where_args(area);
-    let mut args: Vec<&str> = vec!["-x", "-C", "-t", "jpg"];
+    // The pointer is in a picture of the whole screen, not in one of an area picked by hand
+    // (it would sit on the corner where the drag ended).
+    let mut args: Vec<&str> = if area.is_some() { vec!["-x", "-t", "jpg"] } else { vec!["-x", "-C", "-t", "jpg"] };
     args.extend(w.iter().map(|s| s.as_str()));
     args.push(&t);
     run("/usr/sbin/screencapture", &args)?;
     let r = shrink(&tmp, out, max_w, quality);
     let _ = std::fs::remove_file(&tmp);
     r
-}
-
-/// macOS's own area picker (the crosshair): the picture lands in `out` (PNG). False when it
-/// was called off with Esc.
-pub fn pick_picture(out: &Path) -> Result<bool, String> {
-    if !can_record() {
-        ask_for_screen();
-        return Err(NEEDS_PERMISSION.into());
-    }
-    let o = out.to_string_lossy().to_string();
-    let _ = Command::new("/usr/sbin/screencapture").args(["-i", "-s", "-x", "-t", "png", &o]).stdin(Stdio::null()).status().map_err(|e| format!("screencapture: {e}"))?;
-    Ok(out.exists() && std::fs::metadata(out).map(|m| m.len() > 0).unwrap_or(false))
 }
 
 /// A picture made small, as a JPEG. Returns (width, height).

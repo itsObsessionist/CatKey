@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recording an area</title>
+<style>
+  /* While an area is recorded: everything outside it dims, so what's in and what's out is
+     plain at a glance. Clicks go straight through (the window ignores the pointer), and the
+     recording never sees any of it (it only takes the area itself). */
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent !important; }
+  .shade { position: fixed; background: rgba(6, 6, 12, .55); transition: opacity .25s ease; }
+  #ring { position: fixed; box-sizing: border-box; border-radius: 3px; pointer-events: none;
+    box-shadow: 0 0 0 2px var(--ac, #ff8cc6), 0 0 18px 2px color-mix(in srgb, var(--ac, #ff8cc6) 45%, transparent); }
+  body.off .shade, body.off #ring { opacity: 0; }
+</style>
+</head>
+<body class="off">
+<div class="shade" id="s-t"></div><div class="shade" id="s-b"></div><div class="shade" id="s-l"></div><div class="shade" id="s-r"></div>
+<div id="ring"></div>
+<script>
+  try {
+    const ui = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null');
+    if (ui && ui.vars && ui.vars['--ac']) document.documentElement.style.setProperty('--ac', ui.vars['--ac']);
+  } catch (e) { /* the usual pink */ }
+  const $ = (s) => document.querySelector(s);
+  const place = (el, x, y, w, h) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h)}px` });
+  // The area, in this window's CSS pixels. The ring sits just outside it, so it's never in the video.
+  function show(r) {
+    if (!r) { document.body.classList.add('off'); return; }
+    const W = innerWidth, H = innerHeight;
+    place($('#s-t'), 0, 0, W, r.y);
+    place($('#s-b'), 0, r.y + r.h, W, H - r.y - r.h);
+    place($('#s-l'), 0, r.y, r.x, r.h);
+    place($('#s-r'), r.x + r.w, r.y, W - r.x - r.w, r.h);
+    place($('#ring'), r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+    document.body.classList.remove('off');
+  }
+  const T = window.__TAURI__;
+  if (T) {
+    T.event.listen('ck://dim', (e) => show(e.payload));
+    T.core.invoke('catgpt_dim_now').then(show).catch(() => {});
+  }
+</script>
+</body>
+</html>

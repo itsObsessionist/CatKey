@@ -5,6 +5,7 @@
   "windows": [
     "main",
     "area",
+    "dim",
     "editor",
     "bow",
     "bow-*",

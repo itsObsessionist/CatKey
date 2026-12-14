@@ -112,13 +112,67 @@ html.glass-live .sw-panel { background: linear-gradient(175deg, rgba(255,255,255
   box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.25); }
 html.glass-solid #sw { --bg: rgba(14,14,20,.94); }
 
-/* ---- beside the pointer (its own key): the keys are the apps', Space searches */
-#sw[data-how="near"] .sw-search { border-style: dashed; cursor: pointer; }
-#sw[data-how="near"].finding .sw-search { border-style: solid; }
-#sw[data-how="near"] .sw-key:not(.none) { border-color: color-mix(in srgb, var(--ac) 45%, var(--line)); color: var(--tx); }
+/* ---- summoned by its own key: a wide palette in the very middle of the screen.
+   Search on top, the open apps as tiles, one line of hints at the bottom. One 8px grid:
+   12/16/24 spacing, 16–26px radii stepping down from the panel to what's inside it. */
 .sw-ico.glyph { display: flex; align-items: center; justify-content: center; background: var(--s1); border: 1px solid var(--line); box-sizing: border-box; }
 .sw-ico.glyph svg { width: 17px; height: 17px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .sw-sec.busy { font-style: italic; opacity: .75; }
-/* its own key brings it up: snappier still */
-#sw[data-how="near"].on .sw-panel { animation-duration: .17s; }
-#sw[data-how="near"] .sw-row { animation-duration: .16s; animation-delay: calc(var(--i, 0) * 10ms); }
+
+#sw[data-how="center"] .sw-panel { inset: 10px; border-radius: 26px; transform-origin: 50% 50%;
+  box-shadow: 0 40px 90px -30px rgba(0,0,0,.8), 0 12px 28px -12px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
+#sw[data-how="center"].on .sw-panel { animation: sw-mid .2s cubic-bezier(.2,.9,.3,1.15); }
+@keyframes sw-mid { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* the search: the first thing, and the biggest */
+#sw[data-how="center"] .sw-search { order: 0; height: 60px; margin: 16px 16px 8px; padding: 0 20px; gap: 14px; border-radius: 18px; cursor: text;
+  background: color-mix(in srgb, var(--s1) 85%, transparent); border: 1.5px solid var(--line); transition: border-color .15s, box-shadow .15s; }
+#sw[data-how="center"].finding .sw-search, #sw[data-how="center"] .sw-search:focus-within { border-color: var(--ac); box-shadow: 0 0 0 4px var(--acs); }
+#sw[data-how="center"] .sw-search .sw-i { width: 21px; height: 21px; stroke: var(--ac); stroke-width: 2.3; }
+#sw[data-how="center"] .sw-search input { font: 600 18.5px/1 Nunito, 'Segoe UI', system-ui, sans-serif; letter-spacing: .005em; }
+#sw[data-how="center"] .sw-search input::placeholder { opacity: .6; }
+
+/* the label row: what's below on the left, the quick buttons on the right */
+#sw[data-how="center"] .sw-head { order: 1; height: 36px; padding: 2px 16px 0 24px; gap: 10px; }
+#sw[data-how="center"] .sw-cat { display: none; }
+#sw[data-how="center"] .sw-who { flex-direction: row; align-items: baseline; gap: 12px; }
+#sw[data-how="center"] .sw-who b { font: 800 11px/1 Geist, Nunito, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--mu); }
+#sw[data-how="center"] .sw-who span { font-size: 12px; opacity: .75; }
+#sw[data-how="center"] .sw-count { order: -1; display: none; }
+#sw[data-how="center"] .sw-list { order: 2; padding: 4px 12px 12px; }
+#sw[data-how="center"] .sw-foot { order: 3; }
+
+/* the tiles */
+#sw[data-how="center"] .sw-list.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-content: start; padding: 6px 16px 16px; }
+#sw[data-how="center"] .sw-list.grid .sw-sec, #sw[data-how="center"] .sw-list.grid .sw-empty { grid-column: 1 / -1; }
+#sw[data-how="center"] .sw-list.grid .sw-sec { margin: 8px 8px 0; }
+.sw-tile { flex-direction: column; justify-content: center; gap: 9px; height: 112px !important; margin: 0 !important; padding: 14px 8px 12px !important;
+  border-radius: 18px !important; border: 1.5px solid transparent !important; background: color-mix(in srgb, var(--s1) 40%, transparent) !important;
+  transition: background .14s, border-color .14s, transform .18s cubic-bezier(.34,1.56,.64,1); animation-name: sw-tile !important; }
+@keyframes sw-tile { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+.sw-tile:hover { background: var(--s1) !important; }
+.sw-tile.sel { background: var(--s2) !important; border-color: color-mix(in srgb, var(--ac) 60%, transparent) !important; transform: translateY(-2px); }
+.sw-tile.sel::before { display: none; }
+.sw-tile .sw-ico { width: 48px; height: 48px; border-radius: 13px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); }
+.sw-tile .sw-ico.letter { font-size: 21px; }
+.sw-tile .sw-tx { flex: none; width: 100%; align-items: center; text-align: center; gap: 1px; }
+.sw-tile .sw-tx b { max-width: 100%; font-size: 13px; }
+.sw-tile .sw-tx small { max-width: 100%; font-size: 11px; opacity: .8; min-height: 14px; }
+.sw-tile .sw-key { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; line-height: 20px; border-radius: 7px; }
+.sw-tile .sw-key:not(.none) { border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); color: var(--tx); }
+.sw-tile .sw-x.sw-close { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; }
+.sw-tile.front::after { content: ''; position: absolute; bottom: 7px; left: 50%; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--ac); opacity: .9; }
+.sw-tile.closed { background: transparent !important; border-style: dashed !important; border-color: var(--line) !important; }
+
+/* results (while searching): roomier rows */
+#sw[data-how="center"] .sw-list:not(.grid) .sw-row { height: 52px; padding: 0 12px 0 14px; border-radius: 14px; }
+#sw[data-how="center"] .sw-list:not(.grid) .sw-row.sel::before { top: 15px; bottom: 15px; }
+#sw[data-how="center"] .sw-list:not(.grid) .sw-ico { width: 32px; height: 32px; }
+
+/* the hints */
+#sw[data-how="center"] .sw-foot { height: 40px; gap: 18px; padding: 0 20px; font-size: 11.5px; background: color-mix(in srgb, var(--s1) 35%, transparent); }
+.sw-hint { display: inline-flex; align-items: center; gap: 4px; }
+.sw-hint span { margin-left: 3px; }
+#sw[data-how="center"] .sw-foot kbd { min-width: 18px; padding: 0 5px; border-radius: 6px; font-size: 10.5px; line-height: 18px; }
+#sw[data-how="center"] .sw-row { animation-duration: .18s; animation-delay: calc(var(--i, 0) * 12ms); }
+@media (prefers-reduced-motion: reduce) { #sw[data-how="center"].on .sw-panel, .sw-tile { animation: none !important; } .sw-tile.sel { transform: none; } }

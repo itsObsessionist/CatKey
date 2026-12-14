@@ -1,6 +1,20 @@
-## Cat Key 2.25.2: knowing what costs what
+## Cat Key 2.25.3: the switcher in the middle
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**The paw switcher's own key (the Windows key, or ⌘ Space)**
+- **It opens wide, right in the middle of the screen,** wherever the pointer is: a big search bar on top, your open apps as tiles with their keys, one line of hints below. Press an app's key, use the arrows and Enter, or just start typing to find apps, files, folders and settings. Moving the mouse no longer closes it; Esc, a click elsewhere or the key again does.
+
+**Recording an area (Windows and Mac)**
+- **Everything outside the area dims while it records,** with a thin ring just outside it, so what's in the video is plain at a glance. The ring and the dim are never in the video, clicks go straight through, and the island and the recording controls stay bright.
+
+**Fixed (Mac)**
+- **Picking an area always starts from the whole screen again.** Screenshots and text grabs used macOS's own crosshair, which remembered the last area recorded and kept the next pick to it; every pick now uses Cat Key's own picker, the same one as on Windows. Area screenshots no longer have the pointer in them.
+- **Grabbing text (OCR) works again,** reading a sharp picture of the area with macOS's own text recognition, and saying in the log why if it can't.
+
+**Lighter (Windows)**
+- **The usage note lists every page process and every window,** to pin down the one page process that keeps a core busy on some PCs.
+### Also in 2.25.2: knowing what costs what
 
 **Windows**
 - **The usage note in Cat Key's log now names who's busy:** each busy web-view process by the window it draws (the island, the dock, the widgets, the wallpaper…) or as the graphics helper, and, when Cat Key itself is working hard, its busiest threads. It's what the next round of trimming is measured with.

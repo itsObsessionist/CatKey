@@ -660,14 +660,11 @@ fn shot_of(area: Option<(i32, i32, i32, i32)>) -> Result<Item, String> {
 fn shot_area() -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
+        // Cat Key's own picker over the whole screen, then that rectangle: macOS's crosshair
+        // remembered the last area recorded and kept the next pick to it.
+        let Some(area) = pick_area()? else { return Ok(false) };
         let path = folder("shots").join(format!("Screenshot {}.jpg", stamp()));
-        let tmp = path.with_extension("pick.png");
-        if !crate::cg::pick_picture(&tmp)? {
-            return Ok(false);
-        }
-        let r = crate::cg::shrink_picture(&tmp, &path, 1920, 82);
-        let _ = std::fs::remove_file(&tmp);
-        let (w, h) = r?;
+        let (w, h) = crate::cg::screenshot_area(&path, 1920, 82, Some(area))?;
         let p = path.to_string_lossy().to_string();
         add(Item {
             id: new_id(),
@@ -915,13 +912,16 @@ fn ocr_area() -> Result<(), String> {
     };
     #[cfg(target_os = "macos")]
     let text = {
-        let tmp = folder("shots").join(format!(".ocr-{}.png", stamp()));
-        let picked = crate::cg::pick_picture(&tmp)?;
-        if !picked {
-            return Ok(());
-        }
+        let Some(area) = pick_area()? else { return Ok(()) };
+        let tmp = folder("shots").join(format!(".ocr-{}.jpg", stamp()));
+        // Sharp (no shrinking) for the reader.
+        crate::cg::screenshot_area(&tmp, 6000, 95, Some(area))?;
         let t = crate::ocr::read_picture(&tmp);
         let _ = std::fs::remove_file(&tmp);
+        match &t {
+            Ok(x) => crate::log(&format!("ocr: read {}x{} at {},{}: {} characters", area.2, area.3, area.0, area.1, x.chars().count())),
+            Err(e) => crate::log(&format!("ocr: {}x{} at {},{} failed: {e}", area.2, area.3, area.0, area.1)),
+        }
         t?
     };
     #[cfg(not(any(windows, target_os = "macos")))]
@@ -1125,6 +1125,9 @@ fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
     };
     let gen = REC_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     *RECORDING.lock().unwrap() = Some(Rec { job, item, started: Instant::now(), paused_at: None, paused_for: Duration::ZERO, gen });
+    if let Some(area) = area {
+        dim_show(area);
+    }
     pill(true);
     give_back();
     // Stop by itself at the limit (only this recording, not a later one).
@@ -1140,6 +1143,7 @@ fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
 fn record_stop() -> Result<Item, String> {
     let Some(r) = RECORDING.lock().unwrap().take() else { return Err("Nothing is recording.".into()) };
     *REC_STOPPED.lock().unwrap() = Some(Instant::now());
+    dim_hide();
     pill(false);
     annotate_end();
     let secs = r.active().as_secs_f64();
@@ -1375,12 +1379,74 @@ pub async fn catgpt_shot(area: Option<bool>) -> Result<Option<Item>, String> {
     .map_err(|e| e.to_string())?
 }
 
+// ------------------------------------------------------------------ the dim around a recorded area
+
+/// While an area is recorded: where it is on the dim window (CSS pixels), for the page.
+static DIM: Mutex<Option<AreaRect>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn catgpt_dim_now() -> Option<AreaRect> {
+    DIM.lock().ok().and_then(|d| *d)
+}
+
+/// Everything on the screen but the area being recorded dims (a window over the whole
+/// screen that the pointer goes straight through). The island and the recording's controls
+/// stay bright above it.
+fn dim_show(area: (i32, i32, i32, i32)) {
+    let Some(a) = app() else { return };
+    let Some((mp, ms, k)) = *REC_SCREEN.lock().unwrap() else { return };
+    let (x, y, w, h) = (area.0 as f64, area.1 as f64, area.2 as f64, area.3 as f64);
+    // The area's numbers: physical pixels on the whole desktop (Windows), points (a Mac).
+    #[cfg(windows)]
+    let r = AreaRect { x: (x - mp.x as f64) / k, y: (y - mp.y as f64) / k, w: w / k, h: h / k };
+    #[cfg(not(windows))]
+    let r = AreaRect { x: x - mp.x as f64 / k, y: y - mp.y as f64 / k, w, h };
+    *DIM.lock().unwrap() = Some(r);
+    let made = a.get_webview_window("dim").is_none();
+    let Some(win) = window(&a, "dim", "dim.html", false) else { return };
+    let _ = win.set_position(mp);
+    let _ = win.set_size(ms);
+    let _ = win.set_ignore_cursor_events(true);
+    if !made {
+        let _ = win.emit("ck://dim", Some(r));
+    }
+    #[cfg(windows)]
+    {
+        crate::coach::show_quietly(&win);
+        // The island back above it (the controls come up after, above both).
+        if let Some(isl) = a.get_webview_window("island") {
+            if isl.is_visible().unwrap_or(false) {
+                crate::coach::show_quietly(&isl);
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::cg::float_above_all(&a, &win, 24);
+        let _ = win.show();
+    }
+}
+
+fn dim_hide() {
+    *DIM.lock().unwrap() = None;
+    if let Some(w) = app().and_then(|a| a.get_webview_window("dim")) {
+        let _ = w.emit("ck://dim", None::<AreaRect>);
+        spawn!(move || {
+            // Let it fade, then put it away.
+            std::thread::sleep(Duration::from_millis(260));
+            if DIM.lock().map(|d| d.is_none()).unwrap_or(true) {
+                crate::shape::hide(&w);
+            }
+        });
+    }
+}
+
 // ------------------------------------------------------------------ an area of the screen
 
 /// Who's waiting for the area picker's answer (CSS pixels on its screen, or None: Esc).
 static AREA_ASK: Mutex<Option<std::sync::mpsc::Sender<Option<(f64, f64, f64, f64)>>>> = Mutex::new(None);
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, Clone, Copy)]
 pub struct AreaRect {
     x: f64,
     y: f64,

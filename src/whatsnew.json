@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.25.3",
+  "date": "2026-12-14",
+  "lines": [
+   "The paw switcher's own key opens it wide in the middle of the screen, with your apps as tiles",
+   "Recording an area dims everything outside it",
+   "Mac: area picks always start from the whole screen again, and text grabbing works"
+  ]
+ },
+ {
   "version": "2.25.2",
   "date": "2026-12-14",
   "lines": [

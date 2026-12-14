@@ -445,7 +445,7 @@ const SPOTS = [
   ['bottom-left', 'Bottom-left corner'], ['bottom-right', 'Bottom-right corner'],
 ];
 const switcherNow = () => ({ on: false, spot: 'bottom-left,bottom-right', delayMs: 150, bow: true, peek: 'paw', summon: 'auto', ...(S.config.settings.switcher || {}) });
-// The paw switcher's own key: it comes up beside the pointer, toward the roomier side.
+// The paw switcher's own key: it comes up in the middle of the screen, wide.
 const SUMMON_KEYS = {
   windows: [['auto', 'The Windows key, on its own'], ['ctrl+space', 'Ctrl + Space'], ['alt+space', 'Alt + Space'], ['ctrl+alt+space', 'Ctrl + Alt + Space'], ['ctrl+shift+space', 'Ctrl + Shift + Space'], ['off', 'No key']],
   mac: [['auto', '⌘ Space'], ['alt+space', '⌥ Space'], ['ctrl+space', '⌃ Space'], ['cmd+alt+space', '⌘ ⌥ Space'], ['ctrl+alt+space', '⌃ ⌥ Space'], ['off', 'No key']],
@@ -458,7 +458,7 @@ function summonRow(mac) {
   const name = (opts.find(([v]) => v === cur) || opts[0])[1];
   return settingRow('Bring it up with a key',
     cur === 'off' ? 'No key brings it up: only the corners do.'
-      : `Press ${name.replace(', on its own', '')} and the switcher pops up right beside the pointer, on whichever side has more room. Press an app’s letter or number to jump to it (give an app its own key for good from its row), Space to search apps, settings, files and folders like a Start menu, or just move the pointer away to put it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? ' Combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.' : ''}`,
+      : `Press ${name.replace(', on its own', '')} and the switcher opens wide in the middle of the screen: your open apps as tiles. Press an app’s letter or number to jump to it (give an app its own key for good from its tile), use the arrow keys and Enter, or just start typing to search apps, settings, files and folders like a Start menu. Esc, a click elsewhere or the key again puts it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? ' Combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.' : ''}`,
     h('select', { class: 'keysel', 'aria-label': 'The switcher’s key', onchange: (e) => setSwitcher({ summon: e.target.value }).then(() => toast(e.target.value === 'off' ? 'No key for the switcher.' : `Press ${(opts.find(([v]) => v === e.target.value) || opts[0])[1].replace(', on its own', '')} to bring it up.`)) },
       ...opts.map(([v, l]) => h('option', { value: v, selected: v === cur, text: l }))));
 }
