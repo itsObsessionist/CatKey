@@ -7,7 +7,7 @@
 - **The Cat Dock's moves wait while it's tucked away**, out of sight.
 - **Mac: Cat Key watches the pointer closely only near what it draws, and rests when the pointer rests.** The widgets' window covers the whole screen, so the pointer was being read 120 times a second everywhere.
 - **The widgets' eyes ask where the pointer is only while it moves** (17 times a second before, moving or not).
-- **A living wallpaper wakes its window 30 times a second, not 120.**
+- **A living wallpaper wakes its window 30 times a second, not 120**.
 - **Mac: the island no longer asks the menu bar for room every second** unless the eyes and clock beside the notch are on.
 - The dock's edge watcher and the corner switcher look less often far from the screen's edges, and just as quickly near them.
 
