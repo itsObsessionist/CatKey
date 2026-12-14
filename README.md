@@ -20,9 +20,9 @@
 
 <br>
 
-[![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)
+[![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)
 &nbsp;
-[![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)
+[![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)
 
 [![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/obsessionist)
 [![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
@@ -175,15 +175,15 @@ Each app keeps its own shortcuts. Cat Key only adds yours on top, and you can sw
 
 ### Windows
 
-1. [Download the installer](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe) and run it. It doesn't need admin rights.
+1. [Download the installer](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe) and run it. It doesn't need admin rights.
 2. Cat Key opens with your first shortcuts already working, and it lives in the tray by the clock.
 3. Want shortcuts in apps that run as administrator (Task Manager, admin terminals)? Settings → **Works in admin apps** → Allow.
 
-Prefer no installer? Grab [the portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe).
+Prefer no installer? Grab [the portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe).
 
 ### Mac
 
-1. [Download the disk image](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg), open it and drag **Cat Key** into **Applications**.
+1. [Download the disk image](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg), open it and drag **Cat Key** into **Applications**.
 2. Open Cat Key from Applications. The first time, macOS says it can't check the app, because Cat Key isn't notarized by Apple yet. Either:
    - open **System Settings → Privacy & Security**, click **Open Anyway** next to Cat Key, then **Open Anyway** once more in the box that follows; or
    - if that keeps going round in circles, paste this into **Terminal** and press Return. It removes the "downloaded from the internet" flag from Cat Key only, and opens it (Cat Key never does this by itself):
