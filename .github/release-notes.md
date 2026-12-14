@@ -6,7 +6,7 @@
 - **It opens wide, right in the middle of the screen,** wherever the pointer is: a big search bar on top, your open apps as tiles with their keys, one line of hints below. Press an app's key, use the arrows and Enter, or just start typing to find apps, files, folders and settings. Moving the mouse no longer closes it; Esc, a click elsewhere or the key again does.
 
 **Recording an area (Windows and Mac)**
-- **Everything outside the area dims while it records,** with a thin ring just outside it, so what's in the video is plain at a glance. The ring and the dim are never in the video, clicks go straight through, and the island and the recording controls stay bright.
+- **Everything outside the area dims while it records,** with a thin ring just outside the area, so what's in the video is plain at a glance. The ring and the dim are never in the video, clicks go straight through, and the island and the recording controls stay bright.
 
 **Fixed (Mac)**
 - **Picking an area always starts from the whole screen again.** Screenshots and text grabs used macOS's own crosshair, which remembered the last area recorded and kept the next pick to it; every pick now uses Cat Key's own picker, the same one as on Windows. Area screenshots no longer have the pointer in them.
