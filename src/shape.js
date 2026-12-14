@@ -219,9 +219,7 @@ export function autoShape(parts, { follow = false, fps = 30, never_empty = false
     until = Math.max(until, performance.now() + ms);
     if (!raf) raf = setTimeout(frame, Math.max(0, 1000 / fps - (performance.now() - prev)));
   };
-  // A class, style or hidden change can move or resize what's drawn: follow it for a while.
-  // New text (a clock ticking, a song's name) only needs one look a moment later.
-  new MutationObserver((list) => kick(list.some((m) => m.type === 'attributes') ? 900 : 120)).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  new MutationObserver(() => kick()).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
   for (const ev of ['transitionend', 'animationend', 'resize']) window.addEventListener(ev, () => kick(300), true);
   document.addEventListener('visibilitychange', () => { last = ''; kick(); });
   kick();

@@ -6,7 +6,7 @@
 - **Pointing at the island (or anywhere but the bottom edge) no longer brings up a tucked-away Cat Dock.** Once a window has covered it, it stays away and comes up only while you touch the bottom edge, then goes away again.
 
 **Lighter still**
-- **Cat Key's windows measure their outline 30 times a second on a timer** while something on them moves, instead of waking on every frame of the screen. A clock ticking now costs one look, not a second of following.
+- **Cat Key's windows measure their outline 30 times a second on a timer** while something on them moves, instead of waking on every frame of the screen.
 - **The dock's edge watcher rests while the pointer rests.**
 ### Also in 2.25.0: lighter on your computer
 
