@@ -1,12 +1,5 @@
 [
  {
-  "version": "2.24.3",
-  "date": "2026-12-14",
-  "lines": [
-   "Once a day, the update check reads a small file whose download count says how many copies of Cat Key are running. Nothing about you is sent"
-  ]
- },
- {
   "version": "2.24.2",
   "date": "2026-12-14",
   "lines": [
