@@ -90,13 +90,31 @@ struct Note {
     tag: String,
 }
 
-/// The newest version for this computer, from its note on the "updates" release.
-fn channel_note() -> Result<Note, String> {
+/// The newest version for this computer, from its note on the "updates" release. The first
+/// look of each day reads the day's copy of the note ("windows-daily.json"), so its download
+/// count says how many copies of Cat Key were running each day. Nothing else is sent: no ID,
+/// no name, nothing about you (GitHub only counts the download).
+fn channel_note(dir: Option<PathBuf>) -> Result<Note, String> {
+    let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0);
+    let seen = dir.as_ref().map(|d| d.join("seen-day"));
+    let first_today = seen.as_ref().map(|f| std::fs::read_to_string(f).ok().and_then(|t| t.trim().parse::<u64>().ok()) != Some(today)).unwrap_or(false);
+    if first_today {
+        if let Ok(n) = channel_note_from(&format!("{CHANNEL}-daily")) {
+            if let Some(f) = &seen {
+                let _ = std::fs::write(f, today.to_string());
+            }
+            return Ok(n);
+        }
+    }
+    channel_note_from(CHANNEL)
+}
+
+fn channel_note_from(name: &str) -> Result<Note, String> {
     // Never a stored copy: a cache along the way (or the download servers') could still hold
     // the note from before a release, and then a check finds nothing new until it's gone.
     let fetch = || {
         let fresh = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-        let url = format!("https://github.com/{REPO}/releases/download/updates/{CHANNEL}.json?fresh={fresh}");
+        let url = format!("https://github.com/{REPO}/releases/download/updates/{name}.json?fresh={fresh}");
         curl()
             .args(["-sS", "-L", "--fail", "-m", "20", "-H", "Cache-Control: no-cache", "-H", "Pragma: no-cache", &url])
             .stdin(Stdio::null())
@@ -110,7 +128,7 @@ fn channel_note() -> Result<Note, String> {
         out = fetch()?;
     }
     if !out.status.success() {
-        crate::log(&format!("update: the {CHANNEL} note didn't come ({})", String::from_utf8_lossy(&out.stderr).trim()));
+        crate::log(&format!("update: the {name} note didn't come ({})", String::from_utf8_lossy(&out.stderr).trim()));
         return Err("No update note yet.".into());
     }
     let n: Note = serde_json::from_slice(&out.stdout).map_err(|_| "The update note didn't make sense.".to_string())?;
@@ -122,7 +140,8 @@ fn channel_note() -> Result<Note, String> {
 
 pub fn check(app: &AppHandle) -> Result<UpdateInfo, String> {
     let current = app.package_info().version.to_string();
-    let latest = match channel_note() {
+    let dir = app.try_state::<crate::app::AppState>().map(|s| s.dir.clone());
+    let latest = match channel_note(dir) {
         Ok(n) => {
             *TAG.lock().unwrap_or_else(|e| e.into_inner()) = Some(n.tag.clone());
             n.version.trim_start_matches('v').to_string()
@@ -137,7 +156,22 @@ pub fn check(app: &AppHandle) -> Result<UpdateInfo, String> {
     Ok(UpdateInfo { current, latest, newer })
 }
 
+/// An update's own copy of a file ("CatKey-update-x64.exe"), so the release's download counts
+/// tell updates (people using Cat Key) apart from fresh downloads. A release from before
+/// those copies existed has only the usual file: that one, then.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn download_update(own: &str, usual: &str, to: &Path) -> Result<(), String> {
+    match download_n(own, to, 2) {
+        Ok(()) => Ok(()),
+        Err(_) => download(usual, to),
+    }
+}
+
 fn download(name: &str, to: &Path) -> Result<(), String> {
+    download_n(name, to, 4)
+}
+
+fn download_n(name: &str, to: &Path, tries: u32) -> Result<(), String> {
     let tag = TAG.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let url = match tag {
         Some(t) => format!("https://github.com/{REPO}/releases/download/{t}/{name}"),
@@ -145,7 +179,7 @@ fn download(name: &str, to: &Path) -> Result<(), String> {
     };
     // A few tries: right after a release, or on a shaky connection, the first can fail.
     let mut last = String::new();
-    for attempt in 1..=4 {
+    for attempt in 1..=tries {
         let out = curl()
             .args(["-sS", "-L", "--fail", "--retry", "2", "--retry-delay", "2", "-m", "600", "-o"])
             .arg(to)
@@ -159,7 +193,7 @@ fn download(name: &str, to: &Path) -> Result<(), String> {
         }
         last = String::from_utf8_lossy(&out.stderr).trim().to_string();
         crate::log(&format!("update: {name}, try {attempt}: didn't finish ({} bytes; {last})", size));
-        std::thread::sleep(std::time::Duration::from_secs(3 * attempt));
+        std::thread::sleep(std::time::Duration::from_secs(3 * attempt as u64));
     }
     Err(if last.is_empty() { "The download didn't finish.".into() } else { format!("The download didn't finish ({last}).") })
 }
@@ -208,7 +242,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         // window (/P), closes this copy, replaces it and opens Cat Key again (/R).
         let setup = work.join("CatKey-Setup-x64.exe");
         progress(app, "download");
-        download("CatKey-Setup-x64.exe", &setup)?;
+        download_update("CatKey-update-x64.exe", "CatKey-Setup-x64.exe", &setup)?;
         progress(app, "restart");
         crate::log("update: starting the installer");
         Command::new(&setup).args(["/P", "/R", "/UPDATE"]).stdin(Stdio::null()).spawn().map_err(|e| format!("couldn't start the installer: {e}"))?;
@@ -217,7 +251,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         // new one, which waits for this copy to close and then clears the old file away.
         let fresh = work.join("CatKey-portable-x64.exe");
         progress(app, "download");
-        download("CatKey-portable-x64.exe", &fresh)?;
+        download_update("CatKey-update-portable-x64.exe", "CatKey-portable-x64.exe", &fresh)?;
         progress(app, "restart");
         let old = old_copy(&exe);
         let _ = std::fs::remove_file(&old);

@@ -225,6 +225,10 @@ jobs:
           # GitHub's "latest release" only moves when both apps are in it: Cat Key before
           # 2.13 reads that one, and a Windows copy must never be sent a Mac-only release.
           if [ "$WIN" = true ] && [ "$MAC" = true ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
+          # Updates fetch their own copies of the Windows files, so the release's download
+          # counts tell updates (people using Cat Key) from fresh downloads.
+          if [ -f out/CatKey-Setup-x64.exe ]; then cp out/CatKey-Setup-x64.exe out/CatKey-update-x64.exe; fi
+          if [ -f out/CatKey-portable-x64.exe ]; then cp out/CatKey-portable-x64.exe out/CatKey-update-portable-x64.exe; fi
           ls -la out
       - name: Publish the release
         uses: softprops/action-gh-release@v2
@@ -239,15 +243,18 @@ jobs:
           set -e
           V="${{ steps.ver.outputs.v }}"
           # The "updates" release holds one note per app (windows.json, mac.json) and that
-          # app's newest files under fixed names, for the app and the download buttons.
+          # app's newest files under fixed names, for the app's own updates. (The download buttons
+          # point at releases/latest, so each version's downloads are counted and kept.)
           if ! gh release view updates --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create updates --repo "$GITHUB_REPOSITORY" --prerelease --target main \
               --title "Update notes (read by Cat Key)" \
-              --notes "Cat Key reads windows.json or mac.json here to find its own newest version, and the download buttons fetch the newest files from here. The releases themselves are listed below this one."
+              --notes "Cat Key reads windows.json or mac.json here to find its own newest version (and updates itself from the files here). The download buttons fetch from the newest numbered release, so its download counts add up. The releases themselves are listed below this one."
           fi
-          note() { printf '{"version":"%s","tag":"v%s"}\n' "$V" "$V" > "$1.json"; }
+          # Each note twice: the app reads the "-daily" one on its first look of a day, so that
+          # file's download count is how many copies ran each day (nothing else is sent).
+          note() { printf '{"version":"%s","tag":"v%s"}\n' "$V" "$V" > "$1.json"; cp "$1.json" "$1-daily.json"; }
           FILES=()
-          if [ "$WIN" = true ]; then note windows; FILES+=(windows.json out/CatKey-Setup-x64.exe out/CatKey-portable-x64.exe); fi
-          if [ "$MAC" = true ]; then note mac; FILES+=(mac.json out/CatKey-mac.dmg out/CatKey-mac.zip); fi
+          if [ "$WIN" = true ]; then note windows; FILES+=(windows.json windows-daily.json out/CatKey-Setup-x64.exe out/CatKey-portable-x64.exe); fi
+          if [ "$MAC" = true ]; then note mac; FILES+=(mac.json mac-daily.json out/CatKey-mac.dmg out/CatKey-mac.zip); fi
           gh release upload updates --repo "$GITHUB_REPOSITORY" --clobber "${FILES[@]}"
           echo "::notice title=Updates::$V for: $([ "$WIN" = true ] && echo Windows) $([ "$MAC" = true ] && echo Mac)"

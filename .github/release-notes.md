@@ -1,6 +1,12 @@
-## Cat Key 2.24.2: tuck the Cat Taskbar away, your way
+## Cat Key 2.24.3: counting cats
 
-**⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+**⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**What Cat Key now lets GitHub count (and nothing more)**
+- **Once a day, Cat Key reads a small file from GitHub when it looks for updates** (it already looked when it opens and every few hours). GitHub counts how often that file is downloaded, and that's how many copies of Cat Key ran that day. Nothing is sent: no ID, no name, nothing about you or what you do. It's the same kind of download Cat Key already made to look for updates.
+- **Updates fetch their own copy of the new version on Windows**, so the counts tell updates apart from fresh downloads.
+- **The download buttons fetch from the newest release**, so every version's downloads are counted and kept.
+### Also in 2.24.2: tuck the Cat Taskbar away, your way
 
 **New**
 - **The Cat Taskbar has Tuck it away: Never, Over full windows or Always**, like the Mac's Cat Dock. Over full windows: while a maximized window is in front it slides away and that window gets the whole screen; point at the edge and it's back. Always: hidden until you point at the edge.
