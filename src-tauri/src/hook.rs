@@ -902,7 +902,19 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
             diag_line(format!("      ↳ ours: {}{}", key_name(kb.vkCode as u8), if down { "↓" } else { "↑" }));
         }
         if kb.dwExtraInfo != MARK && kb.vkCode < 256 {
+            let t0 = GetTickCount();
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(kb, wparam)));
+            // Windows drops a hook that answers late, without a word: say which key was slow.
+            let took = GetTickCount().wrapping_sub(t0);
+            if took >= 150 {
+                let last = SLOW_HOOK_LOGGED.load(Ordering::Relaxed);
+                if last == 0 || t0.wrapping_sub(last) > 60_000 {
+                    SLOW_HOOK_LOGGED.store(t0.max(1), Ordering::Relaxed);
+                    let vk = kb.vkCode as u8;
+                    let down = wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN;
+                    spawn!(move || crate::log(&format!("keyboard: {}{} took {took} ms in Cat Key's hook (Windows may drop a hook that slow)", key_name(vk), if down { "↓" } else { "↑" })));
+                }
+            }
             match r {
                 Ok(true) => return 1,
                 Ok(false) => {}
@@ -921,6 +933,15 @@ pub static WIN_START: AtomicBool = AtomicBool::new(false);
 pub static WIN_PAW: AtomicBool = AtomicBool::new(false);
 /// When a Windows key was last let go (GetTickCount), whatever came of it.
 pub static WIN_UP_AT: AtomicU32 = AtomicU32::new(0);
+/// The same, from the keyboard itself (raw input), which hears it even when Windows has
+/// quietly stopped calling the hook: a Windows key let go on its own, and one that went
+/// with another key. What slipped past the hook to Windows' Start is still known for ours.
+pub static RAW_WIN_UP_AT: AtomicU32 = AtomicU32::new(0);
+pub static RAW_WIN_COMBO_AT: AtomicU32 = AtomicU32::new(0);
+static RAW_WIN_HELD: AtomicBool = AtomicBool::new(false);
+static RAW_WIN_ALONE: AtomicBool = AtomicBool::new(false);
+/// When a key last took Cat Key's hook long (it's logged, once a minute at most).
+static SLOW_HOOK_LOGGED: AtomicU32 = AtomicU32::new(0);
 
 /// Windows still thinks a Windows key is held while it's up (its release was ours, and the
 /// one we sent in its place got lost): let it go now. A key typed next would otherwise be
@@ -1373,6 +1394,21 @@ unsafe fn on_raw_input(lparam: LPARAM) {
     }
     let p = Phys { scan: kb.MakeCode, ext, down: flags & RI_KEY_BREAK == 0 };
     let now = GetTickCount();
+    if ext && (kb.MakeCode == 0x5B || kb.MakeCode == 0x5C) {
+        if p.down {
+            if !RAW_WIN_HELD.swap(true, Ordering::SeqCst) {
+                RAW_WIN_ALONE.store(true, Ordering::SeqCst);
+            }
+        } else {
+            RAW_WIN_HELD.store(false, Ordering::SeqCst);
+            if RAW_WIN_ALONE.swap(false, Ordering::SeqCst) {
+                RAW_WIN_UP_AT.store(now.max(1), Ordering::SeqCst);
+            }
+        }
+    } else if p.down && RAW_WIN_HELD.load(Ordering::SeqCst) {
+        RAW_WIN_ALONE.store(false, Ordering::SeqCst);
+        RAW_WIN_COMBO_AT.store(now.max(1), Ordering::SeqCst);
+    }
     CTX.with(|c| {
         let Ok(mut g) = c.try_borrow_mut() else { return };
         let Some(ctx) = g.as_mut() else { return };

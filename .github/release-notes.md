@@ -1,6 +1,11 @@
-## Cat Key 2.25.5: the island and the taskbar rest
+## Cat Key 2.25.6: no stray Start, even in a slow moment
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Fixed (Windows)**
+- **Windows' own Start no longer sneaks in when you press the Windows key for Cat Spot.** Once in a while Windows quietly stops asking Cat Key's keyboard hook (it does that when a key takes a hook too long, often right after a window opens), and the next Windows key went straight to its Start. Cat Key now also listens to the keyboard itself: if Start opens from a lone Windows key anyway, it closes at once (and again if it needs to) and Cat Spot opens, the way you meant. No more clicking around to get rid of it.
+- **The log says which key was slow** in Cat Key's hook, so the moments Windows drops it can be pinned down and done away with.
+### Also in 2.25.5: the island and the taskbar rest
 
 **Lighter (Windows and Mac)**
 - **The island and the Cat Taskbar stop redrawing all the time.** The cat's tail swish, the island's blink and the taskbar's CatGPT sparkle were endless animations, so the screen was redrawn on every frame all day (on a PC, about a tenth of a core each plus the graphics work). They now play once every few seconds, and nothing is drawn in between. They look the same.

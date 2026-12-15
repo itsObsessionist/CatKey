@@ -51,7 +51,7 @@ fn watch_windows_start() {
     loop {
         let now_t = unsafe { GetTickCount() };
         let lately = |at: u32, ms: u32| at != 0 && now_t.wrapping_sub(at) < ms;
-        let keen = lately(crate::hook::WIN_UP_AT.load(Ordering::SeqCst), 2500);
+        let keen = lately(crate::hook::WIN_UP_AT.load(Ordering::SeqCst), 2500) || lately(crate::hook::RAW_WIN_UP_AT.load(Ordering::SeqCst), 2500);
         std::thread::sleep(Duration::from_millis(if keen { 25 } else { 120 }));
         let paw = crate::hook::WIN_PAW.load(Ordering::SeqCst);
         if !paw && !(crate::taskbar::replacing() && crate::hook::WIN_START.load(Ordering::SeqCst)) {
@@ -85,15 +85,26 @@ fn watch_windows_start() {
         // "Start", or "Search" (newer Windows shows its Start under that name too). Search asked
         // for on purpose (Win+S, Win+Q) went with another key, which the check below lets be.
         let start = host && (title == "Start" || title == "Search");
-        if !start || lately(crate::hook::WIN_COMBO_AT.load(Ordering::SeqCst), 1500) || now_ms() < ALLOW_WIN_START.load(Ordering::SeqCst) {
+        let combo = lately(crate::hook::WIN_COMBO_AT.load(Ordering::SeqCst), 1500) || lately(crate::hook::RAW_WIN_COMBO_AT.load(Ordering::SeqCst), 1500);
+        if !start || combo || now_ms() < ALLOW_WIN_START.load(Ordering::SeqCst) {
             continue;
         }
         crate::win::tap_key(0x1B, false);
         // A Windows key it slipped past may still be down as far as Windows knows.
         crate::hook::unstick_win();
+        // Make sure it went: Esc can land while it's still opening.
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(90));
+            if unsafe { GetForegroundWindow() } != fg {
+                break;
+            }
+            crate::win::tap_key(0x1B, false);
+        }
+        prev = 0;
         if paw {
-            // The Windows key brings up the paw switcher: Cat Start never opens from it.
-            let from_key = lately(crate::hook::WIN_UP_AT.load(Ordering::SeqCst), 1500);
+            // The Windows key brings up the paw switcher: Cat Start never opens from it. The
+            // keyboard itself says so even when the press slipped past the hook.
+            let from_key = lately(crate::hook::WIN_UP_AT.load(Ordering::SeqCst), 1500) || lately(crate::hook::RAW_WIN_UP_AT.load(Ordering::SeqCst), 1500);
             crate::log(&format!("cat start: Windows' own Start opened by itself ({exe} \"{title}\"); closed it{}", if from_key { ", the paw switcher instead" } else { "" }));
             if from_key {
                 std::thread::sleep(Duration::from_millis(40));
