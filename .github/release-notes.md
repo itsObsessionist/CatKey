@@ -1,6 +1,10 @@
-## Cat Key 2.25.9: your voice and the computer's sound, each on its own switch
+## Cat Key 2.25.10: updates that go through
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Fixed (Windows)**
+- **Updating no longer gets stuck.** Right after the new version downloaded, Windows' virus check (Defender) was still reading it, and Cat Key gave up the moment it couldn't start it ("used by another process"), every time. It now waits for the check to finish and carries on, and each download has a name of its own. If you're on 2.25.8 or older, install this one by hand once (the download link above); updates go by themselves from then on.
+### Also in 2.25.9: your voice and the computer's sound, each on its own switch
 
 **Recording (CatGPT)**
 - **A headphones button beside the microphone,** on the recording's controls and on the island's card: the computer's own sound (what plays through your speakers or headphones: a video, a call, a game) goes into the recording, or doesn't. The microphone is your voice; the headphones are the computer. Each switches on or off by itself, even part way through a recording, and both are remembered for the next one.

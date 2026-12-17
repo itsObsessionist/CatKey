@@ -240,12 +240,14 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
     if installed {
         // Cat Key's own installer does the whole job, in the open: it shows its progress
         // window (/P), closes this copy, replaces it and opens Cat Key again (/R).
-        let setup = work.join("CatKey-Setup-x64.exe");
+        // A name of its own each time: a file an earlier try left (still held by something)
+        // is never in the way.
+        let setup = work.join(format!("CatKey-Setup-x64-{}.exe", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)));
         progress(app, "download");
         download_update("CatKey-update-x64.exe", "CatKey-Setup-x64.exe", &setup)?;
         progress(app, "restart");
         crate::log("update: starting the installer");
-        Command::new(&setup).args(["/P", "/R", "/UPDATE"]).stdin(Stdio::null()).spawn().map_err(|e| format!("couldn't start the installer: {e}"))?;
+        start_when_free(&setup, &["/P", "/R", "/UPDATE"]).map_err(|e| format!("couldn't start the installer: {e}"))?;
     } else {
         // The portable copy: a running .exe can be renamed, so swap the file and start the
         // new one, which waits for this copy to close and then clears the old file away.
@@ -256,16 +258,23 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         let old = old_copy(&exe);
         let _ = std::fs::remove_file(&old);
         std::fs::rename(&exe, &old).map_err(|e| format!("couldn't make room for the new version: {e}"))?;
-        if let Err(e) = std::fs::copy(&fresh, &exe) {
+        let mut copied = std::fs::copy(&fresh, &exe).map(|_| ());
+        for _ in 0..60 {
+            match &copied {
+                Err(e) if matches!(e.raw_os_error(), Some(32) | Some(5)) => {
+                    std::thread::sleep(Duration::from_millis(500));
+                    copied = std::fs::copy(&fresh, &exe).map(|_| ());
+                }
+                _ => break,
+            }
+        }
+        if let Err(e) = copied {
             let _ = std::fs::rename(&old, &exe);
             return Err(format!("couldn't put the new version in place: {e}"));
         }
         crate::log("update: handing over to the new version");
-        Command::new(&exe)
-            .args(["--wait-pid", &std::process::id().to_string()])
-            .stdin(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("couldn't start the new version: {e}"))?;
+        let pid = std::process::id().to_string();
+        start_when_free(&exe, &["--wait-pid", &pid]).map_err(|e| format!("couldn't start the new version: {e}"))?;
     }
     let app = app.clone();
     spawn!(move || {
@@ -273,6 +282,31 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         app.exit(0);
     });
     Ok(())
+}
+
+/// Start a program that was just downloaded. Right after it's written, Windows' virus check
+/// (Defender) reads it and holds it for a moment, and starting it then fails with "used by
+/// another process" (every time, so the update never went on): wait and try again, for up to
+/// half a minute.
+#[cfg(windows)]
+fn start_when_free(exe: &Path, args: &[&str]) -> std::io::Result<()> {
+    let mut waited = 0u64;
+    loop {
+        match Command::new(exe).args(args).stdin(Stdio::null()).spawn() {
+            Ok(_) => {
+                if waited > 0 {
+                    crate::log(&format!("update: the installer started after {:.1} s (Windows was checking it)", waited as f64 / 1000.0));
+                }
+                return Ok(());
+            }
+            // 32: in use; 5: access denied (also while it's being checked).
+            Err(e) if matches!(e.raw_os_error(), Some(32) | Some(5)) && waited < 30_000 => {
+                std::thread::sleep(Duration::from_millis(500));
+                waited += 500;
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// Where the portable copy's previous version waits to be cleared away.
