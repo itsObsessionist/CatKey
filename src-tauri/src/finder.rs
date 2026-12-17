@@ -319,24 +319,46 @@ fn trash(app: &AppHandle, paths: &[String]) -> Result<(), String> {
 pub fn open(app: &AppHandle, path: Option<String>) {
     let app = app.clone();
     spawn!(move || {
-        static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if OPENING.swap(true, std::sync::atomic::Ordering::SeqCst) {
-            return; // a second click while the first is still opening it
+        use std::sync::atomic::{AtomicU64, Ordering};
+        // When the open going on started (ms); a second click meanwhile waits for it. One that
+        // never finished (Windows can leave a window half made) stops counting after a while,
+        // so the button never goes dead.
+        static OPENING: AtomicU64 = AtomicU64::new(0);
+        let now = crate::catstart::now_ms();
+        let was = OPENING.load(Ordering::SeqCst);
+        if was != 0 && now.saturating_sub(was) < 6000 {
+            return;
         }
+        OPENING.store(now.max(1), Ordering::SeqCst);
         open_now(&app, path);
-        OPENING.store(false, std::sync::atomic::Ordering::SeqCst);
+        OPENING.store(0, Ordering::SeqCst);
     });
 }
 
 fn open_now(app: &AppHandle, path: Option<String>) {
+    let t0 = std::time::Instant::now();
     if let Some(w) = app.get_webview_window("finder") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
-        if let Some(p) = path {
+        if let Some(p) = path.clone() {
             let _ = app.emit_to("finder", "ck://finder-go", p);
         }
-        return;
+        // A window that was on its way out (closed a moment ago, or put away while unused)
+        // doesn't come back: make a new one.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        if w.is_visible().unwrap_or(false) {
+            crate::log("cat finder: shown again");
+            return;
+        }
+        crate::log("cat finder: the old window didn't come back; making a new one");
+        let _ = w.destroy();
+        for _ in 0..20 {
+            if app.get_webview_window("finder").is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
     let url = match &path {
         Some(p) => format!("finder.html?at={}", urlencode(p)),
@@ -353,8 +375,15 @@ fn open_now(app: &AppHandle, path: Option<String>) {
         .visible(true)
         .focused(true);
     // Drops come through the system (Cat Finder's own drags too): where they land decides.
-    if let Err(e) = b.build() {
-        crate::log(&format!("cat finder window: {e}"));
+    match b.build() {
+        Ok(w) => {
+            crate::log(&format!("cat finder: window made ({} ms), shown {}", t0.elapsed().as_millis(), w.is_visible().unwrap_or(false)));
+            if !w.is_visible().unwrap_or(false) {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }
+        Err(e) => crate::log(&format!("cat finder window: {e}")),
     }
 }
 

@@ -1,6 +1,17 @@
-## Cat Key 2.25.6: no stray Start, even in a slow moment
+## Cat Key 2.25.7: Cat Spot does it all
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Cat Spot** (the Windows key, or ⌘ Space)
+- **Everything the island does, right on top:** copy text off the screen, a screenshot or an area shot, record the screen or an area (Stop while it records), draw, show the desktop (on a Mac too, now) and open File Explorer or Finder. Under them, what's playing with its controls (Windows) and the focus timer: 5, 15, 25 or 50 minutes, or pause and stop it.
+- **Any of those can have a key of its own,** like an app: point at it, click the little key and press a letter.
+- **Give anything you find a key, straight from the results:** an app that isn't open, a folder (Downloads, Documents…), a file. It's pinned to the Cat Taskbar at the same time, so there's no more opening an app first to pin it. Folders open in File Explorer or Finder.
+- **Search finds actions and places too** ("ocr", "record", "downloads"), "timer 10" starts a 10-minute timer, and the last result is always **Search the web** (or **Go to** for an address), in your own browser.
+
+**Fixed (Windows)**
+- **Cat Finder never goes dead after a hiccup:** a window that was on its way out is made again, and one that didn't finish opening no longer blocks the button for good. The log says each step.
+- **Windows' own Start no longer sneaks in with the Windows key** (from 2.25.6): if Windows ever stops asking Cat Key's keyboard hook, Cat Key still hears the key, closes that Start at once and opens Cat Spot.
+### Also in 2.25.6: no stray Start, even in a slow moment
 
 **Fixed (Windows)**
 - **Windows' own Start no longer sneaks in when you press the Windows key for Cat Spot.** Once in a while Windows quietly stops asking Cat Key's keyboard hook (it does that when a key takes a hook too long, often right after a window opens), and the next Windows key went straight to its Start. Cat Key now also listens to the keyboard itself: if Start opens from a lone Windows key anyway, it closes at once (and again if it needs to) and Cat Spot opens, the way you meant. No more clicking around to get rid of it.

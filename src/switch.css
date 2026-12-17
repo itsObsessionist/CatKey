@@ -178,3 +178,54 @@ html.glass-solid #sw { --bg: rgba(14,14,20,.94); }
 #sw[data-how="center"] .sw-foot kbd { min-width: 18px; padding: 0 5px; border-radius: 6px; font-size: 10.5px; line-height: 18px; }
 #sw[data-how="center"] .sw-row { animation-duration: .18s; animation-delay: calc(var(--i, 0) * 12ms); }
 @media (prefers-reduced-motion: reduce) { #sw[data-how="center"].on .sw-panel, .sw-tile { animation: none !important; } .sw-tile.sel { transform: none; } }
+
+/* ---- Cat Spot: the island's actions in a row on top (each can have its own key) */
+#sw[data-how="center"] .sw-acts-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; padding: 0 0 12px;
+  border-bottom: 1px solid var(--line); }
+.sw-actt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 68px; padding: 8px 4px 7px;
+  border: 1.5px solid transparent; border-radius: 15px; background: color-mix(in srgb, var(--s1) 55%, transparent); color: var(--tx); cursor: pointer;
+  font: inherit; transition: background .14s, border-color .14s, transform .18s cubic-bezier(.34,1.56,.64,1); }
+.sw-actt:hover { background: var(--s2); border-color: color-mix(in srgb, var(--ac) 45%, transparent); transform: translateY(-1px); }
+.sw-actt:active { transform: scale(.97); }
+.sw-actt-ic svg { width: 21px; height: 21px; fill: none; stroke: var(--ac); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.sw-actt b { font-size: 11.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-actt .sw-key { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; line-height: 16px; font-size: 10px; border-radius: 6px; }
+.sw-actt .sw-key.none { opacity: 0; transition: opacity .12s; }
+.sw-actt:hover .sw-key.none, .sw-actt .sw-key.asking { opacity: 1; }
+.sw-actt.live { border-color: #ff5a6e; background: color-mix(in srgb, #ff5a6e 16%, transparent); }
+.sw-actt.live .sw-actt-ic svg { stroke: #ff5a6e; color: #ff5a6e; }
+.sw-ico.glyph.act.live svg { stroke: #ff5a6e; color: #ff5a6e; }
+.sw-row.found.web .sw-tx b { color: var(--ac); }
+
+/* pinned but not open: a slim row of icons under the open ones */
+.sw-tile.closed { height: 64px !important; padding: 8px !important; gap: 0; }
+.sw-tile.closed .sw-ico { width: 36px; height: 36px; border-radius: 10px; filter: grayscale(.35); opacity: .85; }
+.sw-tile.closed .sw-tx, .sw-tile.closed .sw-x.sw-close { display: none; }
+.sw-tile.closed .sw-key { top: 4px; right: 4px; width: 18px; height: 18px; line-height: 16px; font-size: 10px; }
+.sw-tile.closed::after { display: none; }
+
+/* ---- Cat Spot: what's playing and the focus timer, under the actions */
+#sw[data-how="center"] .sw-now { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -2px 0 8px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.mac #sw[data-how="center"] .sw-now, #sw[data-how="center"] .sw-now:has(> :only-child) { grid-template-columns: 1fr; }
+.sw-music, .sw-timer { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 10px 0 8px; border-radius: 15px; background: color-mix(in srgb, var(--s1) 55%, transparent); min-width: 0; }
+.sw-art { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--s2) center / cover no-repeat; display: flex; align-items: center; justify-content: center; }
+.sw-art svg, .sw-tic svg { width: 19px; height: 19px; fill: none; stroke: var(--ac); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sw-tic { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--s2); display: flex; align-items: center; justify-content: center; }
+.sw-timer.on .sw-tic { background: color-mix(in srgb, var(--ac) 22%, var(--s2)); }
+.sw-mt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sw-mt b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-mt small { font-size: 11px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-timer.on .sw-mt b { font-variant-numeric: tabular-nums; font-size: 15px; }
+.sw-music.none .sw-mt b { opacity: .7; }
+.sw-mbtns, .sw-chips { flex: none; display: flex; align-items: center; gap: 4px; }
+.sw-mb { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.sw-mb svg { width: 15px; height: 15px; }
+.sw-mb.main { width: 34px; height: 34px; background: var(--ac); color: #fff; }
+.sw-mb:hover:not(:disabled) { background: var(--s2); }
+.sw-mb.main:hover:not(:disabled) { background: var(--ac); filter: brightness(1.1); }
+.sw-mb:disabled { opacity: .35; cursor: default; }
+.sw-chip { height: 28px; min-width: 34px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--tx); font: 700 12px/1 inherit; cursor: pointer; }
+.sw-chip:hover { border-color: var(--ac); }
+.sw-chip.strong { background: color-mix(in srgb, var(--ac) 20%, transparent); border-color: color-mix(in srgb, var(--ac) 55%, transparent); }
+.sw-row.found:hover .sw-key.none, .sw-row.found.sel .sw-key.none, .sw-key.none.asking { opacity: 1; }
+#sw[data-how="center"] .sw-list.grid > .sw-sec { margin: 2px 8px -2px; }

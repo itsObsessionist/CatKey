@@ -23,7 +23,7 @@ static BUILDING: AtomicBool = AtomicBool::new(false);
 static HIDDEN_AT: AtomicU64 = AtomicU64::new(0);
 static APPS: Mutex<Option<Vec<StartApp>>> = Mutex::new(None);
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     T0.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
 }

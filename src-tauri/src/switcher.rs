@@ -65,7 +65,7 @@ const SLACK: f64 = 30.0;
 /// Brought up by its own key: a wide panel in the very middle of the screen, always the same
 /// size (nothing jumps as you type), in points.
 const CENTER_W: f64 = 720.0;
-const CENTER_H: f64 = 468.0;
+const CENTER_H: f64 = 628.0;
 /// Clear room around the panel inside its window, so its shadow falls whole (it was cut off
 /// at the window's edge): sides, top, bottom (the shadow falls downward). The page draws
 /// the panel this far in, and a click out there puts it away.
@@ -1095,14 +1095,38 @@ pub fn bow_edge(window: tauri::WebviewWindow) -> String {
 #[tauri::command]
 pub fn switch_do(app: AppHandle, what: String) {
     hide_panel();
-    #[cfg(windows)]
     match what.as_str() {
+        #[cfg(windows)]
         "desktop" => crate::taskbar::chord(&[0x5B, 0x44]),
+        // A Mac has no key for it by default: Mission Control's own "Show Desktop".
+        #[cfg(target_os = "macos")]
+        "desktop" => mac_show_desktop(),
         "finder" => crate::finder::open(&app, None),
+        // The computer's own file manager: File Explorer, or the Mac's Finder.
+        "files" => {
+            #[cfg(windows)]
+            let _ = crate::win::launch("explorer.exe", "");
+            #[cfg(target_os = "macos")]
+            let _ = crate::win::launch("/System/Library/CoreServices/Finder.app", "");
+        }
         _ => {}
     }
-    #[cfg(not(windows))]
-    let _ = (app, what);
+}
+
+/// The Mac's "Show Desktop" (as the gesture does), from Mission Control itself; if that can't
+/// be reached, every other app hides instead, which leaves the desktop in view too.
+#[cfg(target_os = "macos")]
+fn mac_show_desktop() {
+    spawn!(|| {
+        for mc in ["/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", "/Applications/Mission Control.app/Contents/MacOS/Mission Control"] {
+            if std::path::Path::new(mc).exists() && std::process::Command::new(mc).arg("1").spawn().is_ok() {
+                return;
+            }
+        }
+        let _ = std::process::Command::new("osascript")
+            .args(["-e", "tell application \"System Events\" to set visible of every process whose visible is true and name is not \"Finder\" to false"])
+            .spawn();
+    });
 }
 
 /// Minimise a window from the panel (it stays open).

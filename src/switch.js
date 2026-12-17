@@ -178,7 +178,8 @@ function jumpKey(key) {
   const it = S.items.find((x) => numOf(x) === k);
   if (it) { jump(it); return; }
   // An app with a key of its own that isn't open: open it.
-  const own = Object.values(ownKeys()).find((o) => o.key === k && o.path);
+  const own = Object.values(ownKeys()).find((o) => o.key === k && (o.path || o.act));
+  if (own?.act) { const a = ACTIONS.find((x) => x.id === own.act); if (a) runAction(actNow(a)); return; }
   if (own) { close(); invoke('switch_open_pin', { path: own.path }); }
 }
 const jumpNumber = (n) => jumpKey(n === 10 ? '0' : String(n));
@@ -191,7 +192,7 @@ function askKey(it, badge) {
   asking = { it, badge };
   badge.classList.add('asking');
   badge.textContent = '?';
-  $('#sub').textContent = `Press a letter or a number for ${plain(it.app) || plain(it.title)} · Esc: leave it · ⌫: automatic`;
+  $('#sub').textContent = `Press a letter or a number for ${plain(it.name || it.app) || plain(it.title)} · Esc: leave it · ⌫: no key`;
   invoke('switch_capture_key', { on: true }).catch(() => {});
 }
 function stopAsking() {
@@ -216,10 +217,119 @@ function gotKey(key) {
   const K = key.toUpperCase();
   // Yours now: whoever had it lets it go.
   for (const [x, o] of Object.entries(own)) if (o.key === K && x !== k) delete own[x];
-  own[k] = { key: K, path: it.path || '', name: plain(it.app) || plain(it.title) || '' };
+  own[k] = { key: K, path: it.kind === 'act' ? '' : (it.path || ''), name: plain(it.name || it.app) || plain(it.title) || '', ...(it.kind === 'act' ? { act: it.id } : {}) };
   save(OWN_KEY, own);
+  // A key of its own pins it, so it's there to open (and here) without opening it first.
+  pinIfNew(it);
   stopAsking();
 }
+
+// ------------------------------------------------------------------ actions
+// What the island's top does, here too: copy text off the screen, screenshots, recording,
+// drawing, the desktop, Cat Finder. Each can have a key of its own, like an app.
+
+const ICO = {
+  ocr: '<svg viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12.5h8M8 15.5h5"/></svg>',
+  shot: '<svg viewBox="0 0 24 24"><path d="M4 8.5A2 2 0 0 1 6 6.5h1.8l1.4-2h5.6l1.4 2H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.6" r="3.4"/></svg>',
+  area: '<svg viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg>',
+  rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/></svg>',
+  recArea: '<svg viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none"/></svg>',
+  draw: '<svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L15.8 5a2.1 2.1 0 0 1 3 3L8.4 18.8z"/><path d="M13.8 7l3.2 3.2"/></svg>',
+  desk: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg>',
+  finder: '<svg viewBox="0 0 24 24"><path d="M3 8.2a2 2 0 0 1 2-2h1.3l1.4-3.3 1.8 3.3h1.4l1.4-3.3 1.8 3.3H19a2 2 0 0 1 2 2v9.3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10.4 14.6q1.6 1.2 3.2 0"/></svg>',
+  web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/></svg>',
+  files: '<svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10.5h18"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor" stroke="none"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M6 6v12l8.5-6z" fill="currentColor" stroke="none"/><rect x="15.5" y="6" width="2.6" height="12" rx="1" fill="currentColor" stroke="none"/></svg>',
+  prev: '<svg viewBox="0 0 24 24"><path d="M18 6v12l-8.5-6z" fill="currentColor" stroke="none"/><rect x="5.9" y="6" width="2.6" height="12" rx="1" fill="currentColor" stroke="none"/></svg>',
+  timer: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 3h5"/></svg>',
+  music: '<svg viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+};
+const ACTIONS = [
+  { id: 'ocr', name: 'Copy text', sub: 'Text off the screen (OCR)', ic: 'ocr', words: 'ocr text copy read grab' },
+  { id: 'shot', name: 'Screenshot', sub: 'The whole screen', ic: 'shot', words: 'screenshot capture picture print' },
+  { id: 'shot-area', name: 'Area shot', sub: 'Drag around a part', ic: 'area', words: 'screenshot area part region snip capture' },
+  { id: 'record', name: 'Record', sub: 'Record the screen', ic: 'rec', words: 'record video screen recording capture' },
+  { id: 'record-area', name: 'Record area', sub: 'Record just a part', ic: 'recArea', words: 'record area video part region recording' },
+  { id: 'draw', name: 'Draw', sub: 'Draw on the screen', ic: 'draw', words: 'draw pen annotate mark' },
+  { id: 'desktop', name: 'Desktop', sub: 'Show the desktop', ic: 'desk', words: 'desktop show hide windows' },
+  { id: 'files', name: isMacNow() ? 'Finder' : 'File Explorer', sub: 'Your files and folders', ic: 'files', words: 'finder files explorer folders documents' },
+  // Searchable and keyable, not in the row on top (the row below has them).
+  { id: 'finder', name: 'Cat Finder', sub: 'Cat Key’s own file browser', ic: 'finder', words: 'cat finder files browser folders', more: true },
+  { id: 'toggle', name: 'Play or pause', sub: 'The music that’s playing', ic: 'play', words: 'play pause music song resume', more: true, media: true },
+  { id: 'next', name: 'Next song', sub: 'Skip ahead', ic: 'next', words: 'next song track skip music', more: true, media: true },
+  { id: 'prev', name: 'Previous song', sub: 'Go back one', ic: 'prev', words: 'previous back song track music', more: true, media: true },
+  { id: 'timer-25', name: 'Focus 25 min', sub: 'A focus timer', ic: 'timer', words: 'timer focus pomodoro 25 minutes', more: true, minutes: 25 },
+  { id: 'timer-5', name: 'Timer 5 min', sub: 'A short timer', ic: 'timer', words: 'timer 5 minutes break', more: true, minutes: 5 },
+  { id: 'timer-stop', name: 'Stop the timer', sub: 'The focus timer', ic: 'timer', words: 'timer stop cancel end', more: true },
+].filter((a) => !(a.media && isMacNow())).map((a) => ({ ...a, kind: 'act', app: `act:${a.id}` }));
+/** While recording, Record and Record area stop it. */
+const actNow = (a) => (S.recording && a.id.startsWith('record') ? { ...a, name: 'Stop recording', sub: 'The recording goes to the basket', ic: 'stop', live: true } : a);
+function runAction(a) {
+  // The music: Cat Spot stays (it's a remote), and shows what plays now.
+  if (a.media) { mediaDo(a.id); return; }
+  close();
+  if (a.minutes) { invoke('timer_start', { minutes: a.minutes, label: '' }).catch(() => {}); invoke('switch_hide').catch(() => {}); return; }
+  if (a.id === 'timer-stop') { invoke('timer_stop').catch(() => {}); invoke('switch_hide').catch(() => {}); return; }
+  if (a.id === 'desktop' || a.id === 'finder' || a.id === 'files') { invoke('switch_do', { what: a.id }).catch(() => {}); return; }
+  invoke('switch_hide').catch(() => {});
+  // The island takes it from here (the same as its own buttons), once this is out of the way.
+  setTimeout(() => invoke('island_catgpt', { what: S.recording && a.id.startsWith('record') ? 'record' : a.id }).catch(() => {}), 180);
+}
+function mediaDo(action) {
+  if (S.media && action === 'toggle') S.media = { ...S.media, playing: !S.media.playing };
+  invoke('media_do', { action }).catch(() => {});
+  render();
+  setTimeout(() => invoke('media_now').then((m) => { S.media = m || null; render(); }).catch(() => {}), 450);
+}
+const mmss = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const timerLeft = (t) => (t?.state === 'running' ? Math.max(0, t.endsAt - Date.now()) : t?.leftMs || 0);
+/** The row under the actions: what's playing (a little remote), and the focus timer. */
+function nowRow() {
+  const row = h('div', { class: 'sw-now' });
+  if (!isMac()) {
+    const m = S.media;
+    row.append(h('div', { class: `sw-music${m ? '' : ' none'}` },
+      h('span', { class: 'sw-art', style: m?.art ? { backgroundImage: `url("${m.art}")` } : {}, html: m?.art ? '' : ICO.music }),
+      h('span', { class: 'sw-mt' }, h('b', { text: m ? m.title || 'Playing' : 'Nothing playing' }), h('small', { text: m ? m.artist || m.app || '' : 'Play something and it shows here' })),
+      h('span', { class: 'sw-mbtns' },
+        ...[['prev', ICO.prev, 'Previous'], ['toggle', m?.playing ? ICO.pause : ICO.play, m?.playing ? 'Pause' : 'Play'], ['next', ICO.next, 'Next']].map(([a, ic, label]) =>
+          h('button', { type: 'button', class: `sw-mb${a === 'toggle' ? ' main' : ''}`, html: ic, title: label, 'aria-label': label, disabled: !m, onclick: (e) => { e.stopPropagation(); mediaDo(a); } })))));
+  }
+  const t = S.timer || { state: 'idle' };
+  const busy = t.state === 'running' || t.state === 'paused';
+  const go = (min) => () => { close(); invoke('timer_start', { minutes: min, label: '' }).catch(() => {}); invoke('switch_hide').catch(() => {}); };
+  row.append(h('div', { class: `sw-timer${busy ? ' on' : ''}` },
+    h('span', { class: 'sw-tic', html: ICO.timer }),
+    h('span', { class: 'sw-mt' }, h('b', { text: busy ? mmss(timerLeft(t)) : 'Focus timer' }), h('small', { text: busy ? (t.state === 'paused' ? 'Paused' : t.label || 'Focusing') : 'Your cat keeps watch' })),
+    h('span', { class: 'sw-chips' }, ...(busy
+      ? [h('button', { type: 'button', class: 'sw-chip', text: t.state === 'running' ? 'Pause' : 'Go on', onclick: () => invoke(t.state === 'running' ? 'timer_pause' : 'timer_resume').catch(() => {}) }),
+        h('button', { type: 'button', class: 'sw-chip', text: 'Stop', onclick: () => invoke('timer_stop').catch(() => {}) })]
+      : [5, 15, 25, 50].map((min) => h('button', { type: 'button', class: `sw-chip${min === 25 ? ' strong' : ''}`, text: `${min}`, title: `${min} minutes`, onclick: go(min) }))))));
+  return row;
+}
+const ownOf = (it) => ownKeys()[appKey(it)]?.key || '';
+/** Anything with a path you gave a key goes on the Cat Taskbar too (unless it's there). */
+function pinIfNew(it) {
+  if (!it.path || it.kind === 'act' || it.kind === 'web') return;
+  const pinned = S.items.some((x) => (x.closed || x.pinned) && (x.path || '').toLowerCase() === it.path.toLowerCase());
+  if (pinned) return;
+  invoke('switch_pin', { path: it.path, name: plain(it.name || it.app) || plain(it.title) || '', pin: true }).catch(() => {});
+}
+/** The little key on anything: its key, or + to give it one. */
+function keyBadge(it, auto = '') {
+  const own = ownOf(it);
+  const k = own || auto;
+  return h('button', { type: 'button', class: `sw-key${own ? ' own' : ''}${k ? '' : ' none'}`,
+    title: k ? `Press ${k}${own ? ' (its own key)' : ''}. Click to give it a key of its own.` : `Click to give it a key of its own${it.path && it.kind !== 'act' ? ' (it goes on the Cat Taskbar too)' : ''}`,
+    text: k || '+',
+    onclick: (e) => { e.stopPropagation(); askKey(it, e.currentTarget); } });
+}
+const webUrl = (q) => (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/i.test(q) && !/\s/.test(q)
+  ? (/^https?:\/\//i.test(q) ? q : `https://${q}`)
+  : `https://www.google.com/search?q=${encodeURIComponent(q)}`);
 
 // ------------------------------------------------------------------ finding (beside the pointer)
 // Space (or a letter no app has) starts a search, as in a Start menu: the open windows that
@@ -277,13 +387,27 @@ function rank() {
     .sort((x, y) => y[0] - x[0]).slice(0, 4).map(([, x]) => ({ kind: 'find', what: 'sys', name: x.name, path: x.path, sub: x.kind, icon: x.icon }));
   const files = (S.files && S.fileQ.toLowerCase() === term ? S.files : []).slice(0, 8)
     .map((f) => ({ kind: 'find', what: f.dir ? 'folder' : 'file', name: f.name, path: f.path, sub: f.path.replace(/[\\/][^\\/]*$/, ''), dir: f.dir }));
-  S.found = [...apps, ...sys, ...files];
+  let acts = ACTIONS.map((a) => [Math.max(score(a.name, term), a.words.split(' ').some((w) => w.startsWith(term)) ? 45 : 0), a]).filter(([sc]) => sc > 0)
+    .sort((x, y) => y[0] - x[0]).slice(0, 4).map(([, a]) => actNow(a));
+  // "timer 10", "10 min", "focus 45": a timer that long.
+  const tm = term.match(/^(?:timer|focus)?\s*(\d{1,3})\s*(?:m|min|mins|minutes?)?$/) || term.match(/^(?:timer|focus)\s+(\d{1,3})/);
+  if (tm && (/timer|focus|m/.test(term)) && +tm[1] > 0 && +tm[1] <= 600) {
+    acts = [{ id: `timer-${tm[1]}`, name: `Start a ${tm[1]}-minute timer`, sub: 'The focus timer', ic: 'timer', kind: 'act', app: `act:timer-${tm[1]}`, minutes: +tm[1] }, ...acts.filter((a) => !a.minutes)];
+  }
+  const placeSeen = new Set(files.map((f) => f.path.toLowerCase()));
+  const places = (S.places || []).filter((p) => !placeSeen.has(p.path.toLowerCase())).map((p) => [score(p.label, term), p]).filter(([sc]) => sc > 0)
+    .sort((x, y) => y[0] - x[0]).slice(0, 3).map(([, p]) => ({ kind: 'find', what: 'place', name: p.label, path: p.path, sub: p.path, dir: true }));
+  const q = S.q.trim();
+  const web = q ? [{ kind: 'web', what: 'web', name: webUrl(q).startsWith('https://www.google.com/search') ? `Search the web for “${q}”` : `Go to ${q}`, sub: 'In your browser', path: '', url: webUrl(q) }] : [];
+  S.found = [...acts, ...apps, ...places, ...sys, ...files, ...web];
 }
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg>';
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';
 function foundIcon(f) {
-  if (f.what === 'folder') return h('span', { class: 'sw-ico glyph', html: FOLDER });
+  if (f.kind === 'act') return h('span', { class: `sw-ico glyph act${f.live ? ' live' : ''}`, html: ICO[f.ic] });
+  if (f.kind === 'web') return h('span', { class: 'sw-ico glyph', html: ICO.web });
+  if (f.what === 'folder' || f.what === 'place') return h('span', { class: 'sw-ico glyph', html: FOLDER });
   const from = f.what === 'sys' ? f.icon : f.path;
   const key = `p:${(from || '').toLowerCase()}`;
   if (S.icons[key]) return h('img', { class: 'sw-ico', src: S.icons[key], alt: '' });
@@ -299,7 +423,7 @@ function foundIcon(f) {
   }
   return ph;
 }
-const SECTION = { app: 'Apps', sys: isMacNow() ? 'Settings' : 'Settings and Control Panel', file: 'Files and folders', folder: 'Files and folders' };
+const SECTION = { act: 'Actions', app: 'Apps', place: 'Places', sys: isMacNow() ? 'Settings' : 'Settings and Control Panel', file: 'Files and folders', folder: 'Files and folders', web: 'The web' };
 function isMacNow() { return /Macintosh|Mac OS X/i.test(navigator.userAgent); }
 function startFinding(first = '') {
   search.focus();
@@ -313,13 +437,13 @@ function render() {
   const near = S.how === 'center';
   root.dataset.how = near ? 'center' : keys ? 'keys' : 'spot';
   $('#search-wrap').hidden = !keys;
-  search.placeholder = near ? 'Search apps, files, folders and settings' : 'Type to find a window';
+  search.placeholder = near ? 'Search apps, actions, folders, files and the web' : 'Type to find a window';
   root.classList.toggle('finding', near && (document.activeElement === search || !!S.q));
   // In the middle, before a search: the open apps as a grid of tiles.
   const grid = near && !S.q;
   list.classList.toggle('grid', grid);
-  $('#title').textContent = near ? (S.q ? 'Results' : (isMac() ? 'Open apps' : 'Open windows')) : isMac() ? 'Your apps' : 'Your windows';
-  $('#acts').hidden = isMac();
+  $('#title').textContent = near ? (S.q ? 'Results' : 'Cat Spot') : isMac() ? 'Your apps' : 'Your windows';
+  $('#acts').hidden = isMac() || near;
   S.nums = numbers(S.items);
   const shown = S.items.filter((it) => matches(it, S.q));
   const found = near && S.q ? S.found : [];
@@ -327,7 +451,7 @@ function render() {
   $('#count').textContent = String(shown.filter((it) => !it.closed).length);
   $('#count').title = 'Open windows';
   $('#sub').textContent = near
-    ? (S.q ? `${shown.length + found.length} found` : 'Press an app’s key, or just start typing')
+    ? (S.q ? `${shown.length + found.length - (found.some((f) => f.kind === 'web') ? 1 : 0)} found` : 'Press a key, or just start typing')
     : keys
     ? (S.q ? `${shown.length} found` : 'Pick one, or type to find it')
     : (isMac() ? 'Click one to bring it to the front' : 'Click one to jump to it');
@@ -342,6 +466,15 @@ function render() {
     class: `sw-x ${cls}`, type: 'button', html, 'aria-label': label, title: label,
     onclick: (e) => { e.stopPropagation(); fn(); },
   });
+  // In the middle, before a search: the island's actions in a row on top.
+  if (grid) {
+    list.append(h('div', { class: 'sw-acts-row' }, ...ACTIONS.filter((a) => !a.more).map((a0) => {
+      const a = actNow(a0);
+      return h('button', { type: 'button', class: `sw-actt${a.live ? ' live' : ''}`, title: `${a.name}: ${a.sub}`, onclick: () => runAction(a) },
+        h('span', { class: 'sw-actt-ic', html: ICO[a.ic] }), h('b', { text: a.name }), keyBadge(a0));
+    })), nowRow());
+    if (shown.some((it) => !it.closed)) list.append(h('div', { class: 'sw-sec', text: isMac() ? 'Open apps' : 'Open windows' }));
+  }
   let pinsHead = false;
   shown.forEach((it, i) => {
     const { main, sub } = lines(it);
@@ -389,13 +522,16 @@ function render() {
   let head = '';
   found.forEach((f, j) => {
     const i = shown.length + j;
-    const sec = SECTION[f.what];
+    const sec = SECTION[f.kind === 'act' ? 'act' : f.what];
     if (sec !== head) { head = sec; list.append(h('div', { class: 'sw-sec', text: sec })); }
+    // Anything you can open again (an app, a folder, a file, an action) can have its own key.
+    const keyable = f.kind === 'act' || (f.kind === 'find' && f.what !== 'sys' && f.path);
     list.append(h('div', {
-      class: `sw-row found${i === S.sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === S.sel), style: { '--i': Math.min(i, 10) }, title: f.path,
+      class: `sw-row found${f.kind === 'web' ? ' web' : ''}${i === S.sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === S.sel), style: { '--i': Math.min(i, 10) }, title: f.url || f.path || f.sub || '',
       onclick: () => jump(f), onmouseenter: () => select(i, false) },
     foundIcon(f),
     h('span', { class: 'sw-tx' }, h('b', {}, marked(f.name, S.q)), f.sub ? h('small', { text: f.sub }) : null),
+    keyable ? keyBadge(f) : null,
     h('span', { html: PAW, style: { display: 'contents' } })));
   });
   if (near && S.q && S.q.trim().length >= 2 && S.fileQ.toLowerCase() !== S.q.trim().toLowerCase()) list.append(h('div', { class: 'sw-sec busy', text: 'Looking through your folders…' }));
@@ -475,6 +611,13 @@ function open(p) {
   if (S.how === 'keys') setTimeout(() => search.focus(), 30);
   // Beside the pointer: the keyboard is the panel's (an app's key, Space to search), not the box's.
   if (S.how === 'center') setTimeout(() => { window.focus(); search.blur(); root.focus?.(); }, 30);
+  // Recording now? (Record says Stop then.) And the places (Downloads, Documents…) for a search.
+  if (S.how === 'center') {
+    invoke('catgpt_rec_state').then((r) => { const on = !!r?.on; if (on !== !!S.recording) { S.recording = on; render(); } }).catch(() => {});
+    if (!isMac()) invoke('media_now').then((m) => { S.media = m || null; if (!S.q) render(); }).catch(() => {});
+    invoke('dock_info').then((d) => { S.timer = d?.timer || null; if (!S.q) render(); }).catch(() => {});
+    if (!S.places) invoke('finder_places').then((pl) => { S.places = pl || []; }).catch(() => { S.places = []; });
+  }
   // The app list for a search, fetched ahead so the first letter finds apps at once.
   if (S.how === 'center' && !S.apps) {
     S.apps = [];
@@ -505,6 +648,8 @@ function close() {
 function jump(it) {
   if (!it) return;
   close();
+  if (it.kind === 'act') { runAction(it); return; }
+  if (it.kind === 'web') { invoke('catstart_open', { path: it.url }).catch(() => {}); invoke('switch_hide').catch(() => {}); return; }
   if (it.kind === 'find') { invoke('catstart_open', { path: it.path }).catch(() => {}); invoke('switch_hide').catch(() => {}); return; }
   if (it.closed) { invoke('switch_open_pin', { path: it.path }); return; }
   invoke('switch_to', { id: it.id, reopen: !!(isMac() && it.min) });
@@ -538,7 +683,7 @@ document.addEventListener('keydown', (e) => {
     if (/^[a-z0-9]$/i.test(e.key)) {
       e.preventDefault();
       const k = e.key.toUpperCase();
-      const has = S.items.some((x) => numOf(x) === k) || Object.values(ownKeys()).some((o) => o.key === k && o.path);
+      const has = S.items.some((x) => numOf(x) === k) || Object.values(ownKeys()).some((o) => o.key === k && (o.path || o.act));
       if (has) jumpKey(k); else startFinding(e.key);
       return;
     }
@@ -578,6 +723,7 @@ listen('ck://switch-open', (e) => { open(e.payload); setTimeout(glass.fit, 60); 
 const glass = glassWindow('#panel', 20);
 listen('ck://switch-items', (e) => { update(e.payload); setTimeout(glass.fit, 60); });
 listen('ck://switch-icons', (e) => addIcons(e.payload));
+listen('ck://timer', (e) => { S.timer = e.payload || null; if (S.how === 'center' && !S.q && root.classList.contains('on')) render(); });
 listen('ck://switch-close', () => close());
 // In the middle: a click in the clear room around the panel is a click elsewhere.
 root.addEventListener('pointerdown', (e) => {
