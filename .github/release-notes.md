@@ -1,4 +1,4 @@
-## Cat Key 2.25.7: Cat Spot does it all
+## Cat Key 2.25.8: Cat Spot does it all, and every pin has its own icon
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
@@ -7,6 +7,9 @@
 - **Any of those can have a key of its own,** like an app: point at it, click the little key and press a letter.
 - **Give anything you find a key, straight from the results:** an app that isn't open, a folder (Downloads, Documents…), a file. It's pinned to the Cat Taskbar at the same time, so there's no more opening an app first to pin it. Folders open in File Explorer or Finder.
 - **Search finds actions and places too** ("ocr", "record", "downloads"), "timer 10" starts a 10-minute timer, and the last result is always **Search the web** (or **Go to** for an address), in your own browser.
+
+**Fixed (Windows and Mac)**
+- **Pinned apps show their real icon, and open:** apps that update themselves into a new version folder every time (Discord, Gemini, Slack…) left their pin pointing at a folder that's gone, with a blank icon. Pins now follow the app to its current version (and are mended when Cat Key starts). On a Mac, a pin that named the program inside an app shows the app's own icon.
 
 **Fixed (Windows)**
 - **Cat Finder never goes dead after a hiccup:** a window that was on its way out is made again, and one that didn't finish opening no longer blocks the button for good. The log says each step.

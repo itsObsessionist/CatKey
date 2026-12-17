@@ -135,6 +135,17 @@ pub fn set_settings(s: &AppDockSettings) {
         let app3 = app.clone();
         spawn!(move || bring_windows_pins(&app3));
     }
+    // Pins to an app version that has been updated away (or inside a Mac app's bundle).
+    if s.on && s.pinned.iter().any(|p| fresh_pin_path(&p.path) != p.path) {
+        static FRESHENED: AtomicBool = AtomicBool::new(false);
+        if !FRESHENED.swap(true, Ordering::SeqCst) {
+            let app5 = app.clone();
+            spawn!(move || {
+                freshen_pins(&app5);
+                FRESHENED.store(false, Ordering::SeqCst);
+            });
+        }
+    }
     // Pins brought over before 2.11 that point at Update.exe (which opens nothing on its
     // own): switch them to the app itself, once.
     #[cfg(windows)]
@@ -453,7 +464,7 @@ pub fn with_pins(mut items: Vec<crate::switcher::SwitchItem>) -> Vec<crate::swit
 pub fn open_pinned(path: &str) -> Result<(), String> {
     #[cfg(any(windows, target_os = "macos"))]
     {
-        crate::win::launch(path, "")
+        crate::win::launch(&fresh_pin_path(path), "")
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
@@ -794,6 +805,7 @@ pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String
         if path.starts_with("catkey:") {
             return crate::switcher::own_icon(&path);
         }
+        let path = fresh_pin_path(&path);
         #[cfg(windows)]
         {
             if path.starts_with("shell:") {
@@ -972,6 +984,7 @@ pub fn appdock_pin(app: AppHandle, path: String, name: String, pin: bool, at: Op
     let state = app.state::<crate::app::AppState>();
     let mut cfg = state.config.lock().unwrap().clone();
     let pins = &mut cfg.settings.app_dock.pinned;
+    let path = fresh_pin_path(&path);
     let key = path.to_lowercase();
     let was = pins.iter().position(|p| p.path.to_lowercase() == key);
     let item = was.map(|i| pins.remove(i)).unwrap_or(DockPin { path, name });
@@ -1292,6 +1305,57 @@ pub fn windows_taskbar_pins() -> Vec<DockPin> {
         }
     }
     out
+}
+
+/// Where a pin really is now. Windows: apps that update themselves into a new version folder
+/// each time (Discord, Gemini, Slack… "app-1.0.9273") — the old folder is deleted, so its
+/// pin lost its icon and opened nothing: the newest version's own copy. A Mac: a pin taken
+/// from a running app can name the program inside the bundle (…/Discord.app/Contents/MacOS/
+/// Discord), which shows a blank icon: the .app itself.
+pub fn fresh_pin_path(path: &str) -> String {
+    #[cfg(target_os = "macos")]
+    if let Some(i) = path.find(".app/") {
+        return path[..i + 4].to_string();
+    }
+    #[cfg(windows)]
+    {
+        let p = std::path::Path::new(path);
+        let (Some(dir), Some(file)) = (p.parent(), p.file_name()) else { return path.to_string() };
+        let dir_name = dir.file_name().map(|d| d.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let Some(root) = dir.parent() else { return path.to_string() };
+        if !dir_name.starts_with("app-") {
+            return path.to_string();
+        }
+        let version = |name: &str| -> Vec<u64> { name.trim_start_matches("app-").split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect() };
+        let newest = std::fs::read_dir(root).ok().into_iter().flatten().flatten()
+            .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with("app-") && e.path().join(file).is_file())
+            .max_by(|a, b| version(&a.file_name().to_string_lossy()).cmp(&version(&b.file_name().to_string_lossy())));
+        if let Some(n) = newest {
+            return n.path().join(file).to_string_lossy().to_string();
+        }
+    }
+    path.to_string()
+}
+
+/// Pins that went stale (see fresh_pin_path) point at the app as it is now; on every start.
+fn freshen_pins(app: &AppHandle) {
+    let state = app.state::<crate::app::AppState>();
+    let mut cfg = state.config.lock().unwrap().clone();
+    let mut changed = Vec::new();
+    for p in cfg.settings.app_dock.pinned.iter_mut() {
+        let now = fresh_pin_path(&p.path);
+        if now != p.path {
+            p.path = now;
+            changed.push(p.name.clone());
+        }
+    }
+    if changed.is_empty() {
+        return;
+    }
+    crate::log(&format!("cat taskbar: pins now point at the app as it is today: {}", changed.join(", ")));
+    if let Ok(cfg) = crate::app::apply_config(app, cfg) {
+        let _ = app.emit("ck://settings", &cfg.settings);
+    }
 }
 
 /// Update.exe pins → the app by its Windows app id (from the Start menu, by name).
