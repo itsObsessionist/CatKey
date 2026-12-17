@@ -77,6 +77,8 @@ const I = {
   kb: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 14h8"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
   micOff: '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.7 2.5M5.5 11a6.5 6.5 0 0 0 10.2 5.3M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"/>',
+  sound: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14.5A1.5 1.5 0 0 1 5.5 13H7v6H5.5A1.5 1.5 0 0 1 4 17.5zM20 14.5a1.5 1.5 0 0 0-1.5-1.5H17v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  soundOff: '<path d="M4 14v-2a8 8 0 0 1 12.7-6.5M19.6 9.5A8 8 0 0 1 20 12v2"/><path d="M4 14.5A1.5 1.5 0 0 1 5.5 13H7v6H5.5A1.5 1.5 0 0 1 4 17.5zM20 14.5a1.5 1.5 0 0 0-1.5-1.5H17v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M4 4l16 16"/>',
 };
 const FILLED = new Set(['play', 'pause', 'next', 'prev', 'paw']);
 const icon = (n) => `<svg class="i${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -937,6 +939,11 @@ function aiPane() {
         title: info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too (it comes in straight away if you’re recording)',
         html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,
         onclick: () => invoke('catgpt_rec_set', { mic: !info.recMic }).then(() => { S.ai = { ...info, recMic: !info.recMic }; renderCard(); }).catch((e) => note('warn', String(e))) }),
+      h('button', { class: `ai-mic${info.recSystem ? ' on' : ''}`, type: 'button',
+        title: isMac() ? 'On a Mac, recordings can’t take the computer’s own sound yet'
+          : info.recSystem ? 'Recordings take the computer’s own sound too: press to record without it' : 'Press to record what plays on the computer too (it comes in straight away if you’re recording)',
+        html: `${icon(info.recSystem ? 'sound' : 'soundOff')}<span>${info.recSystem ? 'Sound on' : 'Sound off'}</span>`,
+        onclick: () => invoke('catgpt_rec_set', { system: !info.recSystem }).then(() => { S.ai = { ...info, recSystem: !info.recSystem }; renderCard(); }).catch((e) => note('warn', String(e))) }),
       h('button', { class: 'ai-link', type: 'button', text: 'Open the CatGPT app', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
 }
 

@@ -206,7 +206,7 @@ pub struct RecDone {
 
 /// Start recording the screen under the pointer. macOS's screencapture records it; when it
 /// stops, avconvert makes it small. Stills for the AI are taken every 3 seconds.
-pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool, area: Option<(i32, i32, i32, i32)>) -> Result<Recording, String> {
+pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool, _want_sys: bool, area: Option<(i32, i32, i32, i32)>) -> Result<Recording, String> {
     if !can_record() {
         ask_for_screen();
         return Err(NEEDS_PERMISSION.into());
@@ -275,6 +275,20 @@ impl Recording {
     }
 
     /// The microphone is on in the recording.
+    /// macOS's own recorder (screencapture) takes the screen and the microphone, never the
+    /// computer's own sound.
+    pub fn system_on(&self) -> bool {
+        false
+    }
+
+    pub fn can_switch_system(&self) -> bool {
+        false
+    }
+
+    pub fn set_system(&self, _on: bool) -> Result<(), MicError> {
+        Err(MicError { blocked: false, text: "On a Mac, recordings can't take the computer's own sound yet.".into() })
+    }
+
     pub fn mic_on(&self) -> bool {
         self.mic
     }

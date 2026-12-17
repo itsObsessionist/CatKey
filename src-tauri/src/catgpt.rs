@@ -1105,8 +1105,9 @@ fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
     let frames = folder("recordings").join(&name);
     let _ = std::fs::create_dir_all(&frames);
     let want_mic = app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.mic).unwrap_or(false)).unwrap_or(false);
+    let want_sys = app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.system).unwrap_or(false)).unwrap_or(false);
     *REC_SCREEN.lock().unwrap() = app().and_then(|a| screen_here(&a));
-    let job = crate::cg::record_start(&path, &frames, MAX_REC_SECS, want_mic, area)?;
+    let job = crate::cg::record_start(&path, &frames, MAX_REC_SECS, want_mic, want_sys, area)?;
     if let Some(why) = &job.mic_note {
         notify_as("warn", why);
     }
@@ -1187,6 +1188,9 @@ pub struct RecState {
     mic: bool,
     /// It can be switched on and off part way (Windows; a Mac sets it for the whole recording).
     can_mic: bool,
+    /// The computer's own sound is in the recording, and whether this recorder can take it.
+    system: bool,
+    can_system: bool,
     /// "split", "left" or "right": where the controls sit beside the island.
     spot: String,
     /// How wide the island is drawn (CSS pixels; 0: no island on this screen).
@@ -1212,6 +1216,8 @@ fn rec_state() -> RecState {
         can_pause: cfg!(windows),
         mic: rec.as_ref().map(|r| r.job.mic_on()).unwrap_or(false),
         can_mic: rec.as_ref().map(|r| r.job.can_switch_mic()).unwrap_or(false),
+        system: rec.as_ref().map(|r| r.job.system_on()).unwrap_or(false),
+        can_system: rec.as_ref().map(|r| r.job.can_switch_system()).unwrap_or(cfg!(windows)),
         spot,
         island,
         style,
@@ -1237,7 +1243,7 @@ fn pill_anchor() -> Option<(f64, f64, String)> {
 /// The controls' window: a wide strip along the top edge, cut to the controls themselves.
 const PILL_W: f64 = 1240.0;
 const PILL_H: f64 = 66.0;
-const MAC_PILL_W: f64 = 300.0;
+const MAC_PILL_W: f64 = 340.0;
 
 fn pill_update() {
     if let Some(w) = app().and_then(|a| a.get_webview_window("rec")) {
@@ -1314,6 +1320,7 @@ pub struct Info {
     can_capture: bool,
     /// Recordings take the microphone too.
     rec_mic: bool,
+    rec_system: bool,
 }
 
 #[tauri::command]
@@ -1335,6 +1342,7 @@ pub async fn catgpt_info() -> Result<Info, String> {
             #[cfg(windows)]
             can_capture: true,
             rec_mic: app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.mic).unwrap_or(false)).unwrap_or(false),
+            rec_system: app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.system).unwrap_or(false)).unwrap_or(false),
         }
     })
     .await
@@ -1610,6 +1618,37 @@ pub fn catgpt_rec_mic(app: AppHandle, on: bool) -> Result<bool, String> {
     out
 }
 
+/// The headphones button beside the island: the computer's own sound in the recording (what
+/// plays through the speakers or headphones), on or off, part way through and for the next
+/// ones too. Returns whether it's on now.
+#[tauri::command(async)]
+pub fn catgpt_rec_system(app: AppHandle, on: bool) -> Result<bool, String> {
+    let result = RECORDING.lock().unwrap().as_ref().map(|r| r.job.set_system(on));
+    let out = match result {
+        Some(Err(e)) => {
+            notify_as("warn", &e.text);
+            crate::log(&format!("recording: computer sound {}: {}", if on { "on" } else { "off" }, e.text));
+            Err(e.text)
+        }
+        _ => Ok(on),
+    };
+    if out.is_ok() || !cfg!(windows) {
+        if cfg!(windows) || !on {
+            let state = app.state::<crate::app::AppState>();
+            let cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
+            if cfg.settings.rec.system != on {
+                let mut cfg = cfg;
+                cfg.settings.rec.system = on;
+                if let Ok(cfg) = crate::app::apply_config(&app, cfg) {
+                    let _ = app.emit("ck://settings", &cfg.settings);
+                }
+            }
+        }
+    }
+    pill_update();
+    out
+}
+
 /// How loud the microphone is right now, 0–100 (for the level beside the island).
 #[tauri::command]
 pub fn catgpt_rec_level() -> u8 {
@@ -1618,9 +1657,20 @@ pub fn catgpt_rec_level() -> u8 {
 
 /// Recording settings from the island or Cat Key: the microphone, where the controls sit.
 #[tauri::command(async)]
-pub fn catgpt_rec_set(app: AppHandle, mic: Option<bool>, spot: Option<String>) -> Result<(), String> {
+pub fn catgpt_rec_set(app: AppHandle, mic: Option<bool>, spot: Option<String>, system: Option<bool>) -> Result<(), String> {
     let state = app.state::<crate::app::AppState>();
     let mut cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
+    if let Some(on) = system {
+        if !cfg!(windows) && on {
+            return Err("On a Mac, recordings can't take the computer's own sound yet.".into());
+        }
+        cfg.settings.rec.system = on;
+        if let Some(r) = RECORDING.lock().unwrap().as_ref() {
+            if r.job.can_switch_system() {
+                let _ = r.job.set_system(on);
+            }
+        }
+    }
     if let Some(m) = mic {
         // Switched on while the system keeps the microphone away: show the way to let it in.
         if m && !cfg.settings.rec.mic {

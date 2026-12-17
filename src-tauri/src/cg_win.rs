@@ -197,6 +197,9 @@ pub struct Recording {
     audio: Arc<AtomicBool>,
     /// Paused: nothing is added to the video until it's taken off again.
     paused: Arc<AtomicBool>,
+    /// The computer's own sound is in the recording right now, and how to hand it in or out.
+    sys_on: Arc<AtomicBool>,
+    sys_tx: std::sync::mpsc::Sender<Option<mic::Mic>>,
 }
 
 /// Why the microphone didn't come on.
@@ -262,22 +265,37 @@ mod mic {
 
     /// Open the microphone, its sound brought to `out_rate`.
     pub fn open(out_rate: u32) -> Result<Mic, super::MicError> {
-        if let Some(why) = privacy_blocked() {
-            return Err(super::MicError { blocked: true, text: why });
+        open_dev(out_rate, false)
+    }
+
+    /// The computer's own sound: what plays through the speakers or headphones right now
+    /// (Windows' "loopback" on the default output), brought to `out_rate`. Windows asks
+    /// nothing for it.
+    pub fn open_system(out_rate: u32) -> Result<Mic, super::MicError> {
+        open_dev(out_rate, true)
+    }
+
+    fn open_dev(out_rate: u32, system: bool) -> Result<Mic, super::MicError> {
+        if !system {
+            if let Some(why) = privacy_blocked() {
+                return Err(super::MicError { blocked: true, text: why });
+            }
         }
         let (tx_ready, rx_ready) = channel::<Result<u32, String>>();
         let (tx, rx) = channel::<Vec<i16>>();
         let stop = Arc::new(AtomicBool::new(false));
         let stop2 = stop.clone();
         std::thread::Builder::new()
-            .name("catgpt-mic".into())
+            .name(if system { "catgpt-system-sound".into() } else { "catgpt-mic".into() })
             .spawn(move || {
                 let host = cpal::default_host();
-                let Some(dev) = host.default_input_device() else {
-                    let _ = tx_ready.send(Err("No microphone is plugged in or switched on.".into()));
+                let dev = if system { host.default_output_device() } else { host.default_input_device() };
+                let Some(dev) = dev else {
+                    let _ = tx_ready.send(Err(if system { "No speakers or headphones are set up to play sound.".into() } else { "No microphone is plugged in or switched on.".into() }));
                     return;
                 };
-                let cfg = match dev.default_input_config() {
+                // The output's own format: reading it back is how the computer's sound is heard.
+                let cfg = match if system { dev.default_output_config() } else { dev.default_input_config() } {
                     Ok(c) => c,
                     Err(e) => {
                         let _ = tx_ready.send(Err(blocked(&e.to_string())));
@@ -390,7 +408,7 @@ const REC_MAX_W: i32 = 2560;
 
 /// Start recording the screen under the pointer into `out` (an .mp4). Every few seconds a
 /// still is kept in `frames_dir` too: AI chats read pictures, not videos.
-pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool, area: Option<(i32, i32, i32, i32)>) -> Result<Recording, String> {
+pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool, want_sys: bool, area: Option<(i32, i32, i32, i32)>) -> Result<Recording, String> {
     let a = match area {
         Some((x, y, w, h)) => Area { x, y, w: (w / 2 * 2).max(16), h: (h / 2 * 2).max(16) },
         None => screen_under_pointer().ok_or("No screen found under the pointer.")?,
@@ -409,8 +427,23 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
     } else {
         (None, None, false)
     };
+    // The computer's own sound, if it's wanted.
+    let sys = if want_sys {
+        match mic::open_system(ARATE) {
+            Ok(x) => Some(x),
+            Err(e) => {
+                crate::log(&format!("recording: no computer sound: {}", e.text));
+                None
+            }
+        }
+    } else {
+        None
+    };
     let stop = Arc::new(AtomicBool::new(false));
     let mic_on = Arc::new(AtomicBool::new(m.is_some()));
+    let sys_on = Arc::new(AtomicBool::new(sys.is_some()));
+    let (sys_tx, sys_rx) = std::sync::mpsc::channel::<Option<mic::Mic>>();
+    let sys_on2 = sys_on.clone();
     let level = Arc::new(AtomicU8::new(0));
     let audio = Arc::new(AtomicBool::new(true));
     let paused = Arc::new(AtomicBool::new(false));
@@ -422,13 +455,13 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
     let job = std::thread::Builder::new()
         .name("catgpt-record".into())
         .spawn(move || {
-            let sound = Sound { mic: m, rx: mic_rx, on: on2, level: level2, audio: audio2, paused: paused2 };
+            let sound = Sound { mic: m, rx: mic_rx, on: on2, level: level2, audio: audio2, paused: paused2, sys, sys_rx, sys_on: sys_on2 };
             record_loop(a, tw, th, &out, &frames_dir, &stop2, max_secs, tx, sound)
         })
         .map_err(|e| e.to_string())?;
     // Wait until the encoder is ready (or says why it isn't).
     match rx.recv_timeout(Duration::from_secs(6)) {
-        Ok(Ok(())) => Ok(Recording { stop, job, mic_note, mic_blocked, mic_on, mic_tx, level, audio, paused }),
+        Ok(Ok(())) => Ok(Recording { stop, job, mic_note, mic_blocked, mic_on, mic_tx, level, audio, paused, sys_on, sys_tx }),
         Ok(Err(e)) => Err(e),
         Err(_) => {
             stop.store(true, Ordering::SeqCst);
@@ -466,6 +499,34 @@ impl Recording {
         self.level.load(Ordering::Relaxed)
     }
 
+    /// The computer's own sound is in the recording right now.
+    pub fn system_on(&self) -> bool {
+        self.sys_on.load(Ordering::SeqCst)
+    }
+
+    /// The computer's sound can be switched on and off part way (when the video has sound).
+    pub fn can_switch_system(&self) -> bool {
+        self.audio.load(Ordering::SeqCst)
+    }
+
+    /// Switch the computer's own sound on or off part way through.
+    pub fn set_system(&self, on: bool) -> Result<(), MicError> {
+        if on == self.system_on() {
+            return Ok(());
+        }
+        if !self.audio.load(Ordering::SeqCst) {
+            return Err(MicError { blocked: false, text: "This recording has no sound track (Windows' sound encoder didn't start).".into() });
+        }
+        if on {
+            let x = mic::open_system(ARATE)?;
+            self.sys_tx.send(Some(x)).map_err(|_| MicError { blocked: false, text: "The recording has finished.".into() })?;
+        } else {
+            let _ = self.sys_tx.send(None);
+        }
+        self.sys_on.store(on, Ordering::SeqCst);
+        Ok(())
+    }
+
     /// Switch the microphone on or off part way through (on: opens it, which can take a
     /// moment; off: lets go of it, so Windows' microphone light goes out).
     pub fn set_mic(&self, on: bool) -> Result<(), MicError> {
@@ -496,6 +557,10 @@ struct Sound {
     level: Arc<AtomicU8>,
     audio: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
+    /// The computer's own sound (when it's on), handed in or out like the microphone.
+    sys: Option<mic::Mic>,
+    sys_rx: std::sync::mpsc::Receiver<Option<mic::Mic>>,
+    sys_on: Arc<AtomicBool>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -610,7 +675,9 @@ fn record_loop(
                 // The sound part didn't take: say so and record the picture alone.
                 crate::log(&format!("recording: the sound encoder didn't start ({e}), recording without it"));
                 sound.mic = None;
+                sound.sys = None;
                 sound.on.store(false, Ordering::SeqCst);
+                sound.sys_on.store(false, Ordering::SeqCst);
                 sound.audio.store(false, Ordering::SeqCst);
                 return record_loop(a, tw, th, out, frames_dir, stop, max_secs, ready, sound);
             }
@@ -630,14 +697,19 @@ fn record_loop(
         let mut frames: Vec<String> = Vec::new();
         let mut next_still = Duration::ZERO;
         let mut last_err = None;
-        // Sound written so far (samples), what's waiting to be written, and when sound last came.
+        // Sound written so far (samples), and what's waiting to be written.
         let mut sound_at: u64 = 0;
         let mut pending: Vec<i16> = Vec::new();
-        let mut heard = Instant::now();
-        // What the microphone caught before the picture started isn't in the video.
+        // What the microphone (or the computer) gave before the picture started isn't in it.
         if let Some(m) = &sound.mic {
             while m.rx.try_recv().is_ok() {}
         }
+        if let Some(m) = &sound.sys {
+            while m.rx.try_recv().is_ok() {}
+        }
+        // Each source's sound waiting to be mixed (they come in their own pieces and times).
+        let mut q_mic: std::collections::VecDeque<i16> = std::collections::VecDeque::new();
+        let mut q_sys: std::collections::VecDeque<i16> = std::collections::VecDeque::new();
         let write_sound = |samples: &[i16], at: u64| -> windows::core::Result<()> {
             let Some(a) = astream else { return Ok(()) };
             if samples.is_empty() {
@@ -665,13 +737,17 @@ fn record_loop(
                 let t0 = Instant::now();
                 while sound.paused.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
                     std::thread::sleep(Duration::from_millis(40));
-                    // What the microphone hears meanwhile isn't kept.
+                    // What the microphone (or the computer) gives meanwhile isn't kept.
                     if let Some(m) = &sound.mic {
                         while m.rx.try_recv().is_ok() {}
                     }
+                    if let Some(m) = &sound.sys {
+                        while m.rx.try_recv().is_ok() {}
+                    }
+                    q_mic.clear();
+                    q_sys.clear();
                 }
                 gone.set(gone.get() + t0.elapsed());
-                heard = Instant::now();
                 sound.level.store(0, Ordering::Relaxed);
                 slot = (clock().as_nanos() / frame.as_nanos()) as u64;
                 continue;
@@ -705,36 +781,55 @@ fn record_loop(
                 last_err = Some(e.to_string());
                 break;
             }
-            // The microphone coming in or going out (from the controls).
+            // The microphone, or the computer's sound, coming in or going out (the controls).
             while let Ok(m) = sound.rx.try_recv() {
                 if let Some(m) = &m {
                     while m.rx.try_recv().is_ok() {} // only from now on
                 }
                 sound.mic = m;
-                heard = Instant::now();
+                q_mic.clear();
                 sound.level.store(0, Ordering::Relaxed);
             }
-            // The sound since the last frame: the microphone's, or silence that keeps time
-            // with the picture while it's off (or goes quiet).
+            while let Ok(m) = sound.sys_rx.try_recv() {
+                if let Some(m) = &m {
+                    while m.rx.try_recv().is_ok() {}
+                }
+                sound.sys = m;
+                q_sys.clear();
+            }
+            // The sound since the last frame: the microphone and the computer's sound added
+            // together, sample by sample, a quarter of a second behind the picture (so both
+            // have arrived); silence where neither has anything, so it keeps time.
             if astream.is_some() {
-                let due = (clock().as_secs_f64() * arate as f64) as u64;
+                let lag = arate as u64 / 4;
+                let due = ((clock().as_secs_f64() * arate as f64) as u64).saturating_sub(lag);
+                let mut peak = 0i32;
                 if let Some(m) = &sound.mic {
-                    let mut peak = 0i32;
                     while let Ok(v) = m.rx.try_recv() {
                         peak = v.iter().fold(peak, |p, s| p.max((*s as i32).abs()));
-                        pending.extend_from_slice(&v);
-                        heard = Instant::now();
+                        q_mic.extend(v);
                     }
-                    let lv = ((peak as f32 / 32767.0).sqrt() * 100.0).round().clamp(0.0, 100.0) as u8;
-                    sound.level.store(lv, Ordering::Relaxed);
-                    if heard.elapsed() > Duration::from_secs(1) && sound_at + (pending.len() as u64) + (arate as u64 / 2) < due {
-                        let gap = due - arate as u64 / 4 - sound_at - pending.len() as u64;
-                        pending.extend(std::iter::repeat(0i16).take(gap as usize));
+                }
+                sound.level.store(if sound.mic.is_some() { ((peak as f32 / 32767.0).sqrt() * 100.0).round().clamp(0.0, 100.0) as u8 } else { 0 }, Ordering::Relaxed);
+                if let Some(m) = &sound.sys {
+                    while let Ok(v) = m.rx.try_recv() {
+                        q_sys.extend(v);
                     }
-                } else {
-                    let have = sound_at + pending.len() as u64;
-                    if have < due {
-                        pending.extend(std::iter::repeat(0i16).take((due - have) as usize));
+                }
+                // A source that runs ahead (a device's clock is never exactly the video's)
+                // drops its oldest bit, so it never drifts out of step.
+                for q in [&mut q_mic, &mut q_sys] {
+                    let most = arate as usize / 2;
+                    if q.len() > most {
+                        let extra = q.len() - most / 2;
+                        q.drain(..extra);
+                    }
+                }
+                let have = sound_at + pending.len() as u64;
+                if have < due {
+                    for _ in 0..(due - have) {
+                        let v = q_mic.pop_front().unwrap_or(0) as i32 + q_sys.pop_front().unwrap_or(0) as i32;
+                        pending.push(v.clamp(-32768, 32767) as i16);
                     }
                 }
                 if pending.len() >= 2048 {
@@ -757,10 +852,22 @@ fn record_loop(
         }
         let secs = clock().as_secs_f64();
         if astream.is_some() {
+            // What's left of both, mixed, up to the end of the picture.
             if let Some(m) = sound.mic.take() {
                 while let Ok(v) = m.rx.try_recv() {
-                    pending.extend_from_slice(&v);
+                    q_mic.extend(v);
                 }
+            }
+            if let Some(m) = sound.sys.take() {
+                while let Ok(v) = m.rx.try_recv() {
+                    q_sys.extend(v);
+                }
+            }
+            let end = (secs * arate as f64) as u64;
+            let have = sound_at + pending.len() as u64;
+            for _ in have..end {
+                let v = q_mic.pop_front().unwrap_or(0) as i32 + q_sys.pop_front().unwrap_or(0) as i32;
+                pending.push(v.clamp(-32768, 32767) as i16);
             }
             // The sound track is never empty (an empty one can stop the file being finished).
             if sound_at == 0 && pending.is_empty() {
@@ -771,6 +878,7 @@ fn record_loop(
             }
         }
         sound.on.store(false, Ordering::SeqCst);
+        sound.sys_on.store(false, Ordering::SeqCst);
         sound.level.store(0, Ordering::Relaxed);
         writer.Finalize().map_err(|e| format!("The video couldn't be finished ({e})."))?;
         if let Some(e) = last_err {

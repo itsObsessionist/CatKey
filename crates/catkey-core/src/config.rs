@@ -587,6 +587,9 @@ pub struct RecSettings {
     /// time on its left, the buttons on its right), "left" or "right".
     #[serde(default = "rec_spot")]
     pub spot: String,
+    /// Record the computer's own sound too (what plays through the speakers or headphones).
+    #[serde(default)]
+    pub system: bool,
 }
 
 fn rec_spot() -> String {
@@ -595,7 +598,7 @@ fn rec_spot() -> String {
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { mic: false, spot: rec_spot() }
+        Self { mic: false, spot: rec_spot(), system: false }
     }
 }
 
