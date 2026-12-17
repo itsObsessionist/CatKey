@@ -385,8 +385,11 @@ fn open_hub_now(app: &AppHandle, view: Option<&str>) {
         .center()
         .visible(true)
         .focused(true);
-    if let Err(e) = b.build() {
-        crate::log(&format!("catgpt app window: {e}"));
+    let t0 = std::time::Instant::now();
+    crate::log("catgpt app window: making it");
+    match b.build() {
+        Ok(w) => crate::log(&format!("catgpt app window: made ({} ms), shown {}", t0.elapsed().as_millis(), w.is_visible().unwrap_or(false))),
+        Err(e) => crate::log(&format!("catgpt app window: {e}")),
     }
 }
 
