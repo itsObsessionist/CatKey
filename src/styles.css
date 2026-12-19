@@ -1317,8 +1317,8 @@ select.field { padding: 0 10px; }
 
 /* Settings, Features and Styling are pages now. */
 .prefs-page { display: none; flex-direction: column; gap: 0; }
-:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-drift, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) .prefs-page { display: flex; }
-:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-drift, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+:is(.view-general, .view-appearance, .view-island, .view-catspot, .view-appdock, .view-drift, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) .prefs-page { display: flex; }
+:is(.view-general, .view-appearance, .view-island, .view-catspot, .view-appdock, .view-drift, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
 .prefs-page .drawer-head { display: block; padding: 6px 0 14px; }
 .prefs-page .drawer-head h1 { margin: 0; font: 600 30px Fredoka, Nunito, sans-serif; }
 .prefs-page .drawer-head .hint { margin: 4px 0 0; }

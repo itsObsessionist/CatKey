@@ -1,6 +1,10 @@
-## Cat Key 2.25.11: Cat Spot remembers
+## Cat Key 2.25.12: the Cat Spot page opens
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Fixed**
+- **The Cat Spot settings page shows itself:** clicking Cat Spot in the sidebar showed your shortcuts instead (the page was there, but the shortcuts list stayed on top of it).
+### Also in 2.25.11: Cat Spot remembers
 
 **Cat Spot**
 - **The keys you give things stay,** through restarts, updates and new installs, on Windows and on a Mac: they're kept in Cat Key's settings file now (the ones you'd already set come over by themselves).
