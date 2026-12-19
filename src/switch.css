@@ -229,3 +229,8 @@ html.glass-solid #sw { --bg: rgba(14,14,20,.94); }
 .sw-chip.strong { background: color-mix(in srgb, var(--ac) 20%, transparent); border-color: color-mix(in srgb, var(--ac) 55%, transparent); }
 .sw-row.found:hover .sw-key.none, .sw-row.found.sel .sw-key.none, .sw-key.none.asking { opacity: 1; }
 #sw[data-how="center"] .sw-list.grid > .sw-sec { margin: 2px 8px -2px; }
+
+/* A key you set yourself: filled with your cat's colour, so it stands apart from the automatic
+   numbers (which follow the Cat Taskbar's order and can change). */
+.sw-key.own, .sw-tile .sw-key.own, .sw-actt .sw-key.own { background: var(--ac) !important; border-color: var(--ac) !important; color: #fff !important; opacity: 1 !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ac) 28%, transparent); font-weight: 800; }

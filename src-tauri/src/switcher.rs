@@ -609,6 +609,41 @@ fn key_label(vk: u8) -> Option<char> {
 }
 
 /// The page says which keys its apps have (only those are Cat Key's while it's out).
+/// What Cat Spot needs from the settings: your keys, what's hidden, and the Cat Taskbar's pins
+/// in their order (the automatic numbers follow it).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpotNow {
+    keys: std::collections::BTreeMap<String, catkey_core::config::SpotKey>,
+    hidden: Vec<String>,
+    pins: Vec<String>,
+}
+
+#[tauri::command]
+pub fn spot_settings(app: AppHandle) -> SpotNow {
+    let state = app.state::<crate::app::AppState>();
+    let c = state.config.lock().unwrap();
+    SpotNow {
+        keys: c.settings.cat_spot.keys.clone(),
+        hidden: c.settings.cat_spot.hidden.clone(),
+        pins: c.settings.app_dock.pinned.iter().map(|p| p.path.to_lowercase()).collect(),
+    }
+}
+
+/// Your own keys, as Cat Spot has them now (into the settings file).
+#[tauri::command]
+pub fn spot_save_keys(app: AppHandle, keys: std::collections::BTreeMap<String, catkey_core::config::SpotKey>) -> Result<(), String> {
+    let state = app.state::<crate::app::AppState>();
+    let mut cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
+    if cfg.settings.cat_spot.keys == keys {
+        return Ok(());
+    }
+    cfg.settings.cat_spot.keys = keys;
+    let cfg = crate::app::apply_config(&app, cfg)?;
+    let _ = app.emit("ck://settings", &cfg.settings);
+    Ok(())
+}
+
 #[tauri::command]
 pub fn switch_keys_live(keys: Vec<String>) {
     let codes: Vec<u8> = keys

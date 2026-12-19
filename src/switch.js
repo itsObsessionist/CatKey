@@ -39,7 +39,7 @@ const colorFor = (s) => {
   return PALETTE[n % PALETTE.length];
 };
 
-const S = { gen: 0, how: 'spot', at: 'top-left', items: [], icons: {}, platform: 'windows', sel: -1, q: '', shown: [], found: [], apps: null, sys: null, files: null, fileQ: '' };
+const S = { spot: { keys: {}, hidden: [], pins: [] }, gen: 0, how: 'spot', at: 'top-left', items: [], icons: {}, platform: 'windows', sel: -1, q: '', shown: [], found: [], apps: null, sys: null, files: null, fileQ: '' };
 // Opened by a key (a shortcut, or its own key beside the pointer): the keyboard is here.
 const withKeys = () => S.how === 'keys' || S.how === 'center';
 
@@ -143,19 +143,39 @@ const appKey = (it) => String(it.path || it.app || it.title || '').toLowerCase()
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* fine */ } };
 /** The keys you gave apps for good: { app: { key: 'K', path, name } }. */
-function ownKeys() { return load(OWN_KEY); }
+// Your own keys live in Cat Key's settings file (they last through restarts, updates and new
+// installs); this page keeps a copy. Keys set before 2.25.11 (kept in this window's storage,
+// which didn't always last) come over once.
+function ownKeys() { return S.spot.keys || {}; }
+function saveOwn(own) {
+  S.spot = { ...S.spot, keys: own };
+  invoke('spot_save_keys', { keys: own }).catch(() => {});
+}
+const hiddenSpot = (id) => (S.spot.hidden || []).includes(id);
+async function loadSpot() {
+  try {
+    const sp = await invoke('spot_settings');
+    if (sp) S.spot = { keys: sp.keys || {}, hidden: sp.hidden || [], pins: sp.pins || [] };
+  } catch { /* the copy we have */ }
+  const old = load(OWN_KEY);
+  if (Object.keys(old).length) {
+    const keys = { ...old, ...S.spot.keys };
+    try { localStorage.removeItem(OWN_KEY); } catch { /* fine */ }
+    saveOwn(keys);
+  }
+}
 function numbers(items) {
   const own = ownKeys();
-  const mine = new Set(Object.values(own).map((o) => o.key));
-  let map = load(NUM_KEY);
-  // Before letters, the numbers were 1–10 (10 for the 0 key).
-  for (const [k, v] of Object.entries(map)) if (typeof v === 'number') map[k] = v === 10 ? '0' : String(v);
-  const here = new Set(items.map(appKey));
-  for (const k of Object.keys(map)) if (!here.has(k) || own[k] || mine.has(map[k])) delete map[k];
-  const used = new Set([...Object.values(map), ...mine]);
-  // The open ones first, the longest-open first (the list has the latest on top), then pinned.
-  const order = [...items.filter((it) => !it.closed).reverse(), ...items.filter((it) => it.closed)];
-  for (const it of order) {
+  const used = new Set(Object.values(own).map((o) => o.key));
+  // The automatic ones, worked out afresh each time: the pinned apps first, in the Cat
+  // Taskbar's order, then the other open ones (the longest-open first). A key you set
+  // yourself is never moved or reused.
+  const pins = S.spot.pins || [];
+  const pinAt = (it) => pins.indexOf(String(it.path || '').toLowerCase());
+  const pinned = items.filter((it) => pinAt(it) >= 0).sort((x, y) => pinAt(x) - pinAt(y));
+  const others = items.filter((it) => pinAt(it) < 0 && !it.closed).reverse();
+  const map = {};
+  for (const it of [...pinned, ...others]) {
     const k = appKey(it);
     if (!k || map[k] || own[k]) continue;
     const free = ORDER.find((x) => !used.has(x));
@@ -163,10 +183,9 @@ function numbers(items) {
     map[k] = free;
     used.add(free);
   }
-  save(NUM_KEY, map);
   const out = { ...map };
   for (const [k, o] of Object.entries(own)) out[k] = o.key;
-  // Cat Key's keyboard swallows only these while the switcher is out under the pointer.
+  // Cat Key's keyboard swallows only these while Cat Spot (or the paw) is out.
   invoke('switch_keys_live', { keys: [...new Set(Object.values(out))] }).catch(() => {});
   return out;
 }
@@ -207,7 +226,7 @@ function gotKey(key) {
   const own = ownKeys();
   const k = appKey(it);
   if (key === 'Escape') { stopAsking(); return; }
-  if (key === 'Backspace' || key === 'Delete') { delete own[k]; save(OWN_KEY, own); stopAsking(); return; }
+  if (key === 'Backspace' || key === 'Delete') { delete own[k]; saveOwn(own); stopAsking(); return; }
   if (!/^[A-Z0-9]$/i.test(key)) {
     badge.classList.remove('nope'); void badge.offsetWidth; badge.classList.add('nope');
     $('#sub').textContent = 'Only a letter or a number (no ⌘, ⌥, ⌃, ⇧, Space, F-keys or Esc)';
@@ -218,7 +237,7 @@ function gotKey(key) {
   // Yours now: whoever had it lets it go.
   for (const [x, o] of Object.entries(own)) if (o.key === K && x !== k) delete own[x];
   own[k] = { key: K, path: it.kind === 'act' ? '' : (it.path || ''), name: plain(it.name || it.app) || plain(it.title) || '', ...(it.kind === 'act' ? { act: it.id } : {}) };
-  save(OWN_KEY, own);
+  saveOwn(own);
   // A key of its own pins it, so it's there to open (and here) without opening it first.
   pinIfNew(it);
   stopAsking();
@@ -289,7 +308,7 @@ const timerLeft = (t) => (t?.state === 'running' ? Math.max(0, t.endsAt - Date.n
 /** The row under the actions: what's playing (a little remote), and the focus timer. */
 function nowRow() {
   const row = h('div', { class: 'sw-now' });
-  if (!isMac()) {
+  if (!isMac() && !hiddenSpot('music')) {
     const m = S.media;
     row.append(h('div', { class: `sw-music${m ? '' : ' none'}` },
       h('span', { class: 'sw-art', style: m?.art ? { backgroundImage: `url("${m.art}")` } : {}, html: m?.art ? '' : ICO.music }),
@@ -298,6 +317,7 @@ function nowRow() {
         ...[['prev', ICO.prev, 'Previous'], ['toggle', m?.playing ? ICO.pause : ICO.play, m?.playing ? 'Pause' : 'Play'], ['next', ICO.next, 'Next']].map(([a, ic, label]) =>
           h('button', { type: 'button', class: `sw-mb${a === 'toggle' ? ' main' : ''}`, html: ic, title: label, 'aria-label': label, disabled: !m, onclick: (e) => { e.stopPropagation(); mediaDo(a); } })))));
   }
+  if (hiddenSpot('timer')) return row;
   const t = S.timer || { state: 'idle' };
   const busy = t.state === 'running' || t.state === 'paused';
   const go = (min) => () => { close(); invoke('timer_start', { minutes: min, label: '' }).catch(() => {}); invoke('switch_hide').catch(() => {}); };
@@ -468,11 +488,14 @@ function render() {
   });
   // In the middle, before a search: the island's actions in a row on top.
   if (grid) {
-    list.append(h('div', { class: 'sw-acts-row' }, ...ACTIONS.filter((a) => !a.more).map((a0) => {
+    const tools = ACTIONS.filter((a) => !a.more && !hiddenSpot(a.id));
+    if (tools.length) list.append(h('div', { class: 'sw-acts-row', style: { gridTemplateColumns: `repeat(${Math.max(tools.length, 6)}, minmax(0, 1fr))` } }, ...tools.map((a0) => {
       const a = actNow(a0);
       return h('button', { type: 'button', class: `sw-actt${a.live ? ' live' : ''}`, title: `${a.name}: ${a.sub}`, onclick: () => runAction(a) },
         h('span', { class: 'sw-actt-ic', html: ICO[a.ic] }), h('b', { text: a.name }), keyBadge(a0));
-    })), nowRow());
+    })));
+    const now = nowRow();
+    if (now.childElementCount) list.append(now);
     if (shown.some((it) => !it.closed)) list.append(h('div', { class: 'sw-sec', text: isMac() ? 'Open apps' : 'Open windows' }));
   }
   let pinsHead = false;
@@ -611,6 +634,8 @@ function open(p) {
   if (S.how === 'keys') setTimeout(() => search.focus(), 30);
   // Beside the pointer: the keyboard is the panel's (an app's key, Space to search), not the box's.
   if (S.how === 'center') setTimeout(() => { window.focus(); search.blur(); root.focus?.(); }, 30);
+  // Your keys and what's hidden, as the settings have them now.
+  loadSpot().then(() => { S.nums = numbers(S.items); render(); });
   // Recording now? (Record says Stop then.) And the places (Downloads, Documents…) for a search.
   if (S.how === 'center') {
     invoke('catgpt_rec_state').then((r) => { const on = !!r?.on; if (on !== !!S.recording) { S.recording = on; render(); } }).catch(() => {});
@@ -723,6 +748,7 @@ listen('ck://switch-open', (e) => { open(e.payload); setTimeout(glass.fit, 60); 
 const glass = glassWindow('#panel', 20);
 listen('ck://switch-items', (e) => { update(e.payload); setTimeout(glass.fit, 60); });
 listen('ck://switch-icons', (e) => addIcons(e.payload));
+loadSpot();
 listen('ck://timer', (e) => { S.timer = e.payload || null; if (S.how === 'center' && !S.q && root.classList.contains('on')) render(); });
 listen('ck://switch-close', () => close());
 // In the middle: a click in the clear room around the panel is a click elsewhere.

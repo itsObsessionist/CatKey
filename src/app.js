@@ -559,7 +559,7 @@ const SECTIONS = [
 const SIDE_GROUPS = [
   ['Shortcuts', ['shortcuts', 'library', 'train', 'coach']],
   ['AI', ['catgpt']],
-  ['Desktop', ['island', 'appdock', 'drift', 'widgets', 'wallpaper', 'switcher']],
+  ['Desktop', ['island', 'catspot', 'appdock', 'drift', 'widgets', 'wallpaper', 'switcher']],
   ['Look & sound', ['appearance', 'pointer', 'sounds', 'ambience']],
   ['App', ['general', 'data', 'checkup', 'about']],
 ];
@@ -567,6 +567,7 @@ const SETTINGS_NAV = [
   ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
+  ['catspot', 'Cat Spot', 'search', 'Press the Windows key (⌘ Space on a Mac): your apps with their keys, the island’s tools, what’s playing and the timer, and a search for apps, files, settings and the web.'],
   ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
   ['drift', 'Drift', 'drift', 'Tuck any window away as a little bubble floating on your screen, and click the bubble to get it back. Handy for a window you need often but not all the time. Drift is in beta: it may not always work yet.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
@@ -581,9 +582,9 @@ const SETTINGS_NAV = [
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
 const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['whatsnew', 'What’s new', 'news'], ['support', 'Support Me', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
-const PREFS = ['general', 'appearance', 'island', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+const PREFS = ['general', 'appearance', 'island', 'catspot', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
-const TOOLS = ['island', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher'];
+const TOOLS = ['island', 'catspot', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
 /** Parts still being finished: they wear a Beta tag (in the sidebar and on their page). */
 const BETA = new Set(['drift']);
@@ -1735,7 +1736,7 @@ function wire() {
   });
   backend.listen('ck://settings', (e) => {
     if (!e.payload) return;
-    S.config = { ...S.config, settings: { ...S.config.settings, dock: e.payload.dock, purrVolume: e.payload.purrVolume, ambience: e.payload.ambience, rec: e.payload.rec } };
+    S.config = { ...S.config, settings: { ...S.config.settings, dock: e.payload.dock, purrVolume: e.payload.purrVolume, ambience: e.payload.ambience, rec: e.payload.rec, catSpot: e.payload.catSpot ?? S.config.settings.catSpot, appDock: e.payload.appDock ?? S.config.settings.appDock } };
     if (SETTINGS_OPEN) renderSettings();
     if (S.view === 'catgpt') renderCatGPT();
   });
@@ -2873,7 +2874,6 @@ function renderSettings() {
           'Swipe left or right with three fingers and Cat Key’s row comes up; keep sliding to move along it, lift your fingers to switch. While this is on, Windows’ own three-finger swipe steps aside (up and down still show all windows and the desktop). Windows takes that change when you next sign in, so sign out and back in once; turning this off gives Windows its swipe back (again from your next sign-in).',
           switchEl(switcherNow().altTabSwipe !== false, 'Three-finger swipe on the trackpad', () => setSwitcher({ altTabSwipe: switcherNow().altTabSwipe === false })))),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
-        summonRow(mac),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
             : `Rest the pointer in a corner and ${cat()} shows your open windows right there, newest first. Click one to jump to it, middle-click to close it. Move away and it goes. It never takes the keyboard.`,
@@ -2951,6 +2951,7 @@ function renderSettings() {
     general: ['Quick settings', 'How it behaves', 'Nap zones', 'Updates'],
     appearance: ['Preview', 'Your cat', 'Background', 'Accent colour', 'Motion'],
     island: ['Cat Island', 'Copies, timer and computer'],
+    catspot: ['Cat Spot', 'Cat Spot’s tools', 'Your own keys'],
     switcher: ['Alt+Tab', 'App switcher'],
     pointer: ['Pointer', 'Paws'],
     appdock: ['Cat Taskbar', 'Cat Dock', 'taskbar'],
@@ -2963,7 +2964,7 @@ function renderSettings() {
     checkup: ['Checkup', 'Try a shortcut'],
   };
   const body = $('.drawer-body', d);
-  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), driftSection(), widgetsSection(), wallpaperSection(), ambienceSection());
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), ...catSpotSections(), appDockSection(), driftSection(), widgetsSection(), wallpaperSection(), ambienceSection());
   const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
   const q = FIND.trim().toLowerCase();
   // Each section in its page's order, so the pages read top to bottom the same way every time.
@@ -3048,6 +3049,47 @@ function driftSection() {
       h('button', { class: 'btn small', type: 'button', text: 'Bring all back', onclick: () => invoke('drift_all_back').catch(() => {}) })),
     keysRow);
 }
+// ------------------------------------------------------------------ Cat Spot
+// Its own page: the key that opens it, which of its tools and cards show, and the keys you
+// gave things (kept in the settings file, so they last through updates and new installs).
+const SPOT_TOOLS = () => [
+  ['ocr', 'Copy text', 'Text off the screen (OCR)'], ['shot', 'Screenshot', 'The whole screen'], ['shot-area', 'Area shot', 'Drag around a part'],
+  ['record', 'Record', 'The whole screen'], ['record-area', 'Record area', 'Just a part'], ['draw', 'Draw', 'On the screen'],
+  ['desktop', 'Desktop', 'Show the desktop'], ['files', PLAT() === 'mac' ? 'Finder' : 'File Explorer', 'Your files and folders'],
+  PLAT() === 'mac' ? null : ['music', 'What’s playing', 'The song, with play, pause and skip'], ['timer', 'Focus timer', '5, 15, 25 or 50 minutes, pause and stop'],
+].filter(Boolean);
+const spotNow = () => S.config.settings.catSpot || { keys: {}, hidden: [] };
+const setSpot = (patch) => commitSettings({ catSpot: { ...spotNow(), ...patch } });
+function catSpotSections() {
+  const mac = PLAT() === 'mac';
+  const sp = spotNow();
+  const hidden = new Set(sp.hidden || []);
+  const keys = Object.entries(sp.keys || {}).sort((a, b) => String(a[1].key).localeCompare(String(b[1].key)));
+  const toolName = (id) => SPOT_TOOLS().find(([t]) => t === id)?.[1] || { finder: 'Cat Finder', toggle: 'Play or pause', next: 'Next song', prev: 'Previous song' }[id] || id;
+  return [
+    h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Spot', style: { marginBottom: '4px' } }),
+      h('p', { class: 'hint', style: { margin: '0 0 8px' }, text: mac
+        ? 'Press ⌘ Space and Cat Spot opens in the middle of the screen: your apps with their keys, the island’s tools on top, and a search for apps, folders, files, settings and the web. Give anything a key of its own from the little key in its corner (it’s pinned to the Cat Dock too).'
+        : 'Press the Windows key and Cat Spot opens in the middle of the screen: your apps with their keys, the island’s tools on top, and a search for apps, folders, files, settings and the web. Give anything a key of its own from the little key in its corner (it’s pinned to the Cat Taskbar too).' }),
+      summonRow(mac)),
+    h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Spot’s tools', style: { marginBottom: '4px' } }),
+      h('p', { class: 'hint', style: { margin: '0 0 8px' }, text: 'What shows at the top of Cat Spot. Hidden ones can still be found by searching, and keep their keys.' }),
+      ...SPOT_TOOLS().map(([id, label, sub]) => settingRow(label, sub, switchEl(!hidden.has(id), label, () => {
+        const next = new Set(hidden);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        setSpot({ hidden: [...next] });
+      })))),
+    h('section', { style: { gap: '0' } }, h('h2', { text: 'Your own keys', style: { marginBottom: '4px' } }),
+      h('p', { class: 'hint', style: { margin: '0 0 8px' }, text: 'Keys you set yourself (they show filled in your cat’s colour in Cat Spot). The others are automatic: the pinned apps get 1, 2, 3… in the taskbar’s order, then the other open ones; a key you set never moves.' }),
+      keys.length
+        ? h('div', { class: 'spot-keys' }, ...keys.map(([k, o]) => h('div', { class: 'spot-key' },
+          h('kbd', { class: 'spot-kbd', text: o.key }),
+          h('span', { class: 'spot-what' }, h('b', { text: o.act ? toolName(o.act) : (o.name || o.path.split(/[\\/]/).pop() || k) }), h('small', { text: o.act ? 'Cat Spot tool' : o.path })),
+          h('button', { class: 'btn small', type: 'button', text: 'Remove', onclick: () => { const next = { ...sp.keys }; delete next[k]; setSpot({ keys: next }); } }))))
+        : h('p', { class: 'hint', text: 'None yet. In Cat Spot, click the little key in the corner of an app, a tool or a search result and press a letter or a number.' })),
+  ];
+}
+
 function islandSection() {
   const is = islandNow();
   const mac = PLAT() === 'mac';

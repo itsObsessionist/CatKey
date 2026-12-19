@@ -135,6 +135,11 @@ pub struct Settings {
     /// The app switcher: rest the pointer in a corner and your open windows show up.
     #[serde(default)]
     pub switcher: SwitcherSettings,
+    /// Cat Spot (the switcher on its own key): the keys you gave things, and which of its
+    /// tools show. Kept here, in the settings file, so they last through restarts, updates
+    /// and new installs.
+    #[serde(default)]
+    pub cat_spot: SpotSettings,
     /// How every Cat Key window looks: the surface and the accent colour.
     #[serde(default)]
     pub look: LookSettings,
@@ -246,6 +251,31 @@ pub struct SwitcherSettings {
     /// or "off". It works whether or not the corners do.
     #[serde(default = "default_summon")]
     pub summon: String,
+}
+
+/// A key you gave something in Cat Spot: an app (by its path), a folder or file, or one of
+/// Cat Spot's tools (`act`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpotKey {
+    pub key: String,
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub act: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpotSettings {
+    /// Your own keys, by what they open (an app's path in lower case, or "act:<tool>").
+    #[serde(default)]
+    pub keys: std::collections::BTreeMap<String, SpotKey>,
+    /// Cat Spot's tools and cards you've hidden ("ocr", "shot", "record", "music", "timer"…).
+    #[serde(default)]
+    pub hidden: Vec<String>,
 }
 
 fn default_summon() -> String {
@@ -907,6 +937,7 @@ impl Default for Settings {
             dock: DockSettings::default(),
             paws: PawSettings::default(),
             switcher: SwitcherSettings::default(),
+            cat_spot: SpotSettings::default(),
             look: LookSettings::default(),
             island: IslandSettings::default(),
             drift: DriftSettings::default(),

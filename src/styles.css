@@ -1824,3 +1824,12 @@ html.glassy, html.glassy body { background: transparent !important; }
 .pd-row.off .pd-tx b { color: var(--mu); }
 .pd-row.off .pd-ic { background: rgba(255,255,255,.05); color: var(--mu); }
 @media (prefers-reduced-motion: reduce) { .parts-chip, .parts-chip::before, .parts-chip .pc-t::before, .parts-drawer { animation: none; } }
+
+/* Cat Spot page: your own keys */
+.spot-keys { display: flex; flex-direction: column; gap: 6px; }
+.spot-key { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); }
+.spot-kbd { flex: none; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; background: var(--ac); color: #fff; font: 800 13px/1 Geist, Nunito, sans-serif; }
+.spot-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.spot-what b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spot-what small { font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

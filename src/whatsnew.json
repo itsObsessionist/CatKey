@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.25.11",
+  "date": "2026-12-19",
+  "lines": [
+   "Cat Spot keeps the keys you set (through updates too), shows them in your cat's colour, and has its own settings page"
+  ]
+ },
+ {
   "version": "2.25.10",
   "date": "2026-12-18",
   "lines": [

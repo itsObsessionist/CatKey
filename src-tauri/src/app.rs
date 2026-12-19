@@ -844,6 +844,8 @@ pub fn run(args: Vec<String>) {
             crate::island::island_open_profile,
             crate::island::island_body,
             crate::catgpt::catgpt_rec_state,
+            crate::switcher::spot_settings,
+            crate::switcher::spot_save_keys,
             crate::catgpt::catgpt_rec_system,
             crate::catgpt::catgpt_dim_now,
             crate::catgpt::catgpt_rec_mic,

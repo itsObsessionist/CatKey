@@ -1,6 +1,12 @@
-## Cat Key 2.25.10: updates that go through
+## Cat Key 2.25.11: Cat Spot remembers
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**Cat Spot**
+- **The keys you give things stay,** through restarts, updates and new installs, on Windows and on a Mac: they're kept in Cat Key's settings file now (the ones you'd already set come over by themselves).
+- **Your own keys look different:** filled in your cat's colour. The rest are automatic: the pinned apps get 1, 2, 3… in the Cat Taskbar's order, then the other open ones; a key you set is never moved or used for anything else.
+- **Cat Spot has its own settings page** (under Desktop): the key that opens it, a switch for each of its tools and cards (Copy text, Screenshot, Area shot, Record, Record area, Draw, Desktop, File Explorer or Finder, what's playing, the focus timer), and your own keys, each with Remove.
+### Also in 2.25.10: updates that go through
 
 **Fixed (Windows)**
 - **Updating no longer gets stuck.** Right after the new version downloaded, Windows' virus check (Defender) was still reading it, and Cat Key gave up the moment it couldn't start it ("used by another process"), every time. It now waits for the check to finish and carries on, and each download has a name of its own. If you're on 2.25.8 or older, install this one by hand once (the download link above); updates go on by themselves from then on.
