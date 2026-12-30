@@ -828,7 +828,7 @@ function setView(v) {
 }
 
 function renderTitle() {
-  $('#admin-badge').hidden = !S.status.admin;
+  $('#admin-badge').hidden = !S.status.admin || LINUX();
 }
 
 const fmtCount = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n));
