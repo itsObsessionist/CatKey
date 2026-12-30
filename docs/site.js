@@ -195,6 +195,10 @@ if (mac) {
   const [w, m] = [document.querySelector('[data-dl="win"]'), document.querySelector('[data-dl="mac"]')];
   w.classList.remove('primary'); m.classList.add('primary');
   m.parentElement.insertBefore(m, w);
+} else if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+  // On Linux, the Linux download first.
+  const [w, l] = [document.querySelector('[data-dl="win"]'), document.querySelector('[data-dl="linux"]')];
+  if (w && l) { w.classList.remove('primary'); l.classList.add('primary'); l.classList.remove('small-os'); l.parentElement.insertBefore(l, w); }
 }
 function sitDown(c) {
   const friend = cats[(current + 7) % cats.length];
@@ -745,7 +749,8 @@ sw.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classL
     for (const p of panels) p.hidden = p.dataset.os !== os;
   };
   for (const t of tabs) t.addEventListener('click', () => pick(t.dataset.os));
-  pick(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win');
+  const ua = navigator.userAgent || '';
+  pick(/Mac|iPhone|iPad/.test(navigator.platform || ua) ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : 'win');
 })();
 
 // ---- Showcase: the same afternoon, the long way and the short way
@@ -885,4 +890,15 @@ document.querySelectorAll('.top nav a[href^="#"], a.nav-sup').forEach((a) => a.a
   const box = document.querySelector('.tcalc');
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); shown = 0; paint(true); } }, { threshold: 0.4 });
   io.observe(box);
+})();
+
+// ---- Cat Spot: the key for this visitor's computer stands out, and the film plays while it's in view
+(() => {
+  const ua = navigator.userAgent || '';
+  const os = /Mac|iPhone|iPad/.test(navigator.platform || ua) ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : 'win';
+  for (const k of document.querySelectorAll('.spot-key')) k.classList.toggle('mine', k.dataset.os === os);
+  const v = document.getElementById('spot-video');
+  if (!v) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v.controls = true; return; }
+  new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); } }, { threshold: 0.35 }).observe(v);
 })();
