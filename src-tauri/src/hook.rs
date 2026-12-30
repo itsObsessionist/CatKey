@@ -56,6 +56,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 /// `dwExtraInfo` on every event we inject, so the hook lets them through.
 pub const MARK: usize = 0x0CA7_CA7E;
+/// Keys the demo film's recording types (demo.rs, "--demo-film"): taken exactly like a person's
+/// presses, so the footage shows what a person sees. Nothing else sends them.
+pub const PERSON: usize = 0x4361_7450;
 
 const WM_CATKEY: u32 = WM_APP + 0x0CA;
 /// Re-install the hook every so often: keeps us first in line and recovers if
@@ -999,7 +1002,7 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
         }
         ctx.last = key;
         let down = wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN;
-        let really_injected = kb.flags & LLKHF_INJECTED != 0;
+        let really_injected = kb.flags & LLKHF_INJECTED != 0 && kb.dwExtraInfo != PERSON;
         let ev = KeyEvent {
             vk: kb.vkCode as u8,
             scan: kb.scanCode as u16,

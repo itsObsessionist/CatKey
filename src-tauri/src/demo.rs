@@ -8,9 +8,12 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT,
+    MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEINPUT,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowRect, IsWindowVisible, SetCursorPos, SetForegroundWindow, SetWindowPos, SWP_NOZORDER};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, IsWindowVisible, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOZORDER, SW_HIDE,
+};
 
 static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
 
@@ -23,10 +26,13 @@ fn wait(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
 }
 
+/// A key, stamped as a person's (the hook takes it like a real press).
 fn key(vk: u16, up: bool) {
+    let scan = unsafe { MapVirtualKeyW(vk as u32, 0) } as u16;
+    let ext = if matches!(vk, 0x5B | 0x5C | 0x25..=0x28 | 0x2D | 0x2E) { KEYEVENTF_EXTENDEDKEY } else { 0 };
     let k = INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } },
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: ext | if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: crate::hook::PERSON } },
     };
     unsafe {
         SendInput(1, &k, std::mem::size_of::<INPUT>() as i32);
@@ -81,17 +87,21 @@ fn mouse_button(down: bool) {
 
 static AT: std::sync::Mutex<(f64, f64)> = std::sync::Mutex::new((960.0, 540.0));
 
-/// The pointer glides there (eased, about 60 moves a second).
+/// The pointer glides there (eased), taking `ms` however busy the machine is: each move goes
+/// where the pointer should be by now.
 fn glide(x: f64, y: f64, ms: u64) {
     let (fx, fy) = *AT.lock().unwrap();
-    let steps = (ms / 16).max(1);
-    for i in 1..=steps {
-        let t = i as f64 / steps as f64;
+    let start = Instant::now();
+    loop {
+        let t = (start.elapsed().as_millis() as f64 / ms.max(1) as f64).min(1.0);
         let e = if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 };
         unsafe {
             SetCursorPos((fx + (x - fx) * e).round() as i32, (fy + (y - fy) * e).round() as i32);
         }
-        wait(16);
+        if t >= 1.0 {
+            break;
+        }
+        wait(15);
     }
     *AT.lock().unwrap() = (x, y);
 }
@@ -114,22 +124,31 @@ fn shown(app: &AppHandle, label: &str) -> bool {
     app.get_webview_window(label).and_then(|w| w.is_visible().ok()).unwrap_or(false)
 }
 
-/// The Notepads the build opened, in the order they came.
-fn notepads() -> Vec<HWND> {
+/// The visible top-level windows: handle, class and title.
+fn windows() -> Vec<(HWND, String, String)> {
     unsafe extern "system" fn each(h: HWND, l: LPARAM) -> i32 {
-        let out = &mut *(l as *mut Vec<HWND>);
-        let mut buf = [0u16; 64];
-        let n = GetClassNameW(h, buf.as_mut_ptr(), 64) as usize;
-        if IsWindowVisible(h) != 0 && String::from_utf16_lossy(&buf[..n]) == "Notepad" {
-            out.push(h);
+        let out = &mut *(l as *mut Vec<(HWND, String, String)>);
+        if IsWindowVisible(h) != 0 {
+            let mut c = [0u16; 128];
+            let n = GetClassNameW(h, c.as_mut_ptr(), 128) as usize;
+            let mut t = [0u16; 256];
+            let m = GetWindowTextW(h, t.as_mut_ptr(), 256) as usize;
+            out.push((h, String::from_utf16_lossy(&c[..n]), String::from_utf16_lossy(&t[..m])));
         }
         1
     }
-    let mut out: Vec<HWND> = Vec::new();
+    let mut out = Vec::new();
     unsafe {
-        EnumWindows(Some(each), &mut out as *mut Vec<HWND> as LPARAM);
+        EnumWindows(Some(each), &mut out as *mut Vec<(HWND, String, String)> as LPARAM);
     }
     out
+}
+
+/// The build's two Notepads: the one with words first, then the one to paste into.
+fn notepads() -> Vec<HWND> {
+    let mut pads: Vec<(HWND, String)> = windows().into_iter().filter(|(_, c, _)| c == "Notepad").map(|(h, _, t)| (h, t.to_lowercase())).collect();
+    pads.sort_by_key(|(_, t)| !t.contains("words"));
+    pads.into_iter().map(|(h, _)| h).collect()
 }
 
 fn rect(h: HWND) -> (f64, f64, f64, f64) {
@@ -170,7 +189,6 @@ fn wave(app: &AppHandle) {
 }
 
 pub fn run(app: AppHandle) {
-    crate::hook::set_test_keys(true);
     // Everything up first: the island, the Cat Taskbar, the wallpaper.
     for _ in 0..60 {
         if shown(&app, "island") && shown(&app, "appdock") {
@@ -179,6 +197,15 @@ pub fn run(app: AppHandle) {
         wait(500);
     }
     wait(3500);
+    // The build machine's own console windows are no part of the film.
+    for (h, class, title) in windows() {
+        if class == "ConsoleWindowClass" || class == "CASCADIA_HOSTING_WINDOW_CLASS" || title.contains("GitHub") {
+            crate::log(&format!("demo: hiding the build's {class} \"{title}\""));
+            unsafe {
+                ShowWindow(h, SW_HIDE);
+            }
+        }
+    }
     // The two Notepads side by side, the one with words on the left.
     let pads = notepads();
     for (i, &h) in pads.iter().take(2).enumerate() {
@@ -293,6 +320,5 @@ pub fn run(app: AppHandle) {
     mark("the wave once more");
     wave(&app);
     wait(1500);
-    crate::hook::set_test_keys(false);
     mark("done");
 }
