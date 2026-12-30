@@ -461,7 +461,7 @@ function summonRow(mac) {
   const name = (opts.find(([v]) => v === cur) || opts[0])[1];
   return settingRow('Cat Spot: its own key',
     cur === 'off' ? 'No key brings it up: only the corners do.'
-      : `Press ${name.replace(', on its own', '')} and Cat Spot opens wide in the middle of the screen: your open apps as tiles. Press an app’s letter or number to jump to it (give an app its own key for good from its tile), use the arrow keys and Enter, or just start typing to search apps, settings, files and folders like a Start menu. Esc, a click elsewhere or the key again puts it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? ' Windows never sees that press, so its own Start can’t open; combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.' : ''}`,
+      : `Press ${name.replace(', on its own', '').replace(/^The /, 'the ')} and Cat Spot opens wide in the middle of the screen: your open apps as tiles. Press an app’s letter or number to jump to it (give an app its own key for good from its tile), use the arrow keys and Enter, or just start typing to search apps, settings, files and folders like a Start menu. Esc, a click elsewhere or the key again puts it away.${mac && cur === 'auto' ? ' Cat Key takes ⌘ Space from Spotlight for this: if Spotlight still opens too, turn its shortcut off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or pick another key here.' : ''}${!mac && cur === 'auto' ? (LINUX() ? ' Your desktop never sees that press on its own, so its own menu or overview doesn’t open; combos with the Super key still go to your desktop.' : ' Windows never sees that press, so its own Start can’t open; combos like Win + E still go to Windows, and the cat’s eye on the Cat Taskbar still opens Cat Start.') : ''}`,
     h('select', { class: 'keysel', 'aria-label': 'The switcher’s key', onchange: (e) => setSwitcher({ summon: e.target.value }).then(() => toast(e.target.value === 'off' ? 'No key for Cat Spot.' : `Press ${(opts.find(([v]) => v === e.target.value) || opts[0])[1].replace(', on its own', '')} for Cat Spot.`)) },
       ...opts.map(([v, l]) => h('option', { value: v, selected: v === cur, text: l }))));
 }
@@ -595,8 +595,24 @@ const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'isla
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
 let FIND = '';
 
-/** On a Mac the Cat Taskbar is the Cat Dock (in the Dock's place). */
+/** Linux: the parts that come to Linux later stay out of the sidebar and search. */
+const LINUX = () => S.status?.platform === 'linux';
+const LINUX_LATER = new Set(['appdock', 'drift', 'widgets', 'wallpaper', 'coach']);
+const WIN_KEY = () => (LINUX() ? 'Super key' : 'Windows key');
+
+/** On a Mac the Cat Taskbar is the Cat Dock (in the Dock's place). On Linux the Windows key is the
+ *  Super key, and the parts that come later leave the sidebar. */
 function platformLabels() {
+  if (!platformLabels.done && LINUX()) {
+    platformLabels.done = true;
+    for (const g of SIDE_GROUPS) g[1] = g[1].filter((id) => !LINUX_LATER.has(id));
+    for (let i = SETTINGS_NAV.length - 1; i >= 0; i--) if (LINUX_LATER.has(SETTINGS_NAV[i][0])) SETTINGS_NAV.splice(i, 1);
+    for (const list of [TOOLS, PREFS]) for (let i = list.length - 1; i >= 0; i--) if (LINUX_LATER.has(list[i])) list.splice(i, 1);
+    const spot = SETTINGS_NAV.find(([id]) => id === 'catspot');
+    if (spot) spot[3] = 'Press the Super key (the one with the Windows logo): your apps with their keys, the island’s tools, what’s playing and the timer, and a search for apps, files, settings and the web.';
+    SUMMON_KEYS.windows[0][1] = 'The Super key, on its own';
+    return;
+  }
   if (platformLabels.done || PLAT() !== 'mac') return;
   platformLabels.done = true;
   const nav = SETTINGS_NAV.find(([id]) => id === 'appdock');
@@ -967,7 +983,12 @@ function checkupRowsFor() {
   const st = S.status;
   const s = S.config.settings;
   const rows = [];
-  if (st.engineRunning === false) {
+  const kbPerm = LINUX() ? (PERMS.list || []).find((p) => p.id === 'keyboard') : null;
+  if (st.engineRunning === false && LINUX() && (!kbPerm || kbPerm.state !== 'on')) {
+    // Linux: the keyboard waits for its permission (the banner on top asks for it), and starts by
+    // itself once it's allowed.
+    rows.push({ level: 'warn', title: 'The keyboard waits for keyboard access', desc: 'Your shortcuts, remapped keys and the Super key for Cat Spot start the moment it’s allowed. Allow asks for your password once.', actions: [['Allow', () => invoke('permission_allow', { id: 'keyboard' }).catch(() => {})]] });
+  } else if (st.engineRunning === false) {
     rows.push({ level: 'bad', title: 'The keyboard engine isn’t running', desc: 'Your shortcuts are off until Cat Key restarts.', actions: [['Restart Cat Key', () => invoke('restart_app')]] });
   } else {
     rows.push({ level: 'ok', title: 'Keyboard engine is running', desc: 'Every shortcut is handled the moment you press it.' });
@@ -3073,6 +3094,7 @@ function catSpotSections() {
     h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Spot', style: { marginBottom: '4px' } }),
       h('p', { class: 'hint', style: { margin: '0 0 8px' }, text: mac
         ? 'Press ⌘ Space and Cat Spot opens in the middle of the screen: your apps with their keys, the island’s tools on top, and a search for apps, folders, files, settings and the web. Give anything a key of its own from the little key in its corner (it’s pinned to the Cat Dock too).'
+        : LINUX() ? 'Press the Super key and Cat Spot opens in the middle of the screen: your apps with their keys, the island’s tools on top, and a search for apps, folders, files, settings and the web. Give anything a key of its own from the little key in its corner.'
         : 'Press the Windows key and Cat Spot opens in the middle of the screen: your apps with their keys, the island’s tools on top, and a search for apps, folders, files, settings and the web. Give anything a key of its own from the little key in its corner (it’s pinned to the Cat Taskbar too).' }),
       summonRow(mac)),
     h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Spot’s tools', style: { marginBottom: '4px' } }),
@@ -6032,8 +6054,24 @@ function permRow(p) {
 const WELCOME = { on: false };
 function welcomeCard() {
   const mac = PLAT() === 'mac';
-  const want = mac ? ['accessibility', 'screen'] : ['admin'];
+  const linux = LINUX();
+  const want = mac ? ['accessibility', 'screen'] : linux ? ['keyboard', 'reader'] : ['admin'];
   const left = (PERMS.list || []).filter((p) => want.includes(p.id) && p.state !== 'on');
+  if (linux) {
+    return h('section', { class: 'wr-card welcome-card' },
+      h('h2', { class: 'display', text: `Welcome! ${cat()} is on` }),
+      h('p', { class: 'hint', text: 'Everything is on already: Cat Spot (the Super key), the island at the top, CatGPT and Copy text. Typing sounds stay off until you want them.' }),
+      h('div', { class: 'row welcome-try' },
+        h('button', { class: 'btn strong', type: 'button', text: 'Try Cat Spot', onclick: () => invoke('spot_show').catch(() => {}) }),
+        h('span', { class: 'hint', text: 'or press the Super key anywhere' })),
+      left.length
+        ? h('h3', { text: left.length === 1 ? 'One thing to allow' : 'Two things to allow' })
+        : h('p', { class: 'hint', text: 'Nothing else to set up.' }),
+      left.length ? h('p', { class: 'hint', text: 'Keyboard access lets the Super key, Cat Spot and your shortcuts work in every app. The text reader lets Copy text read the screen. Allow asks for your password once, the way Linux does for anything that changes the system.' }) : null,
+      ...left.map(permRow),
+      h('div', { class: 'row', style: { marginTop: '10px' } },
+        h('button', { class: 'btn small', type: 'button', text: left.length ? 'Later' : 'Done', onclick: () => { WELCOME.on = false; renderPerms(); } })));
+  }
   return h('section', { class: 'wr-card welcome-card' },
     h('h2', { class: 'display', text: `Welcome! ${cat()} is on` }),
     h('p', { class: 'hint', text: mac
@@ -6068,7 +6106,7 @@ function renderPerms() {
       h('h2', { class: 'display', text: 'Permissions' }),
       h('p', { class: 'hint', text: mac
         ? `What macOS lets Cat Key do. Green is allowed. Only Accessibility is needed for Cat Key to work; the others switch on one part each, and you can leave them off. Allow brings up macOS’s own question, or the right page of System Settings; if Cat Key isn’t in its list, drag it in from the little card at the bottom of the screen. ${PERMS.kept === false ? 'This copy of Cat Key isn’t signed with its certificate, so macOS sees each new version as a new app and asks again after an update.' : 'They stay through updates: every version is signed the same way, so macOS knows it’s still Cat Key.'}`
-        : 'What Windows lets Cat Key do. Green is allowed.' }),
+        : LINUX() ? 'What Linux lets Cat Key do. Green is allowed. Keyboard access is the one Cat Key needs; Allow asks for your password once.' : 'What Windows lets Cat Key do. Green is allowed.' }),
       // macOS only sees a permission switched on once the app starts again.
   mac ? h('div', { class: 'perm-restart' },
     h('div', { class: 'pr-txt' },

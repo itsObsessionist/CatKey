@@ -309,7 +309,7 @@ const ACTIONS = [
   { id: 'record-area', name: 'Record area', sub: 'Record just a part', ic: 'recArea', words: 'record area video part region recording' },
   { id: 'draw', name: 'Draw', sub: 'Draw on the screen', ic: 'draw', words: 'draw pen annotate mark' },
   { id: 'desktop', name: 'Desktop', sub: 'Show the desktop', ic: 'desk', words: 'desktop show hide windows' },
-  { id: 'files', name: isMacNow() ? 'Finder' : 'File Explorer', sub: 'Your files and folders', ic: 'files', words: 'finder files explorer folders documents' },
+  { id: 'files', name: isMacNow() ? 'Finder' : isLinuxNow() ? 'Files' : 'File Explorer', sub: 'Your files and folders', ic: 'files', words: 'finder files explorer folders documents' },
   // Searchable and keyable, not in the row on top (the row below has them).
   { id: 'finder', name: 'Cat Finder', sub: 'Cat Key’s own file browser', ic: 'finder', words: 'cat finder files browser folders', more: true },
   { id: 'toggle', name: 'Play or pause', sub: 'The music that’s playing', ic: 'play', words: 'play pause music song resume', more: true, media: true },
@@ -318,7 +318,8 @@ const ACTIONS = [
   { id: 'timer-25', name: 'Focus 25 min', sub: 'A focus timer', ic: 'timer', words: 'timer focus pomodoro 25 minutes', more: true, minutes: 25 },
   { id: 'timer-5', name: 'Timer 5 min', sub: 'A short timer', ic: 'timer', words: 'timer 5 minutes break', more: true, minutes: 5 },
   { id: 'timer-stop', name: 'Stop the timer', sub: 'The focus timer', ic: 'timer', words: 'timer stop cancel end', more: true },
-].filter((a) => !(a.media && isMacNow())).map((a) => ({ ...a, kind: 'act', app: `act:${a.id}` }));
+  // Linux: screen recording comes later.
+].filter((a) => !(a.media && isMacNow()) && !(isLinuxNow() && a.id.startsWith('record'))).map((a) => ({ ...a, kind: 'act', app: `act:${a.id}` }));
 /** While recording, Record and Record area stop it. */
 const actNow = (a) => (S.recording && a.id.startsWith('record') ? { ...a, name: 'Stop recording', sub: 'The recording goes to the basket', ic: 'stop', live: true } : a);
 function runAction(a) {
@@ -480,6 +481,7 @@ function foundIcon(f) {
 }
 const SECTION = { act: 'Actions', app: 'Apps', place: 'Places', sys: isMacNow() ? 'Settings' : 'Settings and Control Panel', file: 'Files and folders', folder: 'Files and folders', web: 'The web' };
 function isMacNow() { return /Macintosh|Mac OS X/i.test(navigator.userAgent); }
+function isLinuxNow() { return /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent); }
 function startFinding(first = '') {
   search.focus();
   if (first) { search.value = first; S.q = first; S.sel = 0; find(); render(); }

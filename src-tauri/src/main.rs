@@ -164,6 +164,19 @@ fn main() {
     // For the Mac checks: what Cat Finder asks about each file in a folder, then quit.
     // (Run inside the app once it's up: see "--finder-check" in app.rs.)
     log(&format!("start {} ({})", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
+    // Linux on Wayland: Cat Key's own windows (the island, the Cat Taskbar, Cat Spot) need to sit
+    // where they belong and stay on top, which Wayland doesn't let an app ask for; through
+    // XWayland they can. And WebKit's newer way of drawing leaves some graphics cards blank.
+    #[cfg(target_os = "linux")]
+    {
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() {
+            std::env::set_var("GDK_BACKEND", "x11");
+            log("linux: a Wayland desktop; Cat Key's windows go through XWayland so they can sit in place");
+        }
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+    }
     // After a relaunch (for example into admin mode), wait for the old copy to exit.
     if let Some(i) = args.iter().position(|a| a == "--wait-pid") {
         if let Some(pid) = args.get(i + 1).and_then(|p| p.parse::<u32>().ok()) {

@@ -1,0 +1,4 @@
+# Cat Key: the person signed in at this computer may read the keyboards and use the virtual keyboard
+# (/dev/uinput), which Cat Key's shortcuts and remapped keys work through. Nobody else gets anything.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"

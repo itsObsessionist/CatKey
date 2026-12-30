@@ -101,7 +101,16 @@ pub fn list() -> Vec<Perm> {
             Perm { id: "mic", name: "Microphone for desktop apps", what: "Your voice in a recording, only when you switch that on.", essential: false, state: if crate::cg::mic_privacy_blocked().is_some() { "off" } else { "on" }, can_revoke: false },
         ]
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    // Linux: the keyboard through the system's input devices (a rule lets the person signed in use
+    // them, the way keyboard tools on Linux do), and a text reader for Copy text.
+    #[cfg(target_os = "linux")]
+    {
+        vec![
+            Perm { id: "keyboard", name: "Keyboard access", what: "The Super key for Cat Spot, your shortcuts and remapped keys, in every app. Allow asks for your password once and adds a small rule that lets you, while you're signed in, use the keyboard through Cat Key.", essential: true, state: if crate::win::keyboard_allowed() { "on" } else { "off" }, can_revoke: false },
+            Perm { id: "reader", name: "Text reader", what: "Copy text reads the words in a part of your screen with Tesseract, the free text reader. Allow installs it with your system's own installer (it asks for your password).", essential: false, state: if crate::cg::reader_present() { "on" } else { "off" }, can_revoke: false },
+        ]
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     Vec::new()
 }
 
@@ -203,7 +212,23 @@ pub fn permission_allow(app: AppHandle, id: String) -> Result<(), String> {
             _ => Err("That one is switched in Cat Key's General settings.".into()),
         }
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(target_os = "linux")]
+    {
+        spawn!(move || {
+            match id.as_str() {
+                "keyboard" => {
+                    crate::hook::ask_permission();
+                }
+                "reader" => {
+                    crate::cg::install_reader();
+                }
+                _ => {}
+            }
+            let _ = app.emit("ck://perms", &list());
+        });
+        Ok(())
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = (app, id);
         Ok(())

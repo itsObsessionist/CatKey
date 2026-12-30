@@ -46,7 +46,8 @@ pub struct AppState {
     pub icons: Mutex<HashMap<String, Option<String>>>,
 }
 
-/// %APPDATA%\CatKey on Windows, ~/Library/Application Support/CatKey on a Mac.
+/// %APPDATA%\CatKey on Windows, ~/Library/Application Support/CatKey on a Mac,
+/// ~/.config/CatKey on Linux (or wherever XDG_CONFIG_HOME points).
 pub fn config_dir() -> PathBuf {
     #[cfg(target_os = "macos")]
     {
@@ -55,7 +56,16 @@ pub fn config_dir() -> PathBuf {
             .unwrap_or_else(std::env::temp_dir)
             .join("CatKey")
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .unwrap_or_else(std::env::temp_dir)
+            .join("CatKey")
+    }
+    #[cfg(windows)]
     {
         std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("CatKey")
     }

@@ -5,7 +5,7 @@ on:
   push:
     tags: ["v*"]
     # A new version number on main publishes a release by itself. Branches named
-    # test/… build and run every check on real Windows and Mac machines, without a release.
+    # test/… build and run every check on real Windows, Mac and Linux machines, without a release.
     branches: [main, "test/**"]
     paths: ["package.json", ".github/workflows/build.yml", ".github/release-notes.md", ".github/release.json"]
 
@@ -14,12 +14,13 @@ permissions:
 
 jobs:
   # Which apps this version is for (.github/release.json). Off main (test branches, tags,
-  # a run by hand) both are always built and checked.
+  # a run by hand) all three are always built and checked.
   plan:
     runs-on: ubuntu-latest
     outputs:
       windows: ${{ steps.p.outputs.windows }}
       mac: ${{ steps.p.outputs.mac }}
+      linux: ${{ steps.p.outputs.linux }}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -28,10 +29,10 @@ jobs:
             node -e '
               const p = require("./.github/release.json").platforms || [];
               const fs = require("fs");
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, `windows=${p.includes("windows")}\nmac=${p.includes("mac")}\n`);
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `windows=${p.includes("windows")}\nmac=${p.includes("mac")}\nlinux=${p.includes("linux")}\n`);
               console.log("This release is for:", p.join(" and "));'
           else
-            printf 'windows=true\nmac=true\n' >> "$GITHUB_OUTPUT"
+            printf 'windows=true\nmac=true\nlinux=true\n' >> "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -112,7 +113,7 @@ jobs:
           "Your apps would list $($apps.Count) apps, like: $(($apps | Select-Object -First 12 | ForEach-Object { $_.name + ' (' + $_.exe + ')' }) -join ', ')"
           # The CatGPT app's terminal: PowerShell in a pseudo-terminal answers an echo.
           $t = Start-Process -FilePath $exe -ArgumentList '--term-check' -PassThru
-          if (-not $t.WaitForExit(45000)) { Stop-Process -Id $t.Id -Force; throw "The terminal check didn't finish" }
+          if (-not $t.WaitForExit(70000)) { Stop-Process -Id $t.Id -Force; throw "The terminal check didn't finish" }
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'terminal check' } | ForEach-Object { "::notice title=Terminal check::$_" }
           if ($t.ExitCode -ne 0) { throw "The terminal check failed (exit code $($t.ExitCode))" }
           Start-Sleep -Seconds 2
@@ -228,20 +229,142 @@ jobs:
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$APP/Contents/MacOS/CatKey" --mcp > mcp-out.txt
           grep -q add_shortcut_pack mcp-out.txt || { cat mcp-out.txt; echo "::error title=Mac check::The MCP connection didn't answer: $(head -c 300 mcp-out.txt | tr '\n' ' ')"; echo "The MCP connection didn't answer"; exit 1; }
           echo "::notice title=Mac MCP::$(head -c 200 mcp-out.txt | tr '\n' ' ')"
+      - name: A new install has every part up
+        run: |
+          APP="target/universal-apple-darwin/release/bundle/macos/Cat Key.app"
+          D="$HOME/Library/Application Support/CatKey"
+          pkill -x CatKey || true
+          for i in $(seq 1 30); do pgrep -x CatKey > /dev/null || break; sleep 1; done
+          pkill -9 -x CatKey || true
+          # Nothing set up: the settings a new install gets.
+          rm -rf "$D"
+          "$APP/Contents/MacOS/CatKey" --fresh-check > fresh.out 2>&1 &
+          for i in $(seq 1 90); do grep -q "fresh: done" "$D/catkey.log" 2>/dev/null && break; sleep 1; done
+          grep -E "fresh:|permissions|crash" "$D/catkey.log" | sed 's/^/::notice title=Mac new install::/' || true
+          text=$(cat "$D/catkey.log" 2>/dev/null)
+          missing=0
+          for m in 'fresh: first run true' 'fresh: typing sounds off true' 'fresh: wallpaper follows the cat true' 'fresh: cat spot has its key true' 'fresh: island shown true' 'fresh: cat spot shown true' 'fresh: done'; do
+            if ! grep -qF "$m" <<< "$text"; then echo "::error title=Mac new install::Missing: $m"; missing=1; fi
+          done
+          pkill -x CatKey || true
+          for i in $(seq 1 30); do pgrep -x CatKey > /dev/null || break; sleep 1; done
+          pkill -9 -x CatKey || true
+          rm -rf "$D"
+          exit $missing
       - uses: actions/upload-artifact@v4
         with:
           name: CatKey-mac
           path: out/*
 
+  linux:
+    needs: [test, plan]
+    if: needs.plan.outputs.linux == 'true'
+    # Built on the oldest Ubuntu still looked after, so the app runs there and on everything newer:
+    # Ubuntu 22.04 and later, Linux Mint 21 and later, Debian 12, and the systems built on them.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What a Linux build needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libasound2-dev libxtst-dev libx11-dev libxcb1-dev libxkbcommon-dev libdbus-1-dev libudev-dev patchelf file
+      - run: npm ci || npm install
+      - name: Minify the app's pages for the release (the repo's source stays as it is)
+        run: node scripts/protect.mjs
+      - name: Build the app, the .deb and the AppImage
+        run: npx tauri build --config src-tauri/tauri.release.json -- --locked
+      - name: Collect files
+        run: |
+          set -e
+          mkdir -p out
+          # Stable names, so links to the newest version never change.
+          cp "$(ls target/release/bundle/deb/*.deb | head -n 1)" out/CatKey-linux-amd64.deb
+          cp "$(ls target/release/bundle/appimage/*.AppImage | head -n 1)" out/CatKey-linux-x86_64.AppImage
+          chmod +x out/CatKey-linux-x86_64.AppImage
+          dpkg-deb --info out/CatKey-linux-amd64.deb
+          dpkg-deb --contents out/CatKey-linux-amd64.deb | grep -E "udev|modules-load|usr/bin" || { echo "::error title=Linux package::The .deb is missing the keyboard rule or the app"; exit 1; }
+          ls -la out
+      - name: A new install on a Linux desktop
+        run: |
+          set -e
+          sudo apt-get install -y xvfb openbox xcompmgr x11-utils xterm imagemagick tesseract-ocr python3-evdev dbus-x11
+          # The .deb itself, as someone would install it: its dependencies must resolve.
+          sudo apt-get install -y ./out/CatKey-linux-amd64.deb
+          BIN=$(dpkg-deb --contents out/CatKey-linux-amd64.deb | awk '{print $6}' | grep -E '^(\./)?usr/bin/' | head -n 1 | sed -E 's#^(\./)?#/#')
+          echo "Installed: $BIN"
+          test -x "$BIN"
+          # A desktop: a screen, a window manager, see-through windows drawn, and a window open.
+          Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+          sleep 2
+          export DISPLAY=:99
+          dbus-launch --exit-with-session openbox &
+          sleep 1
+          xcompmgr -n &
+          xterm -geometry 90x24+120+640 -title "Terminal" &
+          # The keyboard: a pretend one through /dev/uinput, which presses the Super key on its own later.
+          sudo modprobe uinput || true
+          if [ -e /dev/uinput ]; then
+            sudo chmod 0666 /dev/uinput
+            sudo python3 scripts/ci-linux-keyboard.py 40 > keyboard.log 2>&1 &
+            sleep 3
+            sudo chmod a+rw /dev/input/event* || true
+          else
+            echo "::warning title=Linux keyboard::This machine has no /dev/uinput, so the keyboard isn't checked"
+          fi
+          # A new install: nothing set up, its own settings folder.
+          export XDG_CONFIG_HOME="$(mktemp -d)"
+          LOG="$XDG_CONFIG_HOME/CatKey/catkey.log"
+          "$BIN" --fresh-check > app.out 2>&1 &
+          for i in $(seq 1 90); do grep -q "fresh: done" "$LOG" 2>/dev/null && break; sleep 1; done
+          # Time for the pretend keyboard's Super key.
+          sleep 30
+          mkdir -p "$XDG_CONFIG_HOME/CatKey/ci"
+          import -window root "$XDG_CONFIG_HOME/CatKey/ci/linux-desktop.jpg" || true
+          cat "$LOG" || true
+          grep -E "fresh:|ocr:|keyboard:|linux:|switch:|crash" "$LOG" | sed 's/^/::notice title=Linux new install::/' || true
+          text=$(cat "$LOG")
+          must=('fresh: first run true' 'fresh: typing sounds off true' 'fresh: wallpaper follows the cat true' 'fresh: cat spot has its key true' 'fresh: island shown true' 'fresh: cat spot shown true' 'fresh: copy text reads a wide line true' 'fresh: copy text reads the card true' 'fresh: done')
+          if [ -e /dev/uinput ]; then must+=('keyboard: running (evdev)' 'keyboard: reading CI keyboard' 'keyboard: the Super key on its own opens Cat Spot'); fi
+          missing=0
+          for m in "${must[@]}"; do
+            if ! grep -qF "$m" <<< "$text"; then echo "::error title=Linux new install::Missing: $m"; missing=1; fi
+          done
+          if grep -q "crashed" <<< "$text"; then echo "::error title=Linux new install::$(grep crashed <<< "$text" | head -n 1 | cut -c1-300)"; missing=1; fi
+          cat keyboard.log 2>/dev/null || true
+          mkdir -p ci-pictures
+          cp "$XDG_CONFIG_HOME"/CatKey/ci/*.jpg ci-pictures/ 2>/dev/null || true
+          ls -la ci-pictures
+          pkill -f "$BIN" || true
+          # The MCP connection AI apps use: a handshake and the list of tools.
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$BIN" --mcp > mcp-out.txt
+          grep -q add_shortcut_pack mcp-out.txt || { cat mcp-out.txt; echo "::error title=Linux check::The MCP connection didn't answer"; missing=1; }
+          exit $missing
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-pictures-linux
+          path: ci-pictures/*
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatKey-linux
+          path: out/*
+
   release:
-    needs: [plan, windows, macos]
-    # One of the two may be skipped (a Windows-only or Mac-only release), never failed.
+    needs: [plan, windows, macos, linux]
+    # Any of them may be skipped (each system has releases of its own), never failed.
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       WIN: ${{ needs.plan.outputs.windows }}
       MAC: ${{ needs.plan.outputs.mac }}
+      LINUX: ${{ needs.plan.outputs.linux }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -259,10 +382,16 @@ jobs:
           # step), so the download buttons, which point at the latest release, give both apps'
           # newest version, and the Mac app isn't asked to update (its note doesn't move).
           if [ "$WIN" = true ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
+          # " for Windows", " for Mac", " for Linux", " for Windows and Mac"… (nothing when it's all three).
+          FOR=$(node -e 'const n = [["WIN","Windows"],["MAC","Mac"],["LINUX","Linux"]].filter(([k]) => process.env[k] === "true").map(([, v]) => v); process.stdout.write(n.length === 3 ? "" : " for " + n.join(" and "))')
+          echo "for=$FOR" >> "$GITHUB_OUTPUT"
           # Updates fetch their own copies of the Windows files, so the release's download
           # counts tell updates (people using Cat Key) from fresh downloads.
           if [ -f out/CatKey-Setup-x64.exe ]; then cp out/CatKey-Setup-x64.exe out/CatKey-update-x64.exe; fi
           if [ -f out/CatKey-portable-x64.exe ]; then cp out/CatKey-portable-x64.exe out/CatKey-update-portable-x64.exe; fi
+          # The same for Linux: updates fetch their own copies.
+          if [ -f out/CatKey-linux-amd64.deb ]; then cp out/CatKey-linux-amd64.deb out/CatKey-update-linux-amd64.deb; fi
+          if [ -f out/CatKey-linux-x86_64.AppImage ]; then cp out/CatKey-linux-x86_64.AppImage out/CatKey-update-linux-x86_64.AppImage; fi
           ls -la out
       - name: A Windows-only release carries the newest Mac files (downloads stay complete)
         if: env.WIN == 'true' && env.MAC != 'true'
@@ -273,7 +402,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
-          name: Cat Key ${{ steps.ver.outputs.v }}${{ needs.plan.outputs.windows != 'true' && ' for Mac' || '' }}${{ needs.plan.outputs.mac != 'true' && ' for Windows' || '' }}
+          name: Cat Key ${{ steps.ver.outputs.v }}${{ steps.ver.outputs.for }}
           body_path: .github/release-notes.md
           make_latest: ${{ steps.ver.outputs.latest }}
           files: out/*
@@ -295,5 +424,7 @@ jobs:
           FILES=()
           if [ "$WIN" = true ]; then note windows; FILES+=(windows.json windows-daily.json out/CatKey-Setup-x64.exe out/CatKey-portable-x64.exe); fi
           if [ "$MAC" = true ]; then note mac; FILES+=(mac.json mac-daily.json out/CatKey-mac.dmg out/CatKey-mac.zip); fi
+          # Linux: its note, and its newest files under fixed names (the site's Linux downloads).
+          if [ "$LINUX" = true ]; then note linux; FILES+=(linux.json linux-daily.json out/CatKey-linux-amd64.deb out/CatKey-linux-x86_64.AppImage); fi
           gh release upload updates --repo "$GITHUB_REPOSITORY" --clobber "${FILES[@]}"
-          echo "::notice title=Updates::$V for: $([ "$WIN" = true ] && echo Windows) $([ "$MAC" = true ] && echo Mac)"
+          echo "::notice title=Updates::$V for: $([ "$WIN" = true ] && echo Windows) $([ "$MAC" = true ] && echo Mac) $([ "$LINUX" = true ] && echo Linux)"

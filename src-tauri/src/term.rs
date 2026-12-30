@@ -546,8 +546,12 @@ pub fn self_check() -> bool {
         let mut seen = Vec::new();
         let mut answered = 0;
         let mut asked = false;
+        let mut asked_again = false;
         let start = Instant::now();
-        let until = start + Duration::from_secs(14);
+        // A shell starting for the first time on a cold machine can take a while (PowerShell
+        // looks at its modules first): the question goes once its prompt is up, and once more
+        // later in case the first was typed before it listened.
+        let until = start + Duration::from_secs(32);
         while Instant::now() < until {
             if let Ok(b) = rx.recv_timeout(Duration::from_millis(200)) {
                 seen.extend(b);
@@ -562,11 +566,18 @@ pub fn self_check() -> bool {
                     return Ok(format!("{} answered ({} bytes)", shell.name, seen.len()));
                 }
             }
-            if !asked && start.elapsed() > Duration::from_millis(1500) {
+            let text = String::from_utf8_lossy(&seen);
+            let prompt = text.contains("PS ") || text.trim_end().ends_with('$') || text.trim_end().ends_with('>') || text.trim_end().ends_with('%');
+            let ask_now = (!asked && ((prompt && start.elapsed() > Duration::from_millis(1500)) || start.elapsed() > Duration::from_secs(8)))
+                || (asked && !asked_again && start.elapsed() > Duration::from_secs(18));
+            if ask_now {
                 // The answer isn't in what's typed, so only the shell running it can print it.
                 let ask: &[u8] = if cfg!(windows) { b"echo ('cat-' + (40+2) + '-key')\r" } else { b"echo cat-$((40+2))-key\r" };
                 writer.write_all(ask).map_err(|e| e.to_string())?;
                 writer.flush().map_err(|e| e.to_string())?;
+                if asked {
+                    asked_again = true;
+                }
                 asked = true;
             }
         }

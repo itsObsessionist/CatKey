@@ -137,7 +137,7 @@ static READY: AtomicU64 = AtomicU64::new(0);
 static BUILDING: AtomicBool = AtomicBool::new(false);
 static OPENING: AtomicBool = AtomicBool::new(false);
 
-const PLATFORM: &str = if cfg!(target_os = "macos") { "mac" } else { "windows" };
+const PLATFORM: &str = if cfg!(target_os = "macos") { "mac" } else if cfg!(target_os = "linux") { "linux" } else { "windows" };
 
 /// The key that brings it up beside the pointer, and the key it swallowed going down (its
 /// way up, and its repeats, are swallowed too).
@@ -1150,13 +1150,17 @@ pub fn switch_do(app: AppHandle, what: String) {
         // A Mac has no key for it by default: Mission Control's own "Show Desktop".
         #[cfg(target_os = "macos")]
         "desktop" => mac_show_desktop(),
+        #[cfg(target_os = "linux")]
+        "desktop" => crate::win::show_desktop(),
         "finder" => crate::finder::open(&app, None),
-        // The computer's own file manager: File Explorer, or the Mac's Finder.
+        // The computer's own file manager: File Explorer, the Mac's Finder, or Linux's own.
         "files" => {
             #[cfg(windows)]
             let _ = crate::win::launch("explorer.exe", "");
             #[cfg(target_os = "macos")]
             let _ = crate::win::launch("/System/Library/CoreServices/Finder.app", "");
+            #[cfg(target_os = "linux")]
+            let _ = crate::win::open_files();
         }
         _ => {}
     }
@@ -1226,6 +1230,14 @@ pub fn switch_ready(gen: u64) {
 /// Jump to a window (or app).
 #[tauri::command]
 pub async fn switch_to(id: String, reopen: bool) -> bool {
+    // Linux: Cat Spot goes first, so the desktop doesn't hand the keyboard back to the window
+    // that was in front before it after the one asked for has come forward.
+    #[cfg(target_os = "linux")]
+    if !id.starts_with("catkey:") {
+        hide_panel();
+        std::thread::sleep(Duration::from_millis(90));
+        return crate::win::switch_to(&id, reopen);
+    }
     let ok = if id.starts_with("catkey:") { own_switch(&id, false) } else { crate::win::switch_to(&id, reopen) };
     hide_panel();
     ok

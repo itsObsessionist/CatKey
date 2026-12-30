@@ -1,0 +1,22 @@
+{
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "longDescription": "Cat Key manages your keyboard shortcuts across every app: Cat Spot on the Super key, remapped keys, Copy text off the screen, the Cat Island, and an animated cat.",
+    "linux": {
+      "deb": {
+        "depends": ["pkexec | policykit-1"],
+        "recommends": ["tesseract-ocr"],
+        "section": "utils",
+        "files": {
+          "/usr/lib/udev/rules.d/70-cat-key.rules": "linux/70-cat-key.rules",
+          "/usr/lib/modules-load.d/cat-key.conf": "linux/cat-key-modules.conf"
+        },
+        "postInstallScript": "linux/postinst.sh",
+        "postRemoveScript": "linux/postrm.sh"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}

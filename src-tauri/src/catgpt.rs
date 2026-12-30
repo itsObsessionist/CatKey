@@ -952,11 +952,7 @@ fn ocr_area() -> Result<(), String> {
     #[cfg(target_os = "linux")]
     let text = {
         let Some(area) = pick_area()? else { return Ok(()) };
-        let tmp = folder("shots").join(format!(".ocr-{}.jpg", stamp()));
-        crate::cg::screenshot_area(&tmp, 6000, 95, Some(area))?;
-        let t = crate::cg::read_text(&tmp);
-        let _ = std::fs::remove_file(&tmp);
-        t?
+        crate::cg::read_area(area)?
     };
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     let text = String::new();
@@ -2578,7 +2574,7 @@ fn ci_glass() {
 /// The release check only: a picture of the whole screen (the wheel, the Dock…), kept for
 /// the run's artifacts so the look can be checked on a real Windows PC.
 pub fn ci_picture(name: &str) {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         let dir = crate::app::config_dir().join("ci");
         let _ = std::fs::create_dir_all(&dir);
@@ -2587,7 +2583,7 @@ pub fn ci_picture(name: &str) {
             Err(e) => crate::log(&format!("catgpt: picture {name} failed: {e}")),
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = name;
 }
 

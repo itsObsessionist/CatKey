@@ -156,6 +156,55 @@ pub fn read_text(picture: &Path) -> Result<String, String> {
     }
 }
 
+/// Copy text on Linux: the area read straight off the screen, made bigger the way the Windows reader
+/// wants it (three times for a line, twice for a few lines), saved without loss, and read by
+/// Tesseract; in grey with the contrast stretched, then turned inside out, when nothing came back.
+pub fn read_area(area: (i32, i32, i32, i32)) -> Result<String, String> {
+    let pic = from_x11(Some(area)).or_else(|| from_tool().map(|p| crop(p, area))).ok_or(NEEDS_PERMISSION)?;
+    let (w, h) = (pic.w as usize, pic.h as usize);
+    let mut bgra = Vec::with_capacity(w * h * 4);
+    for p in pic.rgb.chunks_exact(3) {
+        bgra.extend_from_slice(&[p[2], p[1], p[0], 255]);
+    }
+    let scale = catkey_core::ocrprep::scale_for(w, h, 8000);
+    let tmp = std::env::temp_dir().join(format!("catkey-read-{}.png", std::process::id()));
+    let mut last = Err("Tesseract couldn't read that.".to_string());
+    for attempt in 0..3u8 {
+        let (px, pw, ph) = catkey_core::ocrprep::prepare(&bgra, w, h, scale, attempt);
+        let mut rgb = Vec::with_capacity(pw * ph * 3);
+        for p in px.chunks_exact(4) {
+            rgb.extend_from_slice(&[p[2], p[1], p[0]]);
+        }
+        write_png(&tmp, pw as u32, ph as u32, &rgb)?;
+        // One line of text reads best as one line.
+        let psm = if (h as f64) < 60.0 { "7" } else { "6" };
+        let o = Command::new("tesseract").arg(&tmp).arg("-").args(["--psm", psm]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        last = match o {
+            Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).trim().to_string()),
+            Ok(_) => Err("Tesseract couldn't read that.".into()),
+            Err(_) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err("To copy text off the screen, allow the text reader in Cat Key → Permissions (it installs Tesseract).".into());
+            }
+        };
+        if matches!(&last, Ok(t) if !t.is_empty()) {
+            crate::log(&format!("ocr: read {w}x{h} at {},{}: {} characters ({scale}x, try {})", area.0, area.1, last.as_ref().map(|t| t.chars().count()).unwrap_or(0), attempt + 1));
+            break;
+        }
+    }
+    let _ = std::fs::remove_file(&tmp);
+    last
+}
+
+fn write_png(out: &Path, w: u32, h: u32, rgb: &[u8]) -> Result<(), String> {
+    let f = std::fs::File::create(out).map_err(|e| e.to_string())?;
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(f), w, h);
+    enc.set_color(png::ColorType::Rgb);
+    enc.set_depth(png::BitDepth::Eight);
+    let mut wr = enc.write_header().map_err(|e| e.to_string())?;
+    wr.write_image_data(rgb).map_err(|e| e.to_string())
+}
+
 // ------------------------------------------------------------------ recording (later on Linux)
 
 /// Why the microphone didn't come on.
@@ -241,4 +290,33 @@ pub fn float_above_all(_app: &tauri::AppHandle, w: &tauri::WebviewWindow, _level
 
 pub fn claude_recent() -> Vec<(String, String)> {
     Vec::new()
+}
+
+/// A program on the PATH (the text reader, a screenshot tool).
+pub fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file())).unwrap_or(false)
+}
+
+/// Copy text's reader (Tesseract) is installed.
+pub fn reader_present() -> bool {
+    on_path("tesseract")
+}
+
+/// Install Tesseract with the system's own installer: the desktop asks for the password first.
+pub fn install_reader() -> bool {
+    let how: &[&str] = if on_path("apt-get") {
+        &["apt-get", "install", "-y", "tesseract-ocr"]
+    } else if on_path("dnf") {
+        &["dnf", "install", "-y", "tesseract"]
+    } else if on_path("pacman") {
+        &["pacman", "-S", "--noconfirm", "--needed", "tesseract", "tesseract-data-eng"]
+    } else if on_path("zypper") {
+        &["zypper", "--non-interactive", "install", "tesseract-ocr", "tesseract-ocr-traineddata-english"]
+    } else {
+        crate::log("ocr: no installer found for the text reader; install Tesseract from your software store");
+        return false;
+    };
+    let ok = std::process::Command::new("pkexec").args(how).status().map(|s| s.success()).unwrap_or(false);
+    crate::log(&format!("ocr: installing the text reader ({}): {}", how[0], if ok { "done" } else { "not done" }));
+    ok && reader_present()
 }

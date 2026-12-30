@@ -182,6 +182,10 @@ fn on_key(code: u16, value: i32) {
         }
         if is_win && value == 0 && ctx.win_held == Some(code) {
             ctx.win_held = None;
+            static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+            if FIRST.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                crate::log("keyboard: the Super key on its own opens Cat Spot");
+            }
             crate::switcher::from_win_key();
             return;
         }

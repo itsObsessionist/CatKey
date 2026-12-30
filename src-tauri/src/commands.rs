@@ -71,7 +71,7 @@ fn status(state: &AppState) -> Status {
         problems,
         engine_running: hook::engine_running(),
         startup: app::startup_status(&settings).to_string(),
-        platform: if cfg!(target_os = "macos") { "mac" } else { "windows" },
+        platform: if cfg!(target_os = "macos") { "mac" } else if cfg!(target_os = "linux") { "linux" } else { "windows" },
         watch_fixes: hook::WATCH_FIXES.load(std::sync::atomic::Ordering::Relaxed),
         #[cfg(target_os = "macos")]
         keyboard_allowed: win::keyboard_allowed(),

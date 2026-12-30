@@ -453,9 +453,13 @@ pub fn switch_to(id: &str, _reopen: bool) -> bool {
     if id.starts_with("catkey:") {
         return crate::switcher::own_switch(id, false);
     }
-    let (Some(x), Ok(w)) = (x::open(), id.parse::<u32>()) else { return false };
+    let (Some(x), Ok(w)) = (x::open(), id.parse::<u32>()) else {
+        crate::log(&format!("switch: no window {id} to go to"));
+        return false;
+    };
     // Source 2: a pager or a taskbar asks, as the person did.
     x.message(w, "_NET_ACTIVE_WINDOW", [2, 0, 0, 0, 0]);
+    crate::log(&format!("switch: asked for window {w} (in front before: {:?})", x.active()));
     true
 }
 
@@ -466,6 +470,19 @@ pub fn switch_close(id: &str) -> bool {
     let (Some(x), Ok(w)) = (x::open(), id.parse::<u32>()) else { return false };
     x.message(w, "_NET_CLOSE_WINDOW", [0, 2, 0, 0, 0]);
     true
+}
+
+/// Show the desktop (or bring the windows back when it's showing), as the desktop's own button does.
+pub fn show_desktop() {
+    use x11rb::protocol::xproto::AtomEnum;
+    let Some(x) = x::open() else { return };
+    let showing = x.cards(x.root, "_NET_SHOWING_DESKTOP", AtomEnum::CARDINAL).first().copied().unwrap_or(0);
+    x.message(x.root, "_NET_SHOWING_DESKTOP", [u32::from(showing == 0), 0, 0, 0, 0]);
+}
+
+/// The computer's own file manager, at your home folder.
+pub fn open_files() -> Result<(), String> {
+    spawn("xdg-open", &[&home().to_string_lossy()])
 }
 
 /// A window's own icon (_NET_WM_ICON), as a PNG data URL.

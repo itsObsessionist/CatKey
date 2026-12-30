@@ -414,15 +414,41 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         progress(app, "installing");
         std::fs::rename(&next, &image).map_err(|e| format!("couldn't put the new version in place: {e}"))?;
         crate::log(&format!("update: the new AppImage is in place ({})", image.display()));
-        Command::new(&image).stdin(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+        Command::new(&image).args(["--wait-pid", &std::process::id().to_string()]).stdin(Stdio::null()).spawn().map_err(|e| e.to_string())?;
         app.exit(0);
         return Ok(());
     }
-    let to = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads/CatKey-linux-amd64.deb");
-    download_update("CatKey-update-linux-amd64.deb", "CatKey-linux-amd64.deb", &to)?;
+    // Installed from the .deb: the new .deb through the system's own installer, which asks for the
+    // password first (as installing anything does), then this version makes way for the new one.
+    let dir = std::env::temp_dir().join("CatKeyUpdate");
+    let _ = std::fs::create_dir_all(&dir);
+    let deb = dir.join("CatKey-linux-amd64.deb");
+    download_update("CatKey-update-linux-amd64.deb", "CatKey-linux-amd64.deb", &deb)?;
     progress(app, "installing");
-    crate::win::open_path(&to.to_string_lossy())?;
-    BUSY.store(false, Ordering::SeqCst);
+    let installed = Command::new("pkexec")
+        .args(["apt-get", "install", "-y", "--allow-downgrades"])
+        .arg(&deb)
+        .stdin(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !installed {
+        // No password given (or no apt): the .deb opens in the system's software installer instead.
+        let keep = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads").join("CatKey-linux-amd64.deb");
+        let _ = std::fs::create_dir_all(keep.parent().unwrap_or(&dir));
+        let _ = std::fs::copy(&deb, &keep);
+        crate::log("update: the new .deb is in Downloads; it opens in your software installer");
+        crate::win::open_path(&keep.to_string_lossy())?;
+        BUSY.store(false, Ordering::SeqCst);
+        return Ok(());
+    }
+    crate::log("update: the new version is installed; starting it");
+    // The program file was replaced: /proc names it "… (deleted)" now.
+    let exe = std::fs::read_link("/proc/self/exe").map(|p| PathBuf::from(p.to_string_lossy().trim_end_matches(" (deleted)").to_string())).unwrap_or_default();
+    if exe.is_file() {
+        let _ = Command::new(&exe).args(["--wait-pid", &std::process::id().to_string()]).stdin(Stdio::null()).spawn();
+    }
+    app.exit(0);
     Ok(())
 }
 

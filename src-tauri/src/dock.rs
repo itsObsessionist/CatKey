@@ -350,7 +350,7 @@ pub fn dock_info(state: tauri::State<AppState>) -> Option<DockInfo> {
         timer: d.timer.clone(),
         purring: crate::purr::is_on(),
         purr_volume,
-        platform: if cfg!(target_os = "macos") { "mac" } else { "windows" },
+        platform: if cfg!(target_os = "macos") { "mac" } else if cfg!(target_os = "linux") { "linux" } else { "windows" },
     })
 }
 
