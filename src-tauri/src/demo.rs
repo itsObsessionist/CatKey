@@ -28,7 +28,7 @@ fn mark(what: &str) {
 /// file) are no part of the film.
 fn tidy() {
     for (h, class, title) in windows() {
-        if class == "#32770" && title == "System Properties" {
+        if class == "#32770" && ["System Properties", "Performance Options", "Change Computer Performance Settings"].contains(&title.as_str()) {
             unsafe {
                 PostMessageW(h, WM_CLOSE, 0, 0);
             }
@@ -239,6 +239,7 @@ fn wave(app: &AppHandle) {
 }
 
 pub fn run(app: AppHandle) {
+    tidy();
     // Everything up first: the island, the Cat Taskbar, the wallpaper.
     for _ in 0..60 {
         if shown(&app, "island") && shown(&app, "appdock") {
@@ -303,10 +304,17 @@ pub fn run(app: AppHandle) {
     wait(800);
     tap(0x20);
     wait(250);
-    type_text("copy text");
-    wait(700);
+    type_text("copy");
+    wait(900);
     tap(0x0D);
-    wait(1300);
+    // The drag once the picker is up (it dims the screen and says "Drag around what to capture").
+    for _ in 0..200 {
+        if shown(&app, "area") {
+            break;
+        }
+        wait(50);
+    }
+    wait(700);
     if let Some(&h) = pads.first() {
         let (x, y, _, _) = rect(h);
         mark("the drag around the words");
@@ -316,6 +324,13 @@ pub fn run(app: AppHandle) {
         glide(x + 800.0, y + 330.0, 1300);
         wait(150);
         mouse_button(false);
+        // Until the words are read and on the clipboard.
+        for _ in 0..160 {
+            if !shown(&app, "area") {
+                break;
+            }
+            wait(50);
+        }
         wait(2200);
     }
     if let Some(&h) = pads.get(1) {
@@ -356,7 +371,7 @@ pub fn run(app: AppHandle) {
     wait(800);
     tap(0x20);
     wait(250);
-    type_text("desktop");
+    type_text("desk");
     wait(600);
     tap(0x0D);
     wait(1800);
