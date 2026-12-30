@@ -993,6 +993,13 @@ function checkupRowsFor() {
   } else {
     rows.push({ level: 'ok', title: 'Keyboard engine is running', desc: 'Every shortcut is handled the moment you press it.' });
   }
+  // Linux: starting at sign-in; admin mode and PowerToys are Windows things.
+  if (LINUX()) {
+    rows.push(s.launchAtStartup
+      ? { level: 'ok', title: 'Starts when you sign in', desc: 'Wakes up quietly when you sign in to your desktop.' }
+      : { level: 'info', title: 'Doesn’t start when you sign in', desc: 'After a restart you’d have to open Cat Key yourself.', actions: [['Turn on', () => commitSettings({ launchAtStartup: true }).then(() => setTimeout(refreshStatusNow, 400))]] });
+    return rows;
+  }
   if (!s.launchAtStartup) {
     rows.push({ level: 'info', title: 'Doesn’t start with Windows', desc: 'After a restart you’d have to open Cat Key yourself.', actions: [['Turn on', () => commitSettings({ launchAtStartup: true }).then(() => setTimeout(refreshStatusNow, 800))]] });
   } else if (st.startup === 'blocked') {
@@ -2867,8 +2874,9 @@ function renderSettings() {
       h('section', { style: { gap: '0' } }, h('h2', { text: 'How it behaves', style: { marginBottom: '4px' } }),
         mac
           ? settingRow('Open at login', 'Wakes up quietly in the menu bar when you log in.', switchEl(s.launchAtStartup, 'Open at login', () => commitSettings({ launchAtStartup: !s.launchAtStartup }).then(() => setTimeout(refreshStatusNow, 900))))
+          : LINUX() ? settingRow('Start when you sign in', 'Wakes up quietly when you sign in to your desktop.', switchEl(s.launchAtStartup, 'Start when you sign in', () => commitSettings({ launchAtStartup: !s.launchAtStartup }).then(() => setTimeout(refreshStatusNow, 900))))
           : settingRow('Start with Windows', 'Wakes up quietly in the tray when you sign in.', switchEl(s.launchAtStartup, 'Start with Windows', () => commitSettings({ launchAtStartup: !s.launchAtStartup }).then(() => setTimeout(refreshStatusNow, 900)))),
-        mac ? null : settingRow('Work in admin apps', adminDesc, switchEl(s.adminMode, 'Work in admin apps', () => setAdmin(!s.adminMode))),
+        mac || LINUX() ? null : settingRow('Work in admin apps', adminDesc, switchEl(s.adminMode, 'Work in admin apps', () => setAdmin(!s.adminMode))),
         settingRow('Pause hotkey', 'One shortcut that pauses every remap. Handy for games.', pauseCtl)),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'Sounds', style: { marginBottom: '4px' } }),
         settingRow('All sounds', 'One switch for every sound Cat Key makes. Each part also has its own, below.',
@@ -2882,7 +2890,7 @@ function renderSettings() {
           ...SOUND_PART_TEXT.map(([id, title, desc]) => settingRow(title, desc,
             switchEl(soundParts()[id], title, () => { const on = !soundParts()[id]; setSoundPart(id, on); if (on && s.sounds) previewSound(id); })))),
         keySoundsEl()),
-      mac ? null : h('section', { style: { gap: '0' } }, h('h2', { text: 'Alt+Tab', style: { marginBottom: '4px' } }),
+      mac || LINUX() ? null : h('section', { style: { gap: '0' } }, h('h2', { text: 'Alt+Tab', style: { marginBottom: '4px' } }),
         settingRow('Cat Key’s own Alt+Tab',
           'Hold Alt and press Tab: your open windows in one small row in the middle of the screen. Tab walks along it (Shift+Tab or ← walks back), let go of Alt to switch, Esc puts it away. Off, Alt+Tab is Windows’ own.',
           switchEl(switcherNow().altTab !== false, 'Cat Key’s own Alt+Tab', () => setSwitcher({ altTab: switcherNow().altTab === false }))),

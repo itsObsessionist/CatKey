@@ -1108,6 +1108,12 @@ pub fn run(args: Vec<String>) {
                 let h = handle.clone();
                 spawn!(move || crate::fresh::check(&h));
             }
+            // For the demo film's footage (P-153): Cat Key used as a person would, while the build records.
+            #[cfg(windows)]
+            if std::env::args().any(|a| a == "--demo-film") {
+                let h = handle.clone();
+                spawn!(move || crate::demo::run(h));
+            }
             let saver = handle.clone();
             spawn!(move || loop {
                 std::thread::sleep(Duration::from_secs(120));

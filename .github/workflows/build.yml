@@ -383,12 +383,12 @@ jobs:
         id: ver
         run: |
           echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-          # GitHub's "latest release" moves whenever Windows is in it: Cat Key before 2.13 reads
-          # that one, and a Windows copy must never be sent a Mac-only release (there was no Mac
-          # app before 2.13). A Windows-only release carries the newest Mac files along (next
-          # step), so the download buttons, which point at the latest release, give both apps'
-          # newest version, and the Mac app isn't asked to update (its note doesn't move).
-          if [ "$WIN" = true ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
+          # Every release is GitHub's "latest": it carries the newest files of the systems it isn't
+          # for (next step), so the download buttons, which point at the latest release, always give
+          # each app's newest version. Each app finds its own updates in its own note (windows.json,
+          # mac.json, linux.json), which only moves when the release is for it. A Windows copy from
+          # before 2.13 reads the latest release itself: it finds the newest Windows files there.
+          echo "latest=true" >> "$GITHUB_OUTPUT"
           # " for Windows", " for Mac", " for Linux", " for Windows and Mac"… (nothing when it's all three).
           FOR=$(node -e 'const n = [["WIN","Windows"],["MAC","Mac"],["LINUX","Linux"]].filter(([k]) => process.env[k] === "true").map(([, v]) => v); process.stdout.write(n.length === 3 ? "" : " for " + n.join(" and "))')
           echo "for=$FOR" >> "$GITHUB_OUTPUT"
@@ -400,10 +400,12 @@ jobs:
           if [ -f out/CatKey-linux-amd64.deb ]; then cp out/CatKey-linux-amd64.deb out/CatKey-update-linux-amd64.deb; fi
           if [ -f out/CatKey-linux-x86_64.AppImage ]; then cp out/CatKey-linux-x86_64.AppImage out/CatKey-update-linux-x86_64.AppImage; fi
           ls -la out
-      - name: A Windows-only release carries the newest Mac files (downloads stay complete)
-        if: env.WIN == 'true' && env.MAC != 'true'
+      - name: The newest files of the systems this release isn't for come along (downloads stay complete)
         run: |
-          gh release download updates --repo "$GITHUB_REPOSITORY" --pattern 'CatKey-mac.dmg' --pattern 'CatKey-mac.zip' --dir out --clobber
+          carry() { gh release download updates --repo "$GITHUB_REPOSITORY" --dir out --clobber "$@" || echo "Nothing to carry for: $*"; }
+          if [ "$WIN" != true ]; then carry --pattern 'CatKey-Setup-x64.exe' --pattern 'CatKey-portable-x64.exe'; fi
+          if [ "$MAC" != true ]; then carry --pattern 'CatKey-mac.dmg' --pattern 'CatKey-mac.zip'; fi
+          if [ "$LINUX" != true ]; then carry --pattern 'CatKey-linux-amd64.deb' --pattern 'CatKey-linux-x86_64.AppImage'; fi
           ls -la out
       - name: Publish the release
         uses: softprops/action-gh-release@v2

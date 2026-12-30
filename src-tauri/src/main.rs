@@ -52,6 +52,8 @@ mod perms;
 mod nap;
 mod switcher;
 mod spotkeys;
+#[cfg(windows)]
+mod demo;
 mod fresh;
 mod glass;
 mod ocr;

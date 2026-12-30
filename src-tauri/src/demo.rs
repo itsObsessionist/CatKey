@@ -1,0 +1,298 @@
+//! The demo film's footage ("--demo-film", Windows, P-153): Cat Key used the way a person uses it,
+//! on a real desktop the build records. Keys and the pointer go in as a person's would (the
+//! keyboard hook sees them as real), at a person's pace. Each step is logged with its second from
+//! the start ("demo: 12.4 s cat spot with the Windows key"), so the shot list can point at it.
+//!
+//! The build opens two Notepads first (one with words to copy, one empty) and records the screen.
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowRect, IsWindowVisible, SetCursorPos, SetForegroundWindow, SetWindowPos, SWP_NOZORDER};
+
+static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+fn mark(what: &str) {
+    let t = T0.get_or_init(Instant::now).elapsed().as_secs_f64();
+    crate::log(&format!("demo: {t:.1} s {what}"));
+}
+
+fn wait(ms: u64) {
+    std::thread::sleep(Duration::from_millis(ms));
+}
+
+fn key(vk: u16, up: bool) {
+    let k = INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } },
+    };
+    unsafe {
+        SendInput(1, &k, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+fn tap(vk: u16) {
+    key(vk, false);
+    wait(60);
+    key(vk, true);
+}
+
+fn chord(mods: &[u16], vk: u16) {
+    for &m in mods {
+        key(m, false);
+        wait(30);
+    }
+    tap(vk);
+    for &m in mods.iter().rev() {
+        key(m, true);
+        wait(20);
+    }
+}
+
+/// Typed a letter at a time, at a quick person's pace.
+fn type_text(text: &str) {
+    for (i, c) in text.chars().enumerate() {
+        let vk = match c {
+            'a'..='z' => c.to_ascii_uppercase() as u16,
+            'A'..='Z' | '0'..='9' => c as u16,
+            ' ' => 0x20,
+            _ => continue,
+        };
+        if c.is_ascii_uppercase() {
+            chord(&[0xA0], vk);
+        } else {
+            tap(vk);
+        }
+        wait(if i % 4 == 3 { 140 } else { 85 });
+    }
+}
+
+fn mouse_button(down: bool) {
+    let m = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: if down { MOUSEEVENTF_LEFTDOWN } else { MOUSEEVENTF_LEFTUP }, time: 0, dwExtraInfo: 0 } },
+    };
+    unsafe {
+        SendInput(1, &m, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+static AT: std::sync::Mutex<(f64, f64)> = std::sync::Mutex::new((960.0, 540.0));
+
+/// The pointer glides there (eased, about 60 moves a second).
+fn glide(x: f64, y: f64, ms: u64) {
+    let (fx, fy) = *AT.lock().unwrap();
+    let steps = (ms / 16).max(1);
+    for i in 1..=steps {
+        let t = i as f64 / steps as f64;
+        let e = if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 };
+        unsafe {
+            SetCursorPos((fx + (x - fx) * e).round() as i32, (fy + (y - fy) * e).round() as i32);
+        }
+        wait(16);
+    }
+    *AT.lock().unwrap() = (x, y);
+}
+
+fn click() {
+    mouse_button(true);
+    wait(70);
+    mouse_button(false);
+}
+
+/// A window of Cat Key's own, in screen pixels: x, y, width, height.
+fn rect_of(app: &AppHandle, label: &str) -> Option<(f64, f64, f64, f64)> {
+    let w = app.get_webview_window(label)?;
+    let p = w.outer_position().ok()?;
+    let s = w.outer_size().ok()?;
+    Some((p.x as f64, p.y as f64, s.width as f64, s.height as f64))
+}
+
+fn shown(app: &AppHandle, label: &str) -> bool {
+    app.get_webview_window(label).and_then(|w| w.is_visible().ok()).unwrap_or(false)
+}
+
+/// The Notepads the build opened, in the order they came.
+fn notepads() -> Vec<HWND> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> i32 {
+        let out = &mut *(l as *mut Vec<HWND>);
+        let mut buf = [0u16; 64];
+        let n = GetClassNameW(h, buf.as_mut_ptr(), 64) as usize;
+        if IsWindowVisible(h) != 0 && String::from_utf16_lossy(&buf[..n]) == "Notepad" {
+            out.push(h);
+        }
+        1
+    }
+    let mut out: Vec<HWND> = Vec::new();
+    unsafe {
+        EnumWindows(Some(each), &mut out as *mut Vec<HWND> as LPARAM);
+    }
+    out
+}
+
+fn rect(h: HWND) -> (f64, f64, f64, f64) {
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    unsafe {
+        GetWindowRect(h, &mut r);
+    }
+    (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64)
+}
+
+fn set_look(app: &AppHandle, surface: &str) {
+    let s = surface.to_string();
+    crate::app::update_config(app, move |c| {
+        c.settings.look.surface = s;
+        true
+    });
+}
+
+fn set_wall(app: &AppHandle, source: &str) {
+    let s = source.to_string();
+    crate::app::update_config(app, move |c| {
+        c.settings.wallpaper.on = true;
+        c.settings.wallpaper.source = s;
+        true
+    });
+}
+
+/// The taskbar's icons, left to right, then back: they rise in a wave under the pointer.
+fn wave(app: &AppHandle) {
+    let Some((x, y, w, h)) = rect_of(app, "appdock") else { return };
+    let mid = y + h * 0.55;
+    glide(x + w * 0.12, mid, 700);
+    glide(x + w * 0.62, mid, 1800);
+    wait(250);
+    glide(x + w * 0.2, mid, 1400);
+    wait(300);
+    glide(x + w * 0.5, y - 220.0, 600);
+}
+
+pub fn run(app: AppHandle) {
+    crate::hook::set_test_keys(true);
+    // Everything up first: the island, the Cat Taskbar, the wallpaper.
+    for _ in 0..60 {
+        if shown(&app, "island") && shown(&app, "appdock") {
+            break;
+        }
+        wait(500);
+    }
+    wait(3500);
+    // The two Notepads side by side, the one with words on the left.
+    let pads = notepads();
+    for (i, &h) in pads.iter().take(2).enumerate() {
+        unsafe {
+            SetWindowPos(h, std::ptr::null_mut(), if i == 0 { 140 } else { 1010 }, 170, 820, 520, SWP_NOZORDER);
+        }
+    }
+    if let Some(&h) = pads.first() {
+        unsafe {
+            SetForegroundWindow(h);
+        }
+    }
+    unsafe {
+        SetCursorPos(960, 520);
+    }
+    wait(1500);
+    mark("start: the desktop, the Cat Island on top, the Cat Taskbar below");
+
+    // 1. The Cat Taskbar: the icons rise in a wave.
+    mark("the pointer slides along the Cat Taskbar: the wave");
+    wave(&app);
+    wait(600);
+
+    // 2. The island opens under the pointer.
+    if let Some((x, y, w, _)) = rect_of(&app, "island") {
+        mark("the pointer rests on the Cat Island: it opens");
+        glide(x + w / 2.0, y + 14.0, 900);
+        wait(2600);
+        glide(960.0, 520.0, 700);
+        wait(700);
+    }
+
+    // 3. Cat Spot with the Windows key: everything at a glance.
+    mark("the Windows key on its own: Cat Spot");
+    tap(0x5B);
+    wait(2600);
+    let items = crate::win::switch_windows();
+    crate::log(&format!("demo: open windows {}", items.iter().map(|i| i.app.clone()).collect::<Vec<_>>().join(", ")));
+    tap(0x1B);
+    wait(900);
+
+    // 4. Copy text: Cat Spot, its tool by search, a drag around the words, and paste.
+    mark("Copy text: Cat Spot, then its tool by search");
+    tap(0x5B);
+    wait(1100);
+    tap(0x20);
+    wait(250);
+    type_text("copy text");
+    wait(700);
+    tap(0x0D);
+    wait(1300);
+    if let Some(&h) = pads.first() {
+        let (x, y, _, _) = rect(h);
+        mark("the drag around the words");
+        glide(x + 14.0, y + 62.0, 800);
+        mouse_button(true);
+        wait(120);
+        glide(x + 800.0, y + 330.0, 1300);
+        wait(150);
+        mouse_button(false);
+        wait(2200);
+    }
+    if let Some(&h) = pads.get(1) {
+        let (x, y, w, hgt) = rect(h);
+        mark("into the other Notepad, and paste");
+        glide(x + w / 2.0, y + hgt / 2.0, 900);
+        click();
+        wait(400);
+        chord(&[0xA2], 0x56);
+        wait(2400);
+    }
+
+    // 5. The browser with one key: the Windows key, then its number.
+    mark("the Windows key, then a number: the pinned browser opens");
+    glide(960.0, 540.0, 500);
+    tap(0x5B);
+    wait(1300);
+    // The pinned apps come first (1 Edge, 2 File Explorer, 3 Chrome on the build's machine).
+    tap(0x33);
+    wait(4200);
+
+    // 6. Cat Spot in each look: black, graphite, tinted, light.
+    mark("Cat Spot in each of Cat Key's looks");
+    glide(960.0, 540.0, 600);
+    tap(0x5B);
+    wait(1500);
+    for s in ["graphite", "tinted", "light", "black"] {
+        set_look(&app, s);
+        mark(&format!("look: {s}"));
+        wait(1700);
+    }
+    tap(0x1B);
+    wait(900);
+
+    // 7. The desktop and its living wallpapers.
+    mark("the desktop: Cat Spot's Desktop tool");
+    tap(0x5B);
+    wait(1000);
+    tap(0x20);
+    wait(250);
+    type_text("desktop");
+    wait(600);
+    tap(0x0D);
+    wait(1800);
+    for src in ["art:moon", "art:crew", "art:squad", "art:cat"] {
+        set_wall(&app, src);
+        mark(&format!("wallpaper: {src}"));
+        wait(3200);
+    }
+
+    // 8. The wave once more, and done.
+    mark("the wave once more");
+    wave(&app);
+    wait(1500);
+    crate::hook::set_test_keys(false);
+    mark("done");
+}

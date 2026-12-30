@@ -1,0 +1,108 @@
+name: Demo footage
+
+# The demo film's footage (P-153): Cat Key used as a person uses it, on a real Windows desktop in
+# full HD, recorded. Run by hand (Actions → Demo footage → Run workflow) or by pushing a branch
+# named demo/…; the recording and the log of its timecodes come back as the run's files.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["demo/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - name: Minify the app's pages, as a release has them
+        run: node scripts/protect.mjs
+      - name: Build the app
+        run: npx tauri build --config src-tauri/tauri.release.json --no-bundle -- --locked
+      - name: A full-HD screen in dark mode
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; "Set-DisplayResolution: done" } catch { "Set-DisplayResolution: $($_.Exception.Message)" }
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class Disp {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion; public short dmDriverVersion; public short dmSize; public short dmDriverExtra; public int dmFields;
+              public int dmPositionX; public int dmPositionY; public int dmDisplayOrientation; public int dmDisplayFixedOutput;
+              public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels; public int dmBitsPerPel; public int dmPelsWidth; public int dmPelsHeight; public int dmDisplayFlags; public int dmDisplayFrequency;
+              public int dmICMMethod; public int dmICMIntent; public int dmMediaType; public int dmDitherType; public int dmReserved1; public int dmReserved2; public int dmPanningWidth; public int dmPanningHeight;
+            }
+            [DllImport("user32.dll")] public static extern int EnumDisplaySettings(string d, int m, ref DEVMODE dm);
+            [DllImport("user32.dll")] public static extern int ChangeDisplaySettings(ref DEVMODE dm, int f);
+            public static int Set(int w, int h) {
+              DEVMODE dm = new DEVMODE(); dm.dmSize = (short)Marshal.SizeOf(dm);
+              EnumDisplaySettings(null, -1, ref dm);
+              dm.dmPelsWidth = w; dm.dmPelsHeight = h; dm.dmFields = 0x80000 | 0x100000;
+              return ChangeDisplaySettings(ref dm, 1);
+            }
+          }
+          '@
+          "ChangeDisplaySettings: $([Disp]::Set(1920, 1080))"
+          Add-Type -AssemblyName System.Windows.Forms
+          "The screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty -Path $k -Name AppsUseLightTheme -Value 0 -Type DWord
+          Set-ItemProperty -Path $k -Name SystemUsesLightTheme -Value 0 -Type DWord
+      - name: Something to record with
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          ffmpeg -hide_banner -version | Select-Object -First 1
+      - name: Record Cat Key in use
+        shell: pwsh
+        run: |
+          # Two Notepads in a big font: one with words to copy, one to paste into.
+          New-Item -Path 'HKCU:\Software\Microsoft\Notepad' -Force | Out-Null
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Notepad' -Name iPointSize -Value 220 -Type DWord
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Notepad' -Name lfFaceName -Value 'Segoe UI' -Type String
+          $words = "Less mouse. More meow.`r`nCat Key opens any app with one key,`r`nand copies the words off your screen.`r`nCopy text 2513 works on Windows."
+          Set-Content -Path "$env:TEMP\words.txt" -Value $words -Encoding UTF8
+          Set-Content -Path "$env:TEMP\paste here.txt" -Value '' -Encoding UTF8
+          Start-Process notepad.exe -ArgumentList "`"$env:TEMP\words.txt`""
+          Start-Sleep -Seconds 2
+          Start-Process notepad.exe -ArgumentList "`"$env:TEMP\paste here.txt`""
+          Start-Sleep -Seconds 2
+          # A new install, without the main window (it would cover the desktop).
+          Remove-Item "$env:APPDATA\CatKey" -Recurse -Force -ErrorAction SilentlyContinue
+          $exe = (Resolve-Path target/release/CatKey.exe).Path
+          New-Item -ItemType Directory -Force -Path footage | Out-Null
+          $rec = Start-Process -FilePath ffmpeg -ArgumentList '-hide_banner','-loglevel','error','-f','gdigrab','-framerate','30','-draw_mouse','1','-i','desktop','-t','125','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','footage/cat-key-demo-windows.mp4' -PassThru -NoNewWindow
+          # The recording's first second, in the app log's clock, to line the timecodes up with it.
+          "recording started $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff'))" | Set-Content footage/recording-start.txt
+          Start-Sleep -Seconds 1
+          $app = Start-Process -FilePath $exe -ArgumentList '--hidden', '--demo-film' -PassThru
+          $log = "$env:APPDATA\CatKey\catkey.log"
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep -Seconds 1
+            if ((Get-Content $log -Raw -ErrorAction SilentlyContinue) -match 'demo: [0-9.]+ s done') { break }
+          }
+          Start-Sleep -Seconds 3
+          $rec.WaitForExit(140000) | Out-Null
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'demo:|ocr:|switch:|island|wallpaper' } | ForEach-Object { "::notice title=Demo::$_" }
+          Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'demo:' } | Set-Content footage/timecodes.txt
+          Copy-Item $log footage/catkey.log -ErrorAction SilentlyContinue
+          Get-ChildItem footage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-footage
+          path: footage/*
