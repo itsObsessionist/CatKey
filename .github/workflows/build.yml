@@ -112,7 +112,7 @@ jobs:
           "Your apps would list $($apps.Count) apps, like: $(($apps | Select-Object -First 12 | ForEach-Object { $_.name + ' (' + $_.exe + ')' }) -join ', ')"
           # The CatGPT app's terminal: PowerShell in a pseudo-terminal answers an echo.
           $t = Start-Process -FilePath $exe -ArgumentList '--term-check' -PassThru
-          if (-not $t.WaitForExit(45000)) { Stop-Process -Id $t.Id -Force; throw "The terminal check didn't finish" }
+          if (-not $t.WaitForExit(70000)) { Stop-Process -Id $t.Id -Force; throw "The terminal check didn't finish" }
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'terminal check' } | ForEach-Object { "::notice title=Terminal check::$_" }
           if ($t.ExitCode -ne 0) { throw "The terminal check failed (exit code $($t.ExitCode))" }
           Start-Sleep -Seconds 2

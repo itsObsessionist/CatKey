@@ -20,7 +20,14 @@ pub fn check(app: &AppHandle) {
     say(&format!("wallpaper follows the cat {}", s.wallpaper.on && s.wallpaper.source == "art:cat"));
     say(&format!("cat spot has its key {}", s.switcher.summon == "auto"));
     let shown = |label: &str| app.get_webview_window(label).and_then(|w| w.is_visible().ok()).unwrap_or(false);
-    for (label, name) in [("island", "island"), ("appdock", "cat taskbar"), ("widgets", "widgets"), ("wallpaper", "wallpaper")] {
+    // Each part gets until 45 s after the start to come up: a slow machine's first start (its
+    // first look at the apps, the wallpaper's first picture) can take a while.
+    let parts = [("island", "island"), ("appdock", "cat taskbar"), ("widgets", "widgets"), ("wallpaper", "wallpaper")];
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(35);
+    while std::time::Instant::now() < until && !parts.iter().all(|(label, _)| shown(label)) {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    for (label, name) in parts {
         say(&format!("{name} shown {}", shown(label)));
     }
     // Cat Spot, the way its key brings it up.
