@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEINPUT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, IsWindowVisible, PostMessageW, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOZORDER, SW_HIDE,
+    EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOZORDER, SW_HIDE,
     WM_CLOSE,
 };
 
@@ -209,20 +209,6 @@ fn rect(h: HWND) -> (f64, f64, f64, f64) {
     (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64)
 }
 
-/// One of Cat Key's looks, worn at once by every window (as the settings window shares it).
-fn set_look(app: &AppHandle, surface: &str) {
-    let s = surface.to_string();
-    crate::app::update_config(app, move |c| {
-        c.settings.look.surface = s;
-        true
-    });
-    if let Some(w) = app.get_webview_window("switch") {
-        let _ = w.eval(&format!(
-            "(() => {{ try {{ const u = JSON.parse(localStorage.getItem('catkey.ui.now') || '{{}}'); u.surface = '{surface}'; localStorage.setItem('catkey.ui.now', JSON.stringify(u)); window.__TAURI__.event.emit('ck://look', null); }} catch (e) {{}} }})()"
-        ));
-    }
-}
-
 fn set_wall(app: &AppHandle, source: &str) {
     let s = source.to_string();
     crate::app::update_config(app, move |c| {
@@ -233,15 +219,37 @@ fn set_wall(app: &AppHandle, source: &str) {
 }
 
 /// The taskbar's icons, left to right, then back: they rise in a wave under the pointer.
+/// The Cat Taskbar's window is much deeper than the bar (room above for the icons to rise and
+/// for its menus); the bar itself is its bottom 46 px with 5 px of air under it, so the pointer
+/// slides along the bar's middle, 28 px up from the window's bottom.
 fn wave(app: &AppHandle) {
     let Some((x, y, w, h)) = rect_of(app, "appdock") else { return };
-    let mid = y + h * 0.55;
+    let sf = app.get_webview_window("appdock").and_then(|w| w.scale_factor().ok()).unwrap_or(1.0);
+    let mid = y + h - 28.0 * sf;
+    glide(x + w * 0.5, mid - 160.0 * sf, 500);
     glide(x + w * 0.12, mid, 700);
-    glide(x + w * 0.62, mid, 1800);
-    wait(250);
-    glide(x + w * 0.2, mid, 1400);
+    glide(x + w * 0.88, mid, 3000);
     wait(300);
-    glide(x + w * 0.5, y - 220.0, 600);
+    glide(x + w * 0.3, mid, 2000);
+    wait(400);
+    glide(x + w * 0.5, mid - 260.0 * sf, 700);
+}
+
+/// The browser's windows (Chrome and Edge draw their own frames with this class), never one of
+/// Cat Key's own.
+fn browsers() -> Vec<HWND> {
+    let me = std::process::id();
+    windows()
+        .into_iter()
+        .filter(|(h, class, title)| {
+            let mut pid = 0u32;
+            unsafe {
+                GetWindowThreadProcessId(*h, &mut pid);
+            }
+            class == "Chrome_WidgetWin_1" && !title.is_empty() && pid != me
+        })
+        .map(|(h, _, _)| h)
+        .collect()
 }
 
 pub fn run(app: AppHandle) {
@@ -362,31 +370,33 @@ pub fn run(app: AppHandle) {
     spot_up(&app);
     wait(1000);
     // The pinned apps come first (1 Edge, 2 File Explorer, 3 Chrome on the build's machine).
+    let before = browsers().len();
     tap(0x33);
-    wait(4200);
-
-    // 6. Cat Spot in each look: black, graphite, tinted, light.
-    mark("Cat Spot in each of Cat Key's looks");
-    glide(960.0, 540.0, 600);
-    spot_up(&app);
-    wait(1200);
-    for s in ["graphite", "tinted", "light", "black"] {
-        set_look(&app, s);
-        mark(&format!("look: {s}"));
-        wait(1700);
+    // Chrome's first start on the build's machine is slow: wait for its window, hold, then close
+    // it so it doesn't cover the rest.
+    for _ in 0..300 {
+        if browsers().len() > before {
+            break;
+        }
+        wait(100);
     }
-    spot_away(&app);
-    wait(700);
+    mark("the browser is open");
+    wait(3200);
+    for h in browsers() {
+        unsafe {
+            PostMessageW(h, WM_CLOSE, 0, 0);
+        }
+    }
+    wait(1200);
 
-    // 7. The desktop and its living wallpapers.
+    // 6. The desktop and its living wallpapers.
+    // (As Cat Spot's own Desktop button does it: a search for "desk" can land on a Settings page.)
     mark("the desktop: Cat Spot's Desktop tool");
     spot_up(&app);
-    wait(800);
-    tap(0x20);
+    wait(1200);
+    spot_away(&app);
     wait(250);
-    type_text("desk");
-    wait(600);
-    tap(0x0D);
+    crate::switcher::switch_do(app.clone(), "desktop".into());
     wait(1800);
     for src in ["art:moon", "art:crew", "art:squad", "art:cat"] {
         set_wall(&app, src);
@@ -394,7 +404,7 @@ pub fn run(app: AppHandle) {
         wait(3200);
     }
 
-    // 8. The wave once more, and done.
+    // 7. The wave once more, and done.
     mark("the wave once more");
     wave(&app);
     wait(1500);
