@@ -1833,3 +1833,7 @@ html.glassy, html.glassy body { background: transparent !important; }
 .spot-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .spot-what b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spot-what small { font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The welcome of a new install, on the Permissions page (P-150). */
+.welcome-card { border: 1px solid var(--ac, #ff8cc6); }
+.welcome-card .welcome-try { align-items: center; gap: 12px; margin: 6px 0 4px; }

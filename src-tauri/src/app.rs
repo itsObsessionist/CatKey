@@ -140,6 +140,42 @@ fn bump_stats(app: &AppHandle, rule_id: Option<&str>) {
     s.dirty = true;
 }
 
+/// One change of the settings at a time, so that two changes made at once (a key set in Cat Spot while
+/// a pin is added, or the fixes at start) never write over each other.
+pub static CONFIG_WRITE: Mutex<()> = Mutex::new(());
+
+/// Change the settings as they are right now with `f` (which says whether it changed anything), apply
+/// and save them, and tell every window. Returns the saved settings when something changed.
+pub fn update_config(app: &AppHandle, f: impl FnOnce(&mut Config) -> bool) -> Option<Config> {
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = app.state::<AppState>().config.lock().ok()?.clone();
+    if !f(&mut cfg) {
+        return None;
+    }
+    match apply_config(app, cfg) {
+        Ok(cfg) => {
+            let _ = app.emit("ck://settings", &cfg.settings);
+            Some(cfg)
+        }
+        Err(e) => {
+            crate::log(&format!("settings: couldn't save a change ({e})"));
+            None
+        }
+    }
+}
+
+/// The whole settings from the main window. Your own Cat Spot keys are not the main window's to
+/// replace (it may hold a copy from before a key was set in Cat Spot): they stay as they are now, and
+/// change only through Cat Spot's spot_set_key.
+pub fn replace_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = cfg;
+    if let Ok(now) = app.state::<AppState>().config.lock() {
+        cfg.settings.cat_spot.keys = now.settings.cat_spot.keys.clone();
+    }
+    apply_config(app, cfg)
+}
+
 /// Apply a config from the UI: normalize, hand to the keyboard thread, save.
 pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     let state = app.state::<AppState>();
@@ -846,6 +882,8 @@ pub fn run(args: Vec<String>) {
             crate::catgpt::catgpt_rec_state,
             crate::switcher::spot_settings,
             crate::switcher::spot_save_keys,
+            crate::spotkeys::spot_set_key,
+            crate::switcher::spot_show,
             crate::catgpt::catgpt_rec_system,
             crate::catgpt::catgpt_dim_now,
             crate::catgpt::catgpt_rec_mic,
@@ -950,6 +988,15 @@ pub fn run(args: Vec<String>) {
             crate::dock::start(&handle, handle.state::<AppState>().dir.clone(), &dock_settings);
             crate::paws::start(&handle, &coach_settings.paws);
             crate::switcher::start(&handle, &coach_settings.switcher);
+            // Your own Cat Spot keys and pins that point into an app's version folder follow the app.
+            #[cfg(windows)]
+            {
+                let h = handle.clone();
+                spawn!(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    crate::spotkeys::settle(&h);
+                });
+            }
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
             crate::perms::watch(handle.clone());
@@ -1045,6 +1092,11 @@ pub fn run(args: Vec<String>) {
                     #[cfg(target_os = "macos")]
                     crate::win::reset_permissions(&["ScreenCapture"]);
                 });
+            }
+            // For the release check of a new install: every part up on the settings a new install gets.
+            if std::env::args().any(|a| a == "--fresh-check") {
+                let h = handle.clone();
+                spawn!(move || crate::fresh::check(&h));
             }
             let saver = handle.clone();
             spawn!(move || loop {

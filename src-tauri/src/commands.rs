@@ -123,7 +123,7 @@ pub fn get_stats(state: State<'_, AppState>) -> Stats {
 
 #[tauri::command]
 pub async fn save_config(app: AppHandle, config: Config) -> Result<Config, String> {
-    app::apply_config(&app, config)
+    app::replace_config(&app, config)
 }
 
 #[tauri::command]

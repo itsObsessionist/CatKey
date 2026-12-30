@@ -185,7 +185,8 @@ pub fn screen_bgra(px: i32, py: i32, pw: i32, ph: i32) -> Option<Vec<u8>> {
             return None;
         }
         let old = SelectObject(mem, dib);
-        BitBlt(mem, 0, 0, pw, ph, screen, px, py, SRCCOPY);
+        // With the windows drawn in layers (CAPTUREBLT): what's on the screen, as you see it.
+        BitBlt(mem, 0, 0, pw, ph, screen, px, py, SRCCOPY | windows_sys::Win32::Graphics::Gdi::CAPTUREBLT);
         let out = std::slice::from_raw_parts(bits as *const u8, (pw * ph * 4) as usize).to_vec();
         SelectObject(mem, old);
         DeleteObject(dib);

@@ -39,6 +39,12 @@ pub struct SwitchItem {
     /// A pinned app that isn't open (the row opens it).
     #[serde(default)]
     pub closed: bool,
+    /// Your own key for it in Cat Spot ("" for none), found by its app whatever its version
+    /// (spotkeys.rs), and the name that key is kept under in the settings.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub own: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub own_id: String,
 }
 
 /// A screen, in the units the system's pointer uses (Windows: pixels; Mac: points).
@@ -178,8 +184,13 @@ pub fn from_win_key() {
     summon();
 }
 
+/// Cat Spot in the middle, as its key opens it (the welcome's "Try Cat Spot").
+#[tauri::command]
+pub fn spot_show() {
+    show_near();
+}
+
 /// Up beside the pointer if it isn't out already (never puts it away).
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn show_near() {
     let Some(app) = app_handle() else { return };
     spawn!(move || {
@@ -498,7 +509,7 @@ fn open_inner(app: &AppHandle, how: How) {
         (_, Some(first)) => first.to_string(),
     };
     let work = work_area(app, &scr, px, py);
-    let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
+    let items = crate::spotkeys::annotate(app, crate::appdock::with_pins(with_own(crate::win::switch_windows())));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let (rect, at) = if how == How::Near {
@@ -557,6 +568,14 @@ fn open_inner(app: &AppHandle, how: How) {
     }
 }
 
+/// The list again in a moment (a key set or taken off shows on its app).
+pub fn refresh_soon() {
+    spawn!(|| {
+        std::thread::sleep(Duration::from_millis(120));
+        refresh();
+    });
+}
+
 /// The list again (after closing a window), keeping the panel where it is.
 fn refresh() {
     let Some(app) = app_handle() else { return };
@@ -566,7 +585,7 @@ fn refresh() {
     }
     let Some(scr) = crate::win::screen_at(panel.x + 1.0, panel.y + 1.0) else { return };
     let work = work_area(&app, &scr, px, py);
-    let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
+    let items = crate::spotkeys::annotate(&app, crate::appdock::with_pins(with_own(crate::win::switch_windows())));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let rect = if how == How::Near { center_rect(work, k) } else { geo::panel_rect(&at, work, px, py, W * k, h, GAP * k) };
@@ -630,17 +649,12 @@ pub fn spot_settings(app: AppHandle) -> SpotNow {
     }
 }
 
-/// Your own keys, as Cat Spot has them now (into the settings file).
+/// Keys that Cat Spot's own window kept before 2.25.11: they join the settings where they fill a
+/// gap. (Up to 2.25.12 this took the page's whole copy of your keys and saved it over the settings, so
+/// a copy from before a change elsewhere could undo it. Keys are set one at a time now: spot_set_key.)
 #[tauri::command]
 pub fn spot_save_keys(app: AppHandle, keys: std::collections::BTreeMap<String, catkey_core::config::SpotKey>) -> Result<(), String> {
-    let state = app.state::<crate::app::AppState>();
-    let mut cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
-    if cfg.settings.cat_spot.keys == keys {
-        return Ok(());
-    }
-    cfg.settings.cat_spot.keys = keys;
-    let cfg = crate::app::apply_config(&app, cfg)?;
-    let _ = app.emit("ck://settings", &cfg.settings);
+    crate::spotkeys::import(&app, keys);
     Ok(())
 }
 
@@ -1290,6 +1304,8 @@ pub fn own_windows() -> Vec<SwitchItem> {
             can_close: true,
             pinned: false,
             closed: false,
+            own: String::new(),
+            own_id: String::new(),
         });
     }
     out

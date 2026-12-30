@@ -1,6 +1,17 @@
-## Cat Key 2.25.12: the Cat Spot page opens
+## Cat Key 2.25.13 for Windows: your keys stay, and Copy text reads
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+This update is for Windows; the Mac app stays on 2.25.12 and isn't asked to update.
+
+**Fixed (Windows)**
+- **Cat Spot keeps the keys you set.** A key was kept by the exact place of the app's program, and apps from the Microsoft Store (Claude, WhatsApp, Dia…) and apps that update themselves into a new folder (Discord, Wispr Flow, Slack…) move there with every update. After the app's next update its key found nothing: the app got a number instead, and the key opened nothing. And an app that was open and the same app pinned but closed were two places, so the key showed on one and a number on the other. Now a key follows the app, whatever its version, open or pinned, and keys and pins that pointed into an old version's folder move to the app itself the first time this version starts. No key you set is changed or dropped.
+- **A key is saved on its own.** Cat Spot used to save its whole copy of your keys each time, so a copy from before a change elsewhere could undo it; the settings window could do the same. Each key is now set or taken off by itself, and nothing else writes over your keys.
+- **Copy text reads a whole line, or a big part of the screen.** It made the picture two or three times bigger before reading it, and a wide line of text then came out bigger than Windows' reader takes, so it said “drag around less” instead of reading. It now makes the picture as big as the reader takes (and smaller when the area is bigger than that), reads the screen once the dimming is really gone, sees windows drawn in layers too, and when the reader of your Windows language finds nothing, tries the other languages Windows reads.
+
+**New**
+- **A new install opens with a welcome:** everything is already on (Cat Spot on the Windows key, the island, the Cat Taskbar, your cat's live wallpaper, the widgets; typing sounds stay off), a button to try Cat Spot, and the one thing Windows asks you to allow so it works in admin apps too.
+### Also in 2.25.12: the Cat Spot page opens
 
 **Fixed**
 - **The Cat Spot settings page shows itself:** clicking Cat Spot in the sidebar showed your shortcuts instead (the page was there, but the shortcuts list stayed over it).

@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.25.13",
+  "date": "2026-12-30",
+  "lines": [
+   "Windows: Cat Spot keeps the keys you set on apps that update themselves (Claude, WhatsApp, Dia, Discord, Wispr Flow…): a key now follows the app, not its version, and shows on it open or pinned",
+   "Windows: Copy text reads a whole line or a big area (it used to say “drag around less”), and tries your other languages when it finds nothing",
+   "A new install opens with a welcome: what's on, Cat Spot to try, and the one thing Windows asks you to allow"
+  ]
+ },
+ {
   "version": "2.25.12",
   "date": "2026-12-19",
   "lines": [

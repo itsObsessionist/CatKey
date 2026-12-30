@@ -1,4 +1,6 @@
 {
   "//": "Which apps this version is released for: \"windows\", \"mac\" or both. Each app's Check for updates only sees releases for itself, so a Mac-only fix never asks Windows to update, and the other way round.",
-  "platforms": ["windows", "mac"]
+  "platforms": [
+    "windows"
+  ]
 }

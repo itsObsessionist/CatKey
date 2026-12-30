@@ -454,6 +454,8 @@ pub fn with_pins(mut items: Vec<crate::switcher::SwitchItem>) -> Vec<crate::swit
                 can_close: false,
                 pinned: true,
                 closed: true,
+                own: String::new(),
+                own_id: String::new(),
             });
         }
     }
@@ -475,7 +477,7 @@ pub fn open_pinned(path: &str) -> Result<(), String> {
 
 /// A window's Windows app id, looked up once a while per window.
 #[cfg(windows)]
-fn window_aumid_cached(id: &str) -> String {
+pub(crate) fn window_aumid_cached(id: &str) -> String {
     use std::collections::HashMap;
     static CACHE: Mutex<Option<(std::time::Instant, HashMap<String, String>)>> = Mutex::new(None);
     let mut g = CACHE.lock().unwrap();
@@ -975,26 +977,26 @@ pub fn appdock_close(key: String) {
     }
 }
 
-/// Keep an app on the dock, or take it off; or move a pinned app to a new place.
-#[tauri::command]
+/// Keep an app on the dock, or take it off; or move a pinned app to a new place. (Off the main
+/// thread: a Store app's program is looked up in the Start menu's list first.)
+#[tauri::command(async)]
 pub fn appdock_pin(app: AppHandle, path: String, name: String, pin: bool, at: Option<usize>) {
     if path.is_empty() {
         return;
     }
-    let state = app.state::<crate::app::AppState>();
-    let mut cfg = state.config.lock().unwrap().clone();
-    let pins = &mut cfg.settings.app_dock.pinned;
-    let path = fresh_pin_path(&path);
-    let key = path.to_lowercase();
-    let was = pins.iter().position(|p| p.path.to_lowercase() == key);
-    let item = was.map(|i| pins.remove(i)).unwrap_or(DockPin { path, name });
-    if pin {
-        let i = at.unwrap_or(pins.len()).min(pins.len());
-        pins.insert(i, item);
-    }
-    if let Ok(cfg) = crate::app::apply_config(&app, cfg) {
-        let _ = app.emit("ck://settings", &cfg.settings);
-    }
+    // A Store app's program pins as the app itself, which lasts through its updates (spotkeys.rs).
+    let path = crate::spotkeys::lasting_path(&path, &name);
+    crate::app::update_config(&app, |cfg| {
+        let pins = &mut cfg.settings.app_dock.pinned;
+        let key = path.to_lowercase();
+        let was = pins.iter().position(|p| p.path.to_lowercase() == key);
+        let item = was.map(|i| pins.remove(i)).unwrap_or(DockPin { path: path.clone(), name: name.clone() });
+        if pin {
+            let i = at.unwrap_or(pins.len()).min(pins.len());
+            pins.insert(i, item);
+        }
+        true
+    });
 }
 
 /// The dock's own settings button: Cat Key on the Cat Dock page.
@@ -1339,22 +1341,19 @@ pub fn fresh_pin_path(path: &str) -> String {
 
 /// Pins that went stale (see fresh_pin_path) point at the app as it is now; on every start.
 fn freshen_pins(app: &AppHandle) {
-    let state = app.state::<crate::app::AppState>();
-    let mut cfg = state.config.lock().unwrap().clone();
     let mut changed = Vec::new();
-    for p in cfg.settings.app_dock.pinned.iter_mut() {
-        let now = fresh_pin_path(&p.path);
-        if now != p.path {
-            p.path = now;
-            changed.push(p.name.clone());
+    crate::app::update_config(app, |cfg| {
+        for p in cfg.settings.app_dock.pinned.iter_mut() {
+            let now = fresh_pin_path(&p.path);
+            if now != p.path {
+                p.path = now;
+                changed.push(p.name.clone());
+            }
         }
-    }
-    if changed.is_empty() {
-        return;
-    }
-    crate::log(&format!("cat taskbar: pins now point at the app as it is today: {}", changed.join(", ")));
-    if let Ok(cfg) = crate::app::apply_config(app, cfg) {
-        let _ = app.emit("ck://settings", &cfg.settings);
+        !changed.is_empty()
+    });
+    if !changed.is_empty() {
+        crate::log(&format!("cat taskbar: pins now point at the app as it is today: {}", changed.join(", ")));
     }
 }
 
@@ -1362,25 +1361,22 @@ fn freshen_pins(app: &AppHandle) {
 #[cfg(windows)]
 fn fix_update_pins(app: &AppHandle) {
     let starts = crate::win::start_apps();
-    let state = app.state::<crate::app::AppState>();
-    let mut cfg = state.config.lock().unwrap().clone();
     let mut changed = Vec::new();
-    for p in cfg.settings.app_dock.pinned.iter_mut() {
-        if crate::win::file_name_lower(&p.path) != "update.exe" {
-            continue;
+    crate::app::update_config(app, |cfg| {
+        for p in cfg.settings.app_dock.pinned.iter_mut() {
+            if crate::win::file_name_lower(&p.path) != "update.exe" {
+                continue;
+            }
+            let want = p.name.trim().to_lowercase();
+            if let Some((_, id)) = starts.iter().find(|(n, _)| n.trim().to_lowercase() == want) {
+                p.path = format!("shell:AppsFolder\\{id}");
+                changed.push(p.name.clone());
+            }
         }
-        let want = p.name.trim().to_lowercase();
-        if let Some((_, id)) = starts.iter().find(|(n, _)| n.trim().to_lowercase() == want) {
-            p.path = format!("shell:AppsFolder\\{id}");
-            changed.push(p.name.clone());
-        }
-    }
-    if changed.is_empty() {
-        return;
-    }
-    crate::log(&format!("cat taskbar: pins that pointed at Update.exe now open the app itself: {}", changed.join(", ")));
-    if let Ok(cfg) = crate::app::apply_config(app, cfg) {
-        let _ = app.emit("ck://settings", &cfg.settings);
+        !changed.is_empty()
+    });
+    if !changed.is_empty() {
+        crate::log(&format!("cat taskbar: pins that pointed at Update.exe now open the app itself: {}", changed.join(", ")));
     }
 }
 
@@ -1402,22 +1398,22 @@ fn bring_windows_pins(app: &AppHandle) {
     };
     #[cfg(not(any(windows, target_os = "macos")))]
     let pins: Vec<DockPin> = Vec::new();
-    let state = app.state::<crate::app::AppState>();
-    let mut cfg = state.config.lock().unwrap().clone();
-    if cfg.settings.app_dock.windows_pins {
-        return;
-    }
-    let mut merged = pins.clone();
-    for p in &cfg.settings.app_dock.pinned {
-        if !merged.iter().any(|m| m.path.eq_ignore_ascii_case(&p.path)) {
-            merged.push(p.clone());
+    let brought = crate::app::update_config(app, |cfg| {
+        if cfg.settings.app_dock.windows_pins {
+            return false;
         }
-    }
-    crate::log(&format!("cat taskbar: brought over {} apps pinned to the {} ({})", pins.len(), if cfg!(target_os = "macos") { "Dock" } else { "Windows taskbar" }, pins.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")));
-    cfg.settings.app_dock.pinned = merged;
-    cfg.settings.app_dock.windows_pins = true;
-    if let Ok(cfg) = crate::app::apply_config(app, cfg) {
-        let _ = app.emit("ck://settings", &cfg.settings);
+        let mut merged = pins.clone();
+        for p in &cfg.settings.app_dock.pinned {
+            if !merged.iter().any(|m| m.path.eq_ignore_ascii_case(&p.path)) {
+                merged.push(p.clone());
+            }
+        }
+        cfg.settings.app_dock.pinned = merged;
+        cfg.settings.app_dock.windows_pins = true;
+        true
+    });
+    if brought.is_some() {
+        crate::log(&format!("cat taskbar: brought over {} apps pinned to the {} ({})", pins.len(), if cfg!(target_os = "macos") { "Dock" } else { "Windows taskbar" }, pins.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")));
     }
 }
 

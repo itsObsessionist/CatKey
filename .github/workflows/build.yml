@@ -78,6 +78,31 @@ jobs:
           $r = [UIntPtr]::Zero
           [CK.U]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'ImmersiveColorSet', 2, 5000, [ref]$r) | Out-Null
           "Dark mode on, transparency effects off"
+      - name: A new install (P-150) has every part up on its first start, Cat Spot opens, Copy text reads
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path target/release/CatKey.exe).Path
+          $dir = "$env:APPDATA\CatKey"
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          $f = Start-Process -FilePath $exe -ArgumentList '--fresh-check' -PassThru
+          for ($i = 0; $i -lt 45; $i++) {
+            Start-Sleep -Seconds 2
+            if ((Get-Content "$dir\catkey.log" -Raw -ErrorAction SilentlyContinue) -match 'fresh: done') { break }
+          }
+          Stop-Process -Id $f.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          $lines = @(Get-Content "$dir\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'fresh:|ocr:' })
+          $lines | ForEach-Object { "::notice title=New install::$_" }
+          New-Item -ItemType Directory -Force -Path ci-pictures | Out-Null
+          Copy-Item "$dir\ci\fresh-*.jpg" ci-pictures -ErrorAction SilentlyContinue
+          $text = $lines -join "`n"
+          $must = @('fresh: first run true', 'fresh: typing sounds off true', 'fresh: wallpaper follows the cat true', 'fresh: cat spot has its key true', 'fresh: island shown true', 'fresh: cat taskbar shown true', 'fresh: widgets shown true', 'fresh: wallpaper shown true', 'fresh: cat spot shown true')
+          # Copy text: wherever this machine has Windows' text reader for its language.
+          if ($text -match 'fresh: copy text reads') { $must += @('fresh: copy text reads a wide line true', 'fresh: copy text reads the card true') }
+          foreach ($m in $must) { if (-not $text.Contains($m)) { throw "New install: the log has no '$m'" } }
+          "A new install has every part up"
+          # The checks after this one start from nothing too.
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
       - name: Make sure it starts
         shell: pwsh
         run: |
@@ -228,13 +253,21 @@ jobs:
         id: ver
         run: |
           echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-          # GitHub's "latest release" only moves when both apps are in it: Cat Key before
-          # 2.13 reads that one, and a Windows copy must never be sent a Mac-only release.
-          if [ "$WIN" = true ] && [ "$MAC" = true ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
+          # GitHub's "latest release" moves whenever Windows is in it: Cat Key before 2.13 reads
+          # that one, and a Windows copy must never be sent a Mac-only release (there was no Mac
+          # app before 2.13). A Windows-only release carries the newest Mac files along (next
+          # step), so the download buttons, which point at the latest release, give both apps'
+          # newest version, and the Mac app isn't asked to update (its note doesn't move).
+          if [ "$WIN" = true ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
           # Updates fetch their own copies of the Windows files, so the release's download
           # counts tell updates (people using Cat Key) from fresh downloads.
           if [ -f out/CatKey-Setup-x64.exe ]; then cp out/CatKey-Setup-x64.exe out/CatKey-update-x64.exe; fi
           if [ -f out/CatKey-portable-x64.exe ]; then cp out/CatKey-portable-x64.exe out/CatKey-update-portable-x64.exe; fi
+          ls -la out
+      - name: A Windows-only release carries the newest Mac files (downloads stay complete)
+        if: env.WIN == 'true' && env.MAC != 'true'
+        run: |
+          gh release download updates --repo "$GITHUB_REPOSITORY" --pattern 'CatKey-mac.dmg' --pattern 'CatKey-mac.zip' --dir out --clobber
           ls -la out
       - name: Publish the release
         uses: softprops/action-gh-release@v2

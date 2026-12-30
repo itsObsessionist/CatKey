@@ -146,10 +146,46 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 // Your own keys live in Cat Key's settings file (they last through restarts, updates and new
 // installs); this page keeps a copy. Keys set before 2.25.11 (kept in this window's storage,
 // which didn't always last) come over once.
+// A key belongs to an app, whichever version of it is open or pinned: the app tells each row
+// which key it has (it.own) and where that key is kept (it.ownId). Up to 2.25.12 the page looked
+// keys up by the program's path, which a Store app or Discord changes with every update.
 function ownKeys() { return S.spot.keys || {}; }
-function saveOwn(own) {
+/** [where it's kept, the key] for a row, or null. */
+function ownEntry(it) {
+  const own = ownKeys();
+  if (it.ownId && own[it.ownId]) return [it.ownId, own[it.ownId]];
+  if (it.own) return [it.ownId || appKey(it), { key: it.own }];
+  const k = appKey(it);
+  if (own[k] && !own[k].act) return [k, own[k]];
+  if (it.kind === 'act' && own[`act:${it.id}`]) return [`act:${it.id}`, own[`act:${it.id}`]];
+  // A search result for an app: the key of the app with that name.
+  if (it.kind === 'find' && it.what === 'app') {
+    const n = String(it.name || '').trim().toLowerCase();
+    const hit = n && Object.entries(own).find(([, o]) => !o.act && String(o.name || '').trim().toLowerCase() === n);
+    if (hit) return hit;
+  }
+  return null;
+}
+/** One key set (entry) or taken off (null), and only that one: the settings do the rest. */
+function setOwn(it, id, entry) {
+  const own = { ...ownKeys() };
+  if (entry) {
+    for (const [x, o] of Object.entries(own)) if (o.key === entry.key) delete own[x];
+    delete own[id];
+    own[id] = entry;
+    it.own = entry.key;
+    it.ownId = id;
+  } else {
+    delete own[id];
+    it.own = '';
+    it.ownId = '';
+  }
   S.spot = { ...S.spot, keys: own };
-  invoke('spot_save_keys', { keys: own }).catch(() => {});
+  invoke('spot_set_key', { id, entry }).then((keys) => {
+    if (keys) S.spot = { ...S.spot, keys };
+    S.nums = numbers(S.items);
+    render();
+  }).catch(() => {});
 }
 const hiddenSpot = (id) => (S.spot.hidden || []).includes(id);
 async function loadSpot() {
@@ -159,14 +195,15 @@ async function loadSpot() {
   } catch { /* the copy we have */ }
   const old = load(OWN_KEY);
   if (Object.keys(old).length) {
-    const keys = { ...old, ...S.spot.keys };
     try { localStorage.removeItem(OWN_KEY); } catch { /* fine */ }
-    saveOwn(keys);
+    // Only where they fill a gap: nothing set since is written over.
+    invoke('spot_save_keys', { keys: old }).then(() => invoke('spot_settings')).then((sp) => { if (sp) S.spot = { ...S.spot, keys: sp.keys || {} }; }).catch(() => {});
   }
 }
 function numbers(items) {
   const own = ownKeys();
   const used = new Set(Object.values(own).map((o) => o.key));
+  for (const it of items) if (it.own) used.add(it.own);
   // The automatic ones, worked out afresh each time: the pinned apps first, in the Cat
   // Taskbar's order, then the other open ones (the longest-open first). A key you set
   // yourself is never moved or reused.
@@ -177,7 +214,7 @@ function numbers(items) {
   const map = {};
   for (const it of [...pinned, ...others]) {
     const k = appKey(it);
-    if (!k || map[k] || own[k]) continue;
+    if (!k || map[k] || ownOf(it)) continue;
     const free = ORDER.find((x) => !used.has(x));
     if (!free) break;
     map[k] = free;
@@ -185,12 +222,13 @@ function numbers(items) {
   }
   const out = { ...map };
   for (const [k, o] of Object.entries(own)) out[k] = o.key;
+  for (const it of items) { const o = ownOf(it); if (o) out[appKey(it)] = o; }
   // Cat Key's keyboard swallows only these while Cat Spot (or the paw) is out.
   invoke('switch_keys_live', { keys: [...new Set(Object.values(out))] }).catch(() => {});
   return out;
 }
 const numOf = (it) => S.nums?.[appKey(it)] || '';
-const isOwn = (it) => !!ownKeys()[appKey(it)];
+const isOwn = (it) => !!ownOf(it);
 const numText = (n) => String(n);
 function jumpKey(key) {
   const k = String(key).toUpperCase();
@@ -223,10 +261,9 @@ function stopAsking() {
 function gotKey(key) {
   if (!asking) return;
   const { it, badge } = asking;
-  const own = ownKeys();
-  const k = appKey(it);
+  const [k] = ownEntry(it) || [it.kind === 'act' ? `act:${it.id}` : appKey(it)];
   if (key === 'Escape') { stopAsking(); return; }
-  if (key === 'Backspace' || key === 'Delete') { delete own[k]; saveOwn(own); stopAsking(); return; }
+  if (key === 'Backspace' || key === 'Delete') { setOwn(it, k, null); stopAsking(); return; }
   if (!/^[A-Z0-9]$/i.test(key)) {
     badge.classList.remove('nope'); void badge.offsetWidth; badge.classList.add('nope');
     $('#sub').textContent = 'Only a letter or a number (no ⌘, ⌥, ⌃, ⇧, Space, F-keys or Esc)';
@@ -234,10 +271,8 @@ function gotKey(key) {
     return;
   }
   const K = key.toUpperCase();
-  // Yours now: whoever had it lets it go.
-  for (const [x, o] of Object.entries(own)) if (o.key === K && x !== k) delete own[x];
-  own[k] = { key: K, path: it.kind === 'act' ? '' : (it.path || ''), name: plain(it.name || it.app) || plain(it.title) || '', ...(it.kind === 'act' ? { act: it.id } : {}) };
-  saveOwn(own);
+  // Yours now: whoever had it lets it go (the app keeps it in the settings).
+  setOwn(it, k, { key: K, path: it.kind === 'act' ? '' : (it.path || ''), name: plain(it.name || it.app) || plain(it.title) || '', ...(it.kind === 'act' ? { act: it.id } : {}) });
   // A key of its own pins it, so it's there to open (and here) without opening it first.
   pinIfNew(it);
   stopAsking();
@@ -330,7 +365,7 @@ function nowRow() {
       : [5, 15, 25, 50].map((min) => h('button', { type: 'button', class: `sw-chip${min === 25 ? ' strong' : ''}`, text: `${min}`, title: `${min} minutes`, onclick: go(min) }))))));
   return row;
 }
-const ownOf = (it) => ownKeys()[appKey(it)]?.key || '';
+const ownOf = (it) => ownEntry(it)?.[1]?.key || '';
 /** Anything with a path you gave a key goes on the Cat Taskbar too (unless it's there). */
 function pinIfNew(it) {
   if (!it.path || it.kind === 'act' || it.kind === 'web') return;

@@ -241,6 +241,8 @@ pub fn switch_windows() -> Vec<SwitchItem> {
                     can_close: true,
                     pinned: false,
                     closed: false,
+                    own: String::new(),
+                    own_id: String::new(),
                 },
             ));
         }

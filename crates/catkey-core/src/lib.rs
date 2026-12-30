@@ -9,8 +9,10 @@ pub mod config;
 pub mod cursor_art;
 pub mod engine;
 pub mod keys;
+pub mod ocrprep;
 pub mod powertoys;
 pub mod shellcmd;
+pub mod spotkeys;
 pub mod switcher;
 pub mod swipe;
 

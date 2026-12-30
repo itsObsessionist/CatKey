@@ -322,6 +322,9 @@ async function boot() {
   try { localStorage.removeItem('catkey.train.sound'); } catch { /* fine */ }
 
   if (S.status.firstRun) {
+    // A new install opens on the welcome (see welcomeCard).
+    WELCOME.on = true;
+    permsLoad().then(() => setView('perms'));
     setTimeout(() => toast(rules().length
       ? `${cat()} brought your ${rules().length} shortcuts over. They already work everywhere!`
       : `Welcome! Pick shortcuts from the Library or make your own, and ${cat()} runs them in every app.`, { ms: 6000 }), 500);
@@ -3084,8 +3087,9 @@ function catSpotSections() {
       keys.length
         ? h('div', { class: 'spot-keys' }, ...keys.map(([k, o]) => h('div', { class: 'spot-key' },
           h('kbd', { class: 'spot-kbd', text: o.key }),
-          h('span', { class: 'spot-what' }, h('b', { text: o.act ? toolName(o.act) : (o.name || o.path.split(/[\\/]/).pop() || k) }), h('small', { text: o.act ? 'Cat Spot tool' : o.path })),
-          h('button', { class: 'btn small', type: 'button', text: 'Remove', onclick: () => { const next = { ...sp.keys }; delete next[k]; setSpot({ keys: next }); } }))))
+          h('span', { class: 'spot-what' }, h('b', { text: o.act ? toolName(o.act) : (o.name || o.path.split(/[\\/]/).pop() || k) }), h('small', { text: o.act ? 'Cat Spot tool' : /^shell:appsfolder\\/i.test(o.path) ? 'App from the Microsoft Store (its key lasts through its updates)' : o.path })),
+          // Only this key goes: the settings window never saves its copy of your keys over Cat Spot's.
+          h('button', { class: 'btn small', type: 'button', text: 'Remove', onclick: () => invoke('spot_set_key', { id: k, entry: null }).then((keys) => { S.config.settings.catSpot = { ...spotNow(), keys: keys || {} }; renderSettings(); }).catch((e) => toast(String(e), { kind: 'err' })) }))))
         : h('p', { class: 'hint', text: 'None yet. In Cat Spot, click the little key in the corner of an app, a tool or a search result and press a letter or a number.' })),
   ];
 }
@@ -6020,6 +6024,35 @@ function permRow(p) {
     h('span', { class: `perm-state ${light}`, text: status }),
     h('div', { class: 'row' }, ...buttons));
 }
+// ------------------------------------------------------------------ first run
+// A new install has everything on already (P-150). The first time, Cat Key opens on this page with a
+// welcome: what's on, Cat Spot to try, and the one or two things the system asks the person to allow
+// so everything works everywhere. It sets nothing by itself, and an install that was set up before
+// never sees it.
+const WELCOME = { on: false };
+function welcomeCard() {
+  const mac = PLAT() === 'mac';
+  const want = mac ? ['accessibility', 'screen'] : ['admin'];
+  const left = (PERMS.list || []).filter((p) => want.includes(p.id) && p.state !== 'on');
+  return h('section', { class: 'wr-card welcome-card' },
+    h('h2', { class: 'display', text: `Welcome! ${cat()} is on` }),
+    h('p', { class: 'hint', text: mac
+      ? 'Everything is on already: Cat Spot (⌘ Space), the island at the top, the Cat Dock, a live wallpaper that follows your cat, and the widgets. Typing sounds stay off until you want them.'
+      : 'Everything is on already: Cat Spot (the Windows key), the island at the top, the Cat Taskbar, a live wallpaper that follows your cat, and the widgets. Typing sounds stay off until you want them.' }),
+    h('div', { class: 'row welcome-try' },
+      h('button', { class: 'btn strong', type: 'button', text: 'Try Cat Spot', onclick: () => invoke('spot_show').catch(() => {}) }),
+      h('span', { class: 'hint', text: mac ? 'or press ⌘ Space anywhere' : 'or press the Windows key anywhere' })),
+    left.length
+      ? h('h3', { text: mac ? (left.length === 1 ? 'One thing your Mac asks you to allow' : 'Two things your Mac asks you to allow') : 'One thing Windows asks you to allow' })
+      : h('p', { class: 'hint', text: 'Nothing else to set up.' }),
+    left.length ? h('p', { class: 'hint', text: mac
+      ? 'Accessibility lets Cat Spot, your shortcuts and remapped keys work in every app. Screen Recording lets Copy text, screenshots and recordings see the screen. Allow brings up macOS’s own question.'
+      : 'So Cat Spot, the Windows key and your shortcuts reach apps that run as administrator too (Task Manager, admin terminals, some games). Windows asks you once.' }) : null,
+    ...left.map(permRow),
+    h('div', { class: 'row', style: { marginTop: '10px' } },
+      h('button', { class: 'btn small', type: 'button', text: left.length ? 'Later' : 'Done', onclick: () => { WELCOME.on = false; renderPerms(); } })));
+}
+
 function renderPerms() {
   const box = $('#perms-page');
   if (!box) return;
@@ -6030,6 +6063,7 @@ function renderPerms() {
   const ess = list.filter((p) => p.essential), opt = list.filter((p) => !p.essential);
   box.textContent = '';
   box.append(
+    ...(WELCOME.on ? [welcomeCard()] : []),
     h('section', { class: 'wr-card' },
       h('h2', { class: 'display', text: 'Permissions' }),
       h('p', { class: 'hint', text: mac

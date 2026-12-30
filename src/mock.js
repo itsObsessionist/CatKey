@@ -99,9 +99,24 @@ export function createMock() {
           return mockStatus(params);
         case 'get_stats':
           return { day: '', today: 42, total: 4200, perRule };
-        case 'save_config':
+        case 'save_config': {
+          // As the app does: the settings window never replaces your Cat Spot keys.
+          const keys = config.settings?.catSpot?.keys;
           config = structuredClone(args.config);
+          if (keys && config.settings?.catSpot) config.settings.catSpot.keys = keys;
           return structuredClone(config);
+        }
+        case 'spot_set_key': {
+          const spot = (config.settings.catSpot ||= { keys: {}, hidden: [] });
+          const keys = { ...(spot.keys || {}) };
+          if (args.entry) {
+            for (const [k, o] of Object.entries(keys)) if (o.key === args.entry.key) delete keys[k];
+            delete keys[args.id];
+            keys[args.entry.act ? `act:${args.entry.act}` : (args.entry.path || args.id).toLowerCase()] = args.entry;
+          } else delete keys[args.id];
+          spot.keys = keys;
+          return structuredClone(keys);
+        }
         case 'set_enabled':
           config.enabled = args.enabled;
           return null;
