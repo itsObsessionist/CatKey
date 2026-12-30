@@ -112,12 +112,13 @@ jobs:
           for ($i = 0; $i -lt 400; $i++) {
             Start-Sleep -Seconds 1
             if ((Get-Content $log -Raw -ErrorAction SilentlyContinue) -match 'demo: [0-9.]+ s done') { break }
+            if ($app.HasExited) { "::warning title=Demo::Cat Key stopped before the demo was done (exit code $($app.ExitCode))"; break }
           }
           Start-Sleep -Seconds 3
-          $rec.StandardInput.Write('q')
-          $rec.StandardInput.Flush()
+          try { if (-not $rec.HasExited) { $rec.StandardInput.Write('q'); $rec.StandardInput.Flush() } } catch { "The recorder had stopped by itself" }
           if (-not $rec.WaitForExit(30000)) { $rec.Kill() }
           Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { "log: $_" }
           Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'demo:|ocr:|switch:|island|wallpaper' } | ForEach-Object { "::notice title=Demo::$_" }
           Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'demo:' } | Set-Content footage/timecodes.txt
           Copy-Item $log footage/catkey.log -ErrorAction SilentlyContinue
