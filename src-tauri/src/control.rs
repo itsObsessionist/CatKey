@@ -68,6 +68,20 @@ pub fn volume(set: Option<u32>, mute: Option<bool>) -> (Option<u32>, bool) {
         let m = osa("output muted of (get volume settings)").map(|s| s == "true").unwrap_or(false);
         (v, m)
     }
+    // Linux: the sound server's own tool (PipeWire's and PulseAudio's both answer to pactl).
+    #[cfg(target_os = "linux")]
+    {
+        let pactl = |a: &[&str]| std::process::Command::new("pactl").args(a).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+        if let Some(v) = set {
+            pactl(&["set-sink-volume", "@DEFAULT_SINK@", &format!("{}%", v.min(100))]);
+        }
+        if let Some(m) = mute {
+            pactl(&["set-sink-mute", "@DEFAULT_SINK@", if m { "1" } else { "0" }]);
+        }
+        let v = pactl(&["get-sink-volume", "@DEFAULT_SINK@"]).and_then(|s| s.split('/').nth(1).and_then(|p| p.trim().trim_end_matches('%').trim().parse().ok()));
+        let m = pactl(&["get-sink-mute", "@DEFAULT_SINK@"]).map(|s| s.contains("yes")).unwrap_or(false);
+        (v, m)
+    }
 }
 
 // ------------------------------------------------------------------ brightness
@@ -288,5 +302,21 @@ pub fn control_open(what: String) -> Result<(), String> {
             _ => "x-apple.systempreferences:",
         };
         std::process::Command::new("open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+    // Linux: the desktop's own settings (GNOME's panels by name; elsewhere its settings app).
+    #[cfg(target_os = "linux")]
+    {
+        let panel = match what.as_str() {
+            "night" | "display" => "display",
+            "sound" => "sound",
+            "wifi" => "wifi",
+            "bluetooth" => "bluetooth",
+            _ => "",
+        };
+        let mut c = std::process::Command::new("gnome-control-center");
+        if !panel.is_empty() {
+            c.arg(panel);
+        }
+        c.spawn().map(|_| ()).or_else(|_| std::process::Command::new("systemsettings").spawn().map(|_| ())).map_err(|e| e.to_string())
     }
 }

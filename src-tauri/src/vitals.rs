@@ -20,6 +20,62 @@ pub struct Vitals {
 pub use win_impl::Sampler;
 #[cfg(target_os = "macos")]
 pub use mac_impl::Sampler;
+#[cfg(target_os = "linux")]
+pub use linux_impl::Sampler;
+
+/// Linux: the kernel's own counters (/proc/stat, /proc/meminfo) and its thermal zones.
+#[cfg(target_os = "linux")]
+mod linux_impl {
+    use super::Vitals;
+
+    pub struct Sampler {
+        prev: Option<(u64, u64)>,
+    }
+
+    impl Sampler {
+        pub fn new() -> Self {
+            Sampler { prev: None }
+        }
+
+        fn cpu(&mut self) -> Option<f32> {
+            let text = std::fs::read_to_string("/proc/stat").ok()?;
+            let line = text.lines().next()?;
+            let v: Vec<u64> = line.split_whitespace().skip(1).filter_map(|x| x.parse().ok()).collect();
+            if v.len() < 4 {
+                return None;
+            }
+            let idle = v[3] + v.get(4).copied().unwrap_or(0);
+            let total: u64 = v.iter().sum();
+            let out = self.prev.and_then(|(pi, pt)| {
+                let (di, dt) = (idle.saturating_sub(pi), total.saturating_sub(pt));
+                (dt > 0).then(|| ((dt - di) as f32 / dt as f32 * 100.0).clamp(0.0, 100.0))
+            });
+            self.prev = Some((idle, total));
+            out
+        }
+
+        fn mem() -> Option<f32> {
+            let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+            let kb = |k: &str| text.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok());
+            let (total, avail) = (kb("MemTotal:")?, kb("MemAvailable:")?);
+            (total > 0.0).then(|| ((total - avail) / total * 100.0).clamp(0.0, 100.0) as f32)
+        }
+
+        fn heat() -> Option<u8> {
+            let hottest = std::fs::read_dir("/sys/class/thermal")
+                .ok()?
+                .flatten()
+                .filter_map(|e| std::fs::read_to_string(e.path().join("temp")).ok()?.trim().parse::<i64>().ok())
+                .max()?;
+            let c = hottest / 1000;
+            Some(if c >= 95 { 3 } else if c >= 85 { 2 } else if c >= 70 { 1 } else { 0 })
+        }
+
+        pub fn sample(&mut self, _detailed: bool) -> Vitals {
+            Vitals { cpu: self.cpu(), mem: Self::mem(), gpu: None, heat: Self::heat() }
+        }
+    }
+}
 
 #[cfg(windows)]
 mod win_impl {

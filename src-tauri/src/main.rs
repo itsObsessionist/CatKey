@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! Cat Key: a purr-fect keyboard shortcut remapper for Windows and macOS.
+//! Cat Key: a purr-fect keyboard shortcut remapper for Windows, macOS and Linux.
 //!
 //! The system-specific parts have the same module names on both systems, so the rest of
 //! the app reads the same: `win` (system helpers), `hook` (the keyboard engine's eyes and
@@ -95,6 +95,20 @@ mod hook;
 mod win;
 #[cfg(target_os = "macos")]
 #[path = "cg_mac.rs"]
+mod cg;
+
+// Linux (P-151): the same names again, from the linux* files.
+#[cfg(target_os = "linux")]
+#[path = "linux_coach.rs"]
+mod coach;
+#[cfg(target_os = "linux")]
+#[path = "linux_hook.rs"]
+mod hook;
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod win;
+#[cfg(target_os = "linux")]
+#[path = "cg_linux.rs"]
 mod cg;
 
 use std::io::Write;

@@ -235,7 +235,7 @@ fn detect_apps() -> Vec<AiApp> {
     let codex_link = crate::win::has_protocol("codex");
     #[cfg(target_os = "macos")]
     let (claude, chatgpt) = (claude_link || bundle_installed("com.anthropic.claudefordesktop"), chatgpt_bundle().is_some());
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     let (claude, chatgpt) = (
         claude_link || crate::win::start_app_id(&["Claude"]).is_some(),
         codex_link || crate::win::start_app_id(&["ChatGPT"]).is_some(),
@@ -316,6 +316,18 @@ fn in_front(which: &str) -> bool {
             _ => e.contains("chatgpt") || e.contains("codex") || e.contains("openai"),
         }
     }
+    // Linux: the program in front (X11); a site is in front when a browser is.
+    #[cfg(target_os = "linux")]
+    {
+        let e = crate::cg::front_bundle();
+        if web {
+            return e.contains(which) || ["firefox", "chrome", "chromium", "brave", "vivaldi", "opera", "zen", "librewolf", "microsoft-edge"].iter().any(|b| e.contains(b));
+        }
+        match which {
+            "claude" => e.contains("claude"),
+            _ => e.contains("chatgpt") || e.contains("codex") || e.contains("openai"),
+        }
+    }
 }
 
 fn wait_front(which: &str, ms: u64) -> bool {
@@ -366,6 +378,19 @@ fn bring(which: &str) -> Result<(), String> {
         let words: &[&str] = if which == "claude" { &["claude"] } else { &["chatgpt", "codex", "openai"] };
         if crate::cg::activate(words) {
             return Ok(());
+        }
+        let name = if which == "claude" { "Claude" } else { "ChatGPT" };
+        let id = crate::win::start_app_id(&[name]).ok_or_else(|| missing(which))?;
+        crate::win::launch_app_id(&id)
+    }
+    // Linux: its window if one is open (X11), else the app from the menu.
+    #[cfg(target_os = "linux")]
+    {
+        let words: &[&str] = if which == "claude" { &["claude"] } else { &["chatgpt", "codex", "openai"] };
+        if let Some(i) = crate::win::switch_windows().into_iter().find(|i| words.iter().any(|w| i.exe.contains(w) || i.app.to_lowercase().contains(w))) {
+            if crate::win::switch_to(&i.id, false) {
+                return Ok(());
+            }
         }
         let name = if which == "claude" { "Claude" } else { "ChatGPT" };
         let id = crate::win::start_app_id(&[name]).ok_or_else(|| missing(which))?;
@@ -637,7 +662,7 @@ fn shot_blocking() -> Result<Item, String> {
 /// A screenshot of the screen under the pointer, or of an area of it (see `pick_area`).
 fn shot_of(area: Option<(i32, i32, i32, i32)>) -> Result<Item, String> {
     let path = folder("shots").join(format!("Screenshot {}.jpg", stamp()));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     let (w, h) = crate::cg::screenshot_area(&path, 1920, 84, area)?;
     #[cfg(target_os = "macos")]
     let (w, h) = crate::cg::screenshot_area(&path, 1920, 82, area)?;
@@ -924,7 +949,16 @@ fn ocr_area() -> Result<(), String> {
         }
         t?
     };
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(target_os = "linux")]
+    let text = {
+        let Some(area) = pick_area()? else { return Ok(()) };
+        let tmp = folder("shots").join(format!(".ocr-{}.jpg", stamp()));
+        crate::cg::screenshot_area(&tmp, 6000, 95, Some(area))?;
+        let t = crate::cg::read_text(&tmp);
+        let _ = std::fs::remove_file(&tmp);
+        t?
+    };
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     let text = String::new();
     let text = text.trim().to_string();
     if text.is_empty() {
@@ -989,7 +1023,7 @@ fn canvas_open(blank: bool) -> Result<(), String> {
         *CANVAS_BG.lock().unwrap() = None;
     } else {
         let p = folder("tmp").join("canvas-bg.jpg");
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         let (w, h) = crate::cg::screenshot(&p, 3840, 88)?;
         #[cfg(target_os = "macos")]
         let (w, h) = crate::cg::screenshot(&p, 3840, 86)?;
@@ -1339,7 +1373,7 @@ pub async fn catgpt_info() -> Result<Info, String> {
             rec_started: started,
             #[cfg(target_os = "macos")]
             can_capture: crate::cg::can_record(),
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             can_capture: true,
             rec_mic: app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.mic).unwrap_or(false)).unwrap_or(false),
             rec_system: app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.system).unwrap_or(false)).unwrap_or(false),
@@ -1356,7 +1390,7 @@ pub fn catgpt_ask_capture() -> bool {
     {
         crate::commands::mac_allow("screen".into()).unwrap_or(false)
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     true
 }
 
@@ -1493,7 +1527,7 @@ fn pick_area() -> Result<Option<(i32, i32, i32, i32)>, String> {
     // Let the dimming go before the picture is taken.
     std::thread::sleep(Duration::from_millis(220));
     Ok(got.filter(|r| r.2 >= 4.0 && r.3 >= 4.0).map(|(x, y, w, h)| {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         let r = ((mp.x as f64 + x * scale).round() as i32, (mp.y as f64 + y * scale).round() as i32, (w * scale).round() as i32, (h * scale).round() as i32);
         #[cfg(target_os = "macos")]
         let r = ((mp.x as f64 / scale + x).round() as i32, (mp.y as f64 / scale + y).round() as i32, w.round() as i32, h.round() as i32);

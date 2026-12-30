@@ -154,6 +154,8 @@ pub fn guide_drag(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), St
     let w = window.clone();
     app.run_on_main_thread(move || {
         let image = drag::Image::Raw(include_bytes!("../icons/128x128.png").to_vec());
+        #[cfg(target_os = "linux")]
+        let Ok(w) = w.gtk_window() else { return };
         let _ = drag::start_drag(&w, drag::DragItem::Files(vec![bundle]), image, |_, _| {}, drag::Options { skip_animatation_on_cancel_or_failure: false, mode: drag::DragMode::Copy });
     })
     .map_err(|e| e.to_string())

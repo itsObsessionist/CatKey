@@ -229,7 +229,7 @@ pub fn islandweb_nav(app: AppHandle, what: String) -> Result<(), String> {
         "browser" => {
             let url = w.url().map_err(|e| e.to_string())?.to_string();
             close(&app);
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             return crate::win::open_url(&url);
             #[cfg(target_os = "macos")]
             return std::process::Command::new("open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string());

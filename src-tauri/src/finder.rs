@@ -528,7 +528,7 @@ pub async fn finder_places() -> Vec<Place> {
 /// Open a file with its usual app (a folder: Cat Finder goes there itself).
 #[tauri::command]
 pub fn finder_launch(path: String) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         crate::win::launch(&path, "")
     }
@@ -552,7 +552,7 @@ pub fn finder_native(path: String, select: bool) -> Result<(), String> {
 /// Show it in Windows' File Explorer (or the Mac's Finder).
 #[tauri::command]
 pub fn finder_reveal(path: String) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
         crate::win::reveal_path(&path)
     }
@@ -565,6 +565,12 @@ pub fn finder_reveal(path: String) -> Result<(), String> {
 /// Copy or cut: onto the clipboard, the way Explorer does it, so you can paste anywhere.
 #[tauri::command]
 pub fn finder_copy(paths: Vec<String>, cut: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        // Linux: the files' addresses go on the clipboard (file managers paste them); a cut is kept here.
+        *MAC_CUT.lock().unwrap() = if cut { paths.clone() } else { Vec::new() };
+        return crate::win::clipboard_write_files(&paths, cut).then_some(()).ok_or_else(|| "The clipboard is busy; try again.".to_string());
+    }
     #[cfg(windows)]
     {
         if crate::win::clipboard_write_files(&paths, cut) { Ok(()) } else { Err("The clipboard is busy; try again.".into()) }
@@ -577,7 +583,7 @@ pub fn finder_copy(paths: Vec<String>, cut: bool) -> Result<(), String> {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 static MAC_CUT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Paste what's on the clipboard (copied or cut, here or in Explorer) into `to`.
@@ -586,6 +592,20 @@ pub async fn finder_paste(app: AppHandle, to: String) -> Result<usize, String> {
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
         let (files, cut) = crate::win::clipboard_files().ok_or("There are no files on the clipboard.")?;
+        #[cfg(target_os = "linux")]
+        let (files, cut) = {
+            let text = crate::win::clipboard_text().unwrap_or_default();
+            let files: Vec<String> = text.lines().filter_map(|l| l.trim().strip_prefix("file://").map(str::to_string)).collect();
+            if files.is_empty() {
+                return Err("There are no files on the clipboard.".into());
+            }
+            let mut was_cut = MAC_CUT.lock().unwrap();
+            let cut = !was_cut.is_empty() && *was_cut == files;
+            if cut {
+                was_cut.clear();
+            }
+            (files, cut)
+        };
         #[cfg(target_os = "macos")]
         let (files, cut) = {
             let files = crate::win::clipboard_read().map(|c| c.files).filter(|f| !f.is_empty()).ok_or("There are no files on the clipboard.")?;

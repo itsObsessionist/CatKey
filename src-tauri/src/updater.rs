@@ -78,8 +78,8 @@ fn latest_tag() -> Result<String, String> {
     Ok(tag)
 }
 
-/// This computer's update note: "windows" or "mac".
-const CHANNEL: &str = if cfg!(target_os = "macos") { "mac" } else { "windows" };
+/// This computer's update note: "windows", "mac" or "linux". Each system updates on its own.
+const CHANNEL: &str = if cfg!(target_os = "macos") { "mac" } else if cfg!(target_os = "linux") { "linux" } else { "windows" };
 
 /// The release the newest version for this computer is in (its tag), once looked up.
 static TAG: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
@@ -399,6 +399,42 @@ fn report_last_update(app: &AppHandle) {
     } else {
         crate::log("update: the last update went in");
     }
+}
+
+/// Linux: the new AppImage in place of this one, then started (an AppImage is one file). Installed from
+/// the .deb, the new .deb goes to Downloads and opens in the system's own installer.
+#[cfg(target_os = "linux")]
+fn install_inner(app: &AppHandle) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    progress(app, "downloading");
+    if let Some(image) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()) {
+        let next = image.with_extension("new");
+        download_update("CatKey-update-linux-x86_64.AppImage", "CatKey-linux-x86_64.AppImage", &next)?;
+        let _ = std::fs::set_permissions(&next, std::fs::Permissions::from_mode(0o755));
+        progress(app, "installing");
+        std::fs::rename(&next, &image).map_err(|e| format!("couldn't put the new version in place: {e}"))?;
+        crate::log(&format!("update: the new AppImage is in place ({})", image.display()));
+        Command::new(&image).stdin(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+        app.exit(0);
+        return Ok(());
+    }
+    let to = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads/CatKey-linux-amd64.deb");
+    download_update("CatKey-update-linux-amd64.deb", "CatKey-linux-amd64.deb", &to)?;
+    progress(app, "installing");
+    crate::win::open_path(&to.to_string_lossy())?;
+    BUSY.store(false, Ordering::SeqCst);
+    Ok(())
+}
+
+/// Linux: seconds since the last key press or pointer move (X11's own count; 0 where it isn't known,
+/// so an update waits for a click).
+#[cfg(target_os = "linux")]
+fn idle_secs() -> u64 {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::screensaver::ConnectionExt;
+    let Ok((c, n)) = x11rb::connect(None) else { return 0 };
+    let Some(root) = c.setup().roots.get(n).map(|r| r.root) else { return 0 };
+    c.screensaver_query_info(root).ok().and_then(|r| r.reply().ok()).map(|r| r.ms_since_user_input as u64 / 1000).unwrap_or(0)
 }
 
 /// Seconds since the last key press or mouse move anywhere.

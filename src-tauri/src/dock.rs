@@ -630,6 +630,11 @@ pub async fn dock_drag_out(app: AppHandle, window: WebviewWindow, id: String) ->
     let w = window.clone();
     app.run_on_main_thread(move || {
         let done = tx.clone();
+        #[cfg(target_os = "linux")]
+        let Ok(w) = w.gtk_window() else {
+            let _ = done.send(false);
+            return;
+        };
         let r = drag::start_drag(
             &w,
             drag::DragItem::Files(paths),

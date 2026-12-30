@@ -152,7 +152,7 @@ fn set_summon(s: &SwitcherSettings) {
         }
         *g = k;
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     crate::hook::WIN_PAW.store(k == geo::Summon::LoneWin, Ordering::SeqCst);
 }
 

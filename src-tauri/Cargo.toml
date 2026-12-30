@@ -91,7 +91,17 @@ version = "0.39"
 [target.'cfg(windows)'.dependencies.windows-core]
 version = "0.62"
 
-[target.'cfg(any(windows, target_os = "macos"))'.dependencies.drag]
+# Linux (P-151): the clock and file locks (libc), the windows of an X11 desktop (x11rb), the clipboard
+# on X11 and Wayland (arboard), the keyboards below the display server and a keyboard of Cat Key's own
+# (evdev), and pictures as small JPEGs.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+x11rb = { version = "0.13", features = ["randr", "screensaver"] }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+evdev = "0.13"
+jpeg-encoder = "0.6"
+
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies.drag]
 version = "2.1.1"
 
 [features]
