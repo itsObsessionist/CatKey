@@ -124,9 +124,16 @@ jobs:
           Start-Sleep -Seconds 2
           # Again with the Cat Dock, a cat walk, a short focus timer, the paws and the app switcher.
           $d = Start-Process -FilePath $exe -ArgumentList '--dock-test' -PassThru
-          Start-Sleep -Seconds 205
+          # Until the clicks are all done (a slow machine takes longer), at most six minutes.
+          $waited = 0
+          while ($waited -lt 360) {
+            Start-Sleep -Seconds 5
+            $waited += 5
+            if ($d.HasExited) { break }
+            if ($waited -ge 120 -and ((Get-Content "$env:APPDATA\CatKey\catkey.log" -Raw -ErrorAction SilentlyContinue) -match 'catgpt: clicks: done')) { break }
+          }
           if ($d.HasExited) { Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue; throw "Cat Key stopped with the Dock on (exit code $($d.ExitCode))" }
-          "Dock check: still running after 205 s"
+          "Dock check: still running after $waited s"
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'dock:|switch:|island|appdock|widgets|wallpaper|taskbar|tray|page |coach|catgpt|permissions|shape:|crash|cursor:|key sounds|update|keyboard|nap:|vitals|drift' } | ForEach-Object { "::notice title=Windows log::$_" }
           Stop-Process -Id $d.Id -Force
