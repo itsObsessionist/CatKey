@@ -1,8 +1,19 @@
-## Cat Key 2.25.14 for Mac: a welcome that walks you through
+## Cat Key 2.25.15 for Linux (beta): Cat Key comes to Linux
 
-**⬇ [Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+) · **[Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe). Already have Cat Key? Check for updates gets it.
+**⬇ [Download for Linux (.deb)](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-linux-amd64.deb)** for Linux Mint 22, Ubuntu 22.04 and 24.04 and Debian 12 · **[AppImage](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-linux-x86_64.AppImage)** for other systems · [Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe) · [Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg). Already have Cat Key? Check for updates gets each system its own.
 
-This update is for the Mac; Windows stays on 2.25.13 and isn't asked to update.
+This is the first version for Linux; Windows stays on 2.25.13 and the Mac on 2.25.14, and neither is asked to update.
+
+**New: Cat Key for Linux (beta)**
+- **Cat Spot on the Super key** (the one with the Windows logo): your open windows with their numbers and your own letters, Copy text, Screenshot, Area shot, Draw, Desktop, Files, what's playing and the focus timer, and a search for apps, files and the web.
+- **Copy text** reads the words in any part of your screen with Tesseract, the free text reader (the .deb brings it along; otherwise Cat Key installs it when you press Allow).
+- **Your shortcuts and remapped keys** in every app, on X11 and on Wayland.
+- **The Cat Island, CatGPT, the Shortcut Library and Trainer, the App Switcher's corners, Cat Finder, sounds and ambience.**
+- **A welcome on the first start** that walks you through the one thing Linux asks: keyboard access. Installing the .deb gives it; the AppImage asks for your password once.
+- **Best on Linux Mint 22 and Ubuntu 24.04.** On Ubuntu's default Wayland session, Cat Spot sees only the windows of X11 apps (GNOME doesn't let other apps see the rest): "Ubuntu on Xorg" at the login screen gives you all of them.
+- **Coming to Linux later:** the Cat Taskbar, the live wallpaper, the widgets, Drift, the Shortcut Coach and screen recording.
+
+### Also in 2.25.14 (Mac): a welcome that walks you through
 
 **New (Mac)**
 - **A new install opens with a welcome:** everything is already on (Cat Spot on ⌘ Space, the island, the Cat Dock, your cat's live wallpaper, the widgets; typing sounds stay off), a button to try Cat Spot, and the two things your Mac asks you to allow for it all to work: Accessibility (your keys and Cat Spot in every app) and Screen Recording (Copy text, screenshots, window names), each with Allow beside it. Nothing changes for anyone who already has Cat Key.
