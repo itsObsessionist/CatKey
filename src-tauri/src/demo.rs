@@ -209,12 +209,18 @@ fn rect(h: HWND) -> (f64, f64, f64, f64) {
     (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64)
 }
 
+/// One of Cat Key's looks, worn at once by every window (as the settings window shares it).
 fn set_look(app: &AppHandle, surface: &str) {
     let s = surface.to_string();
     crate::app::update_config(app, move |c| {
         c.settings.look.surface = s;
         true
     });
+    if let Some(w) = app.get_webview_window("switch") {
+        let _ = w.eval(&format!(
+            "(() => {{ try {{ const u = JSON.parse(localStorage.getItem('catkey.ui.now') || '{{}}'); u.surface = '{surface}'; localStorage.setItem('catkey.ui.now', JSON.stringify(u)); window.__TAURI__.event.emit('ck://look', null); }} catch (e) {{}} }})()"
+        ));
+    }
 }
 
 fn set_wall(app: &AppHandle, source: &str) {
@@ -332,6 +338,13 @@ pub fn run(app: AppHandle) {
             wait(50);
         }
         wait(2200);
+    }
+    // The words on the clipboard before the paste.
+    for _ in 0..300 {
+        if crate::win::clipboard_text().map(|t| t.to_lowercase().contains("meow")).unwrap_or(false) {
+            break;
+        }
+        wait(50);
     }
     if let Some(&h) = pads.get(1) {
         let (x, y, w, hgt) = rect(h);
