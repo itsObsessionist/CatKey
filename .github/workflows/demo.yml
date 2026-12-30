@@ -84,14 +84,26 @@ jobs:
           Remove-Item "$env:APPDATA\CatKey" -Recurse -Force -ErrorAction SilentlyContinue
           $exe = (Resolve-Path target/release/CatKey.exe).Path
           New-Item -ItemType Directory -Force -Path footage | Out-Null
-          # The recorder, light on the machine (so Cat Key runs at its own pace), told to stop with
-          # a "q" once the demo is done, so the file is whole.
-          $psi = New-Object System.Diagnostics.ProcessStartInfo
-          $psi.FileName = (Get-Command ffmpeg).Source
-          $psi.Arguments = '-hide_banner -loglevel error -f gdigrab -framerate 30 -draw_mouse 1 -i desktop -t 420 -c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p footage/cat-key-demo-windows.mp4'
-          $psi.UseShellExecute = $false
-          $psi.RedirectStandardInput = $true
-          $rec = [System.Diagnostics.Process]::Start($psi)
+          # The recorder: the Desktop Duplication API (what Windows' own screen recording uses: it sees
+          # every window as it's drawn, the see-through ones too), or GDI if this machine has none.
+          # Light on the machine (so Cat Key runs at its own pace), told to stop with a "q" once the
+          # demo is done, so the file is whole.
+          $ff = (Get-Command ffmpeg).Source
+          function Start-Rec($a) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $ff
+            $psi.Arguments = $a
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            [System.Diagnostics.Process]::Start($psi)
+          }
+          $rec = Start-Rec '-hide_banner -loglevel error -f lavfi -i ddagrab=framerate=30:draw_mouse=1 -vf hwdownload,format=bgra -t 420 -c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p footage/cat-key-demo-windows.mp4'
+          Start-Sleep -Seconds 4
+          if ($rec.HasExited) {
+            "Desktop Duplication isn't here; recording with GDI"
+            Remove-Item footage/cat-key-demo-windows.mp4 -ErrorAction SilentlyContinue
+            $rec = Start-Rec '-hide_banner -loglevel error -f gdigrab -framerate 30 -draw_mouse 1 -i desktop -t 420 -c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p footage/cat-key-demo-windows.mp4'
+          } else { "Recording with Desktop Duplication" }
           # The recording's first second, in the app log's clock, to line the timecodes up with it.
           "recording started $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff'))" | Set-Content footage/recording-start.txt
           Start-Sleep -Seconds 1

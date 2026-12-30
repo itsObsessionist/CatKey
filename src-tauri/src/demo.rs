@@ -12,14 +12,64 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEINPUT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, IsWindowVisible, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOZORDER, SW_HIDE,
+    EnumWindows, GetClassNameW, GetWindowRect, GetWindowTextW, IsWindowVisible, PostMessageW, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, SWP_NOZORDER, SW_HIDE,
+    WM_CLOSE,
 };
 
 static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
 
 fn mark(what: &str) {
+    tidy();
     let t = T0.get_or_init(Instant::now).elapsed().as_secs_f64();
     crate::log(&format!("demo: {t:.1} s {what}"));
+}
+
+/// The build machine's own pop-ups (Windows Server's "System Properties" note about its paging
+/// file) are no part of the film.
+fn tidy() {
+    for (h, class, title) in windows() {
+        if class == "#32770" && title == "System Properties" {
+            unsafe {
+                PostMessageW(h, WM_CLOSE, 0, 0);
+            }
+        }
+    }
+}
+
+/// The Windows key, and Cat Spot up and listening, as it is when a person presses it. (On the
+/// build's machine Windows sometimes keeps the keyboard with the window in front: then Cat Spot
+/// gets it the way a click on it would give it.)
+fn spot_up(app: &AppHandle) {
+    tap(0x5B);
+    for attempt in 0..2 {
+        for _ in 0..30 {
+            if shown(app, "switch") {
+                break;
+            }
+            wait(50);
+        }
+        if shown(app, "switch") || attempt == 1 {
+            break;
+        }
+        tap(0x5B);
+    }
+    wait(350);
+    if let Some(w) = app.get_webview_window("switch") {
+        if !w.is_focused().unwrap_or(false) {
+            crate::log("demo: Cat Spot is up; giving it the keyboard");
+            let _ = w.set_focus();
+        }
+    }
+}
+
+/// Esc, and Cat Spot away (put away for sure, so the next press opens it again).
+fn spot_away(app: &AppHandle) {
+    tap(0x1B);
+    wait(500);
+    if shown(app, "switch") {
+        crate::switcher::ci_close();
+        wait(300);
+    }
 }
 
 fn wait(ms: u64) {
@@ -240,17 +290,17 @@ pub fn run(app: AppHandle) {
 
     // 3. Cat Spot with the Windows key: everything at a glance.
     mark("the Windows key on its own: Cat Spot");
-    tap(0x5B);
-    wait(2600);
+    spot_up(&app);
+    wait(2300);
     let items = crate::win::switch_windows();
     crate::log(&format!("demo: open windows {}", items.iter().map(|i| i.app.clone()).collect::<Vec<_>>().join(", ")));
-    tap(0x1B);
-    wait(900);
+    spot_away(&app);
+    wait(700);
 
     // 4. Copy text: Cat Spot, its tool by search, a drag around the words, and paste.
     mark("Copy text: Cat Spot, then its tool by search");
-    tap(0x5B);
-    wait(1100);
+    spot_up(&app);
+    wait(800);
     tap(0x20);
     wait(250);
     type_text("copy text");
@@ -281,8 +331,8 @@ pub fn run(app: AppHandle) {
     // 5. The browser with one key: the Windows key, then its number.
     mark("the Windows key, then a number: the pinned browser opens");
     glide(960.0, 540.0, 500);
-    tap(0x5B);
-    wait(1300);
+    spot_up(&app);
+    wait(1000);
     // The pinned apps come first (1 Edge, 2 File Explorer, 3 Chrome on the build's machine).
     tap(0x33);
     wait(4200);
@@ -290,20 +340,20 @@ pub fn run(app: AppHandle) {
     // 6. Cat Spot in each look: black, graphite, tinted, light.
     mark("Cat Spot in each of Cat Key's looks");
     glide(960.0, 540.0, 600);
-    tap(0x5B);
-    wait(1500);
+    spot_up(&app);
+    wait(1200);
     for s in ["graphite", "tinted", "light", "black"] {
         set_look(&app, s);
         mark(&format!("look: {s}"));
         wait(1700);
     }
-    tap(0x1B);
-    wait(900);
+    spot_away(&app);
+    wait(700);
 
     // 7. The desktop and its living wallpapers.
     mark("the desktop: Cat Spot's Desktop tool");
-    tap(0x5B);
-    wait(1000);
+    spot_up(&app);
+    wait(800);
     tap(0x20);
     wait(250);
     type_text("desktop");
