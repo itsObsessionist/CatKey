@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.25.14",
+  "date": "2026-12-30",
+  "lines": [
+   "Mac: a new install opens with a welcome: what's already on, Cat Spot (⌘ Space) to try, and the two things your Mac asks you to allow (Accessibility and Screen Recording), with Allow beside each",
+   "Mac: each key you give an app in Cat Spot is saved on its own, so nothing writes over your keys (as on Windows in 2.25.13)"
+  ]
+ },
+ {
   "version": "2.25.13",
   "date": "2026-12-30",
   "lines": [

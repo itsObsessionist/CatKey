@@ -1,8 +1,16 @@
-## Cat Key 2.25.13 for Windows: your keys stay, and Copy text reads
+## Cat Key 2.25.14 for Mac: a welcome that walks you through
 
-**⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+**⬇ [Download for Mac](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+) · **[Download for Windows](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-portable-x64.exe). Already have Cat Key? Check for updates gets it.
 
-This update is for Windows; the Mac app stays on 2.25.12 and isn't asked to update.
+This update is for the Mac; Windows stays on 2.25.13 and isn't asked to update.
+
+**New (Mac)**
+- **A new install opens with a welcome:** everything is already on (Cat Spot on ⌘ Space, the island, the Cat Dock, your cat's live wallpaper, the widgets; typing sounds stay off), a button to try Cat Spot, and the two things your Mac asks you to allow for it all to work: Accessibility (your keys and Cat Spot in every app) and Screen Recording (Copy text, screenshots, window names), each with Allow beside it. Nothing changes for anyone who already has Cat Key.
+
+**Fixed (Mac)**
+- **A key you give an app in Cat Spot is saved on its own.** Cat Spot used to save its whole copy of your keys each time, so a copy from before a change elsewhere could undo it, and the settings window could too. Each key is now set or taken off by itself, and nothing else writes over your keys (Windows got this in 2.25.13).
+
+### Also in 2.25.13 (Windows): your keys stay, and Copy text reads
 
 **Fixed (Windows)**
 - **Cat Spot keeps the keys you set.** A key was kept by the exact place of the app's program, and apps from the Microsoft Store (Claude, WhatsApp, Dia…) and apps that update themselves into a new folder (Discord, Wispr Flow, Slack…) move there with every update. After the app's next update its key found nothing: the app got a number instead, and the key opened nothing. And an app that was open and the same app pinned but closed were two places, so the key showed on one and a number on the other. Now a key follows the app, whatever its version, open or pinned, and keys and pins that pointed into an old version's folder move to the app itself the first time this version starts. No key you set is changed or dropped.
