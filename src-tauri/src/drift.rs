@@ -448,6 +448,7 @@ fn bubble_window(app: &AppHandle, id: u32, x: f64, y: f64, side: f64) {
     let k = if cfg!(windows) { crate::win::screen_at(x + side / 2.0, y + side / 2.0).map(|s| s.scale).unwrap_or(1.0) } else { 1.0 };
     let css = side / k;
     let b = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("drift.html?id={id}").into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Drift")
         .inner_size(css, css)
         .decorations(false)
@@ -520,6 +521,7 @@ fn fly(app: &AppHandle, dir: &str, id: u32, rect: (f64, f64, f64, f64), bubble: 
         None => {
             FX_READY.store(false, Ordering::SeqCst);
             let b = WebviewWindowBuilder::new(app, "drift-fx", WebviewUrl::App("driftfx.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
                 .title("Drift")
                 .decorations(false)
                 .see_through()
@@ -1112,6 +1114,7 @@ fn show_dots(app: &AppHandle, spot: (i32, i32), k: f64) {
         Some(w) => w,
         None => {
             let b = WebviewWindowBuilder::new(app, "drift-dots", WebviewUrl::App("drift.html?dots=1".into()))
+        .additional_browser_args(crate::WEB_ARGS)
                 .title("Drift")
                 .inner_size(BTN_W, BTN_H)
                 .decorations(false)

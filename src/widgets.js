@@ -369,6 +369,10 @@ async function lookLoop() {
       if (cc) cc.look(p[0], p[1]);
       if (eye) lookEye(eye, p);
     } else still++;
+  } else {
+    // No cat clock or eye showing (or hidden, or calm): nothing to look with, so it rests
+    // instead of waking 11 times a second for nothing.
+    still = 99;
   }
   setTimeout(lookLoop, still > 8 ? 420 : 90);
 }

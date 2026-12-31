@@ -763,6 +763,7 @@ fn window(a: &AppHandle, label: &str, page: &str, focus: bool) -> Option<Webview
         return Some(w);
     }
     let b = WebviewWindowBuilder::new(a, label, WebviewUrl::App(page.into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("CatGPT")
         .inner_size(440.0, 440.0)
         .decorations(false)
@@ -2544,6 +2545,7 @@ fn ci_glass() {
     for (i, (label, text, new_way, cut, through)) in ways.into_iter().enumerate() {
         let url = format!("ci-glass.html?t={}&shape={}", text.replace(' ', "%20"), if cut { 1 } else { 0 });
         let b = WebviewWindowBuilder::new(&a, label, WebviewUrl::App(url.into()))
+        .additional_browser_args(crate::WEB_ARGS)
             .title("Cat Key check")
             .inner_size(240.0, 240.0)
             .position(20.0 + 250.0 * i as f64, 470.0)
@@ -2695,6 +2697,7 @@ pub fn editor_open(app: AppHandle, id: String) -> Result<(), String> {
         return Ok(());
     }
     tauri::WebviewWindowBuilder::new(&app, "editor", tauri::WebviewUrl::App(url.into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Key · Edit")
         .inner_size(1120.0, 780.0)
         .min_inner_size(760.0, 520.0)

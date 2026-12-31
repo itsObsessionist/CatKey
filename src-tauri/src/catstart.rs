@@ -165,6 +165,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         return None;
     }
     let b = WebviewWindowBuilder::new(app, "catstart", WebviewUrl::App("catstart.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Start")
         .inner_size(W, H)
         .decorations(false)

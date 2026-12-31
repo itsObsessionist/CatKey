@@ -116,13 +116,26 @@ mod cg;
 use std::io::Write;
 
 /// Append a line to catkey.log in the data folder (kept small).
+/// WebView2's settings, the same for every window (WebView2 needs them identical across one
+/// app; macOS and Linux ignore them): wry's own defaults, and at most four page processes.
+/// Each window used to get a page process of its own (eight to eleven of them, about 70 MB
+/// each, all day); now Cat Key's pages share four. Pages from elsewhere (the island's web
+/// page) still get their own.
+pub const WEB_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --renderer-process-limit=4";
+
+/// One line at a time: the line is made first and written in one go, one thread after
+/// another, so two threads' lines no longer run into each other.
+static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn log(msg: &str) {
+    let line = format!("[{}] {}\n", win::local_clock(), msg);
+    let _one = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = app::config_dir().join("catkey.log");
     if std::fs::metadata(&path).map(|m| m.len() > 256 * 1024).unwrap_or(false) {
         let _ = std::fs::remove_file(&path);
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = writeln!(f, "[{}] {}", win::local_clock(), msg);
+        let _ = f.write_all(line.as_bytes());
     }
 }
 

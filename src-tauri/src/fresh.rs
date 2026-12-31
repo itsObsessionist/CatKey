@@ -62,6 +62,7 @@ pub fn check(app: &AppHandle) {
 fn read_check(app: &AppHandle) {
     use tauri::{WebviewUrl, WebviewWindowBuilder};
     let w = match WebviewWindowBuilder::new(app, "ocr-check", WebviewUrl::App("ocr-check.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Copy text check")
         .inner_size(1000.0, 260.0)
         .position(80.0, 80.0)

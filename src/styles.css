@@ -1837,3 +1837,5 @@ html.glassy, html.glassy body { background: transparent !important; }
 /* The welcome of a new install, on the Permissions page (P-150). */
 .welcome-card { border: 1px solid var(--ac, #ff8cc6); }
 .welcome-card .welcome-try { align-items: center; gap: 12px; margin: 6px 0 4px; }
+/* The window isn't yours just now: everything in it rests where it is (app.js). */
+.resting *, .resting *::before, .resting *::after { animation-play-state: paused !important; }

@@ -205,6 +205,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         return Some(w);
     }
     let b = WebviewWindowBuilder::new(app, "alttab", WebviewUrl::App("alttab.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Switch apps")
         .inner_size(400.0, TOP + PEEK + H)
         .decorations(false)

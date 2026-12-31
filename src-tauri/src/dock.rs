@@ -219,6 +219,7 @@ fn show(app: &AppHandle) {
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "dock", WebviewUrl::App("dock.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Dock")
         .inner_size(BALL, BALL)
         .decorations(false)
@@ -906,6 +907,7 @@ pub fn ending(app: &AppHandle, text: String, kind: &'static str, end: &TimerEnd)
             Some(w) => w,
             None => {
                 let b = WebviewWindowBuilder::new(&app, "walk", WebviewUrl::App("walk.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
                     .title("Cat walk")
                     .inner_size(800.0, 220.0)
                     .decorations(false)

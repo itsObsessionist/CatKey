@@ -145,6 +145,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
 
 fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "wallpaper", WebviewUrl::App("wallpaper.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Key wallpaper")
         .inner_size(1280.0, 720.0)
         .decorations(false)

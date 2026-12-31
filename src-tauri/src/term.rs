@@ -376,6 +376,7 @@ fn open_hub_now(app: &AppHandle, view: Option<&str>) {
         None => "hub.html".into(),
     };
     let b = tauri::WebviewWindowBuilder::new(app, "catgpt-hub", tauri::WebviewUrl::App(url.into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("CatGPT")
         .inner_size(1180.0, 760.0)
         .min_inner_size(720.0, 460.0)

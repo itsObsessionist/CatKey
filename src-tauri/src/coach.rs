@@ -495,6 +495,7 @@ fn show(mut p: TipPayload) {
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, "coach", WebviewUrl::App("coach.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Key tip")
         .inner_size(TIP_W, TIP_H)
         .decorations(false)

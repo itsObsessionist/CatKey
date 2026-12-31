@@ -18,6 +18,7 @@ pub fn show(app: &AppHandle, kind: &'static str) {
             return;
         }
         let b = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App(format!("permit.html?k={kind}").into()))
+        .additional_browser_args(crate::WEB_ARGS)
             .title("Cat Key")
             .inner_size(460.0, 280.0)
             .decorations(false)
@@ -93,6 +94,7 @@ pub fn guide(app: &AppHandle, list: &'static str) {
         }
         let url = format!("guide.html?l={}", list.replace(' ', "%20").replace('&', "%26"));
         let b = WebviewWindowBuilder::new(&app, GUIDE, WebviewUrl::App(url.into()))
+        .additional_browser_args(crate::WEB_ARGS)
             .title("Cat Key")
             .inner_size(440.0, 284.0)
             .decorations(false)

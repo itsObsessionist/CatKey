@@ -366,6 +366,7 @@ fn open_now(app: &AppHandle, path: Option<String>) {
     };
     crate::log("cat finder: making its window");
     let b = WebviewWindowBuilder::new(app, "finder", WebviewUrl::App(url.into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Finder")
         .inner_size(1120.0, 720.0)
         .min_inner_size(640.0, 420.0)

@@ -7442,3 +7442,16 @@ async function restoreBackup() {
     }
   } catch (e) { toast(String(e), { kind: 'err', ms: 9000 }); }
 }
+
+// While you work in another window, the settings window rests: every animation in it (the
+// cats, the shiny chips, the pulsing dots) holds where it is, and it all moves again the
+// moment the window is yours. Even three small animations made the whole page draw itself
+// 60 times a second, and a page of cats kept more than a whole core busy behind your other
+// windows.
+(() => {
+  const rest = () => document.documentElement.classList.toggle('resting', document.hidden || !document.hasFocus());
+  addEventListener('blur', rest);
+  addEventListener('focus', rest);
+  document.addEventListener('visibilitychange', rest);
+  rest();
+})();

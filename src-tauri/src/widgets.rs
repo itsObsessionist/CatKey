@@ -112,6 +112,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
 
 fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "widgets", WebviewUrl::App("widgets.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Key widgets")
         .inner_size(1200.0, 800.0)
         .decorations(false)

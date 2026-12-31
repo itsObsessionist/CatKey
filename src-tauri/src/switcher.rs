@@ -356,6 +356,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         return None;
     }
     let b = WebviewWindowBuilder::new(app, "switch", WebviewUrl::App("switch.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Switch")
         .inner_size(W, 300.0)
         .decorations(false)
@@ -1006,6 +1007,7 @@ fn place_bow() {
             Some(w) => w,
             None => {
                 let b = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("bow.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
                     .title("Cat bow")
                     .inner_size(64.0, 34.0)
                     .decorations(false)

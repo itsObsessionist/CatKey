@@ -231,6 +231,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
 
 fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "appdock", WebviewUrl::App("appdock.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Dock")
         .inner_size(900.0, DEPTH)
         .decorations(false)

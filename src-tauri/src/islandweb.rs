@@ -66,6 +66,7 @@ fn build_page(app: &AppHandle, url: &str) -> Option<WebviewWindow> {
     let app3 = app.clone();
     let app4 = app.clone();
     let b = WebviewWindowBuilder::new(app, "islandpage", WebviewUrl::External(target))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Island web")
         .decorations(false)
         .shadow(false)
@@ -119,6 +120,7 @@ fn build_page(app: &AppHandle, url: &str) -> Option<WebviewWindow> {
 
 fn build_frame(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "islandweb", WebviewUrl::App("islandweb.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Island web")
         .decorations(false)
         .transparent(true)

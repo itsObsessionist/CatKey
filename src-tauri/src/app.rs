@@ -422,6 +422,7 @@ pub fn show_main(app: &AppHandle) {
 
 fn build_main(app: &AppHandle) {
     let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Cat Key")
         .inner_size(1040.0, 720.0)
         .min_inner_size(820.0, 600.0)

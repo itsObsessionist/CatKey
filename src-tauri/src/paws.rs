@@ -81,6 +81,7 @@ struct Paw {
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "paws", WebviewUrl::App("paws.html".into()))
+        .additional_browser_args(crate::WEB_ARGS)
         .title("Paw prints")
         .inner_size(400.0, 300.0)
         .decorations(false)
