@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.25.16",
+  "date": "2026-12-31",
+  "lines": [
+   "The settings window rests while you work in another window: its cats and shiny bits used to keep more than a whole processor core busy behind your other windows; now it uses none until it's yours again",
+   "Cat Spot opens at once even while Cat Key is busy making a window (Windows): it no longer waits on Cat Key's own windows, and neither does the Cat Taskbar's list",
+   "The island's music bars cost less while they move, the widgets stop asking where the pointer is when no cat clock or eye is there to follow it, and Cat Key's log no longer mixes two lines into one"
+  ]
+ },
+ {
   "version": "2.25.15",
   "date": "2026-12-30",
   "lines": [
