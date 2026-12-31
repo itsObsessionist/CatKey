@@ -274,6 +274,13 @@ pub fn running_apps() -> Vec<AppInfo> {
             {
                 continue;
             }
+            // Our own windows first, before reading titles (a title of ours waits for Cat Key's
+            // window thread).
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid == me {
+                continue;
+            }
             let len = GetWindowTextLengthW(hwnd);
             if len <= 0 {
                 continue;
@@ -281,11 +288,6 @@ pub fn running_apps() -> Vec<AppInfo> {
             let mut buf = vec![0u16; len as usize + 1];
             GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
             let title = from_wide(&buf);
-            let mut pid = 0u32;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid == me {
-                continue;
-            }
             let Some(path0) = process_path(pid) else { continue };
             let exe0 = file_name_lower(&path0);
             let rp = real_pid(hwnd, pid, &exe0);
@@ -1709,13 +1711,16 @@ pub fn switch_windows() -> Vec<SwitchItem> {
                     continue;
                 }
             }
-            let title = title_of(hwnd);
-            if title.trim().is_empty() {
-                continue;
-            }
+            // Cat Key's own windows go first, before their titles are read: reading the title of
+            // one of our own windows waits for Cat Key's window thread, so a busy moment there
+            // (a window being built) held Cat Spot back for seconds.
             let mut pid = 0u32;
             GetWindowThreadProcessId(hwnd, &mut pid);
             if pid == me {
+                continue;
+            }
+            let title = title_of(hwnd);
+            if title.trim().is_empty() {
                 continue;
             }
             let (path, exe) = match process_path(pid) {

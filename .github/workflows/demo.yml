@@ -109,11 +109,30 @@ jobs:
           Start-Sleep -Seconds 1
           $app = Start-Process -FilePath $exe -ArgumentList '--hidden', '--demo-film' -PassThru
           $log = "$env:APPDATA\CatKey\catkey.log"
+          # Memory as it goes: Cat Key and its web views (WebView2's processes; nothing else here uses them).
+          function Measure-Cat {
+            $p = @(Get-Process -Name CatKey, msedgewebview2 -ErrorAction SilentlyContinue)
+            [pscustomobject]@{
+              ws = [math]::Round((($p | Measure-Object WorkingSet64 -Sum).Sum) / 1MB)
+              priv = [math]::Round((($p | Measure-Object PrivateMemorySize64 -Sum).Sum) / 1MB)
+              n = @($p | Where-Object { $_.ProcessName -eq 'msedgewebview2' }).Count
+              cpu = [math]::Round((($p | Measure-Object CPU -Sum).Sum), 1)
+            }
+          }
+          $peak = 0
           for ($i = 0; $i -lt 400; $i++) {
             Start-Sleep -Seconds 1
+            if ($i % 5 -eq 0) { $m = Measure-Cat; if ($m.priv -gt $peak) { $peak = $m.priv } }
             if ((Get-Content $log -Raw -ErrorAction SilentlyContinue) -match 'demo: [0-9.]+ s done') { break }
             if ($app.HasExited) { "::warning title=Demo::Cat Key stopped before the demo was done (exit code $($app.ExitCode))"; break }
           }
+          # Then a minute at rest, as Cat Key sits most of the day: its memory, and the processor time it uses.
+          Start-Sleep -Seconds 15
+          $a = Measure-Cat
+          Start-Sleep -Seconds 45
+          $b = Measure-Cat
+          $rest = [math]::Round(($b.cpu - $a.cpu) / 45 * 100, 1)
+          "::notice title=Memory::busy peak $peak MB private; at rest $($b.priv) MB private, $($b.ws) MB working set, $($b.n) web-view processes; at rest it used $rest% of one core"
           Start-Sleep -Seconds 3
           try { if (-not $rec.HasExited) { $rec.StandardInput.Write('q'); $rec.StandardInput.Flush() } } catch { "The recorder had stopped by itself" }
           if (-not $rec.WaitForExit(30000)) { $rec.Kill() }
