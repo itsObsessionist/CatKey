@@ -4,9 +4,13 @@
 
 # Cat Key
 
-### Learn keyboard shortcuts, make your own, and give your desktop a cat makeover.
+### One key. Everything. And a cat makeover for your whole desktop.
 
-**Cat Key is a free app for Windows and Mac that helps you do things faster with your keyboard.** Make your own shortcuts (open an app, a website or a folder, type a piece of text, swap one key for another), see every shortcut of the app you're in, and practise them until your fingers know them. It also gives your whole desktop a new look, in the cat you pick.
+**Cat Key is a free app for Windows, Mac and Linux (beta).** Press the Windows key (⌘ Space on a Mac, Super on Linux) and **Cat Spot** opens in the middle of your screen: every open app with its own letter, **Copy text** to grab the words off anything on your screen, screenshots, screen recording, drawing on the screen, what's playing, a focus timer, and a search for apps, files, settings and the web. It's on screen in about 15 ms. Then make your own shortcuts (open an app, a website or a folder, type a piece of text, swap one key for another), learn the shortcuts of the app you're in, and dress your whole desktop in the cat you pick.
+
+<a href="https://itsobsessionist.github.io/CatKey/#spot"><img src="docs/screens/spot-try.jpg" width="860" alt="Cat Spot open over a desktop: a search box, Copy text, Screenshot, Area shot, Draw, Desktop and Files, what's playing, a focus timer, and the open windows, each with its own letter"></a>
+
+<sub><b><a href="https://itsobsessionist.github.io/CatKey/#spot">Try Cat Spot in your browser →</a></b> The site runs Cat Key's real Cat Spot over a pretend desktop: press a letter to switch, copy text off the "screen", search.</sub>
 
 <a href="https://itsobsessionist.github.io/CatKey/#time"><img src="docs/time-back.svg" width="760" alt="35 hours a year back in your hands: what 300 shortcuts a workday save you over the mouse. More than 4 working days, every year. Work out yours."></a>
 
@@ -23,6 +27,8 @@
 [![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-Setup-x64.exe)
 &nbsp;
 [![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-mac.dmg)
+&nbsp;
+[![Download for Linux](https://img.shields.io/badge/⬇%20Linux%20(beta)-.deb-7ad3a8?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/latest/download/CatKey-linux-amd64.deb)
 
 [![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/obsessionist)
 [![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
@@ -30,7 +36,7 @@
 [![Follow Obsessionist on X](https://img.shields.io/badge/𝕏%20Follow-@itsObsessionist-000000?style=flat-square)](https://x.com/itsObsessionist)
 [![Obsessionist on GitHub](https://img.shields.io/badge/GitHub-@itsObsessionist-24292f?style=flat-square&logo=github)](https://github.com/itsObsessionist)
 
-<sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · free and open source · no account, no internet needed</sub>
+<sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · Linux Mint 22, Ubuntu 22.04 and 24.04 (beta; AppImage for others) · free and open source · no account, no internet needed</sub>
 
 </div>
 

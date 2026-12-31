@@ -66,10 +66,58 @@
     <div><b>2 keys</b><span>to your browser, or any app on your taskbar</span></div>
     <div><b>1 drag</b><span>to copy the words off a picture, a video or any app</span></div>
   </div>
-  <figure class="spot-film">
-    <video id="spot-video" muted loop playsinline preload="metadata" poster="screens/spot.jpg"><source src="screens/spot.mp4" type="video/mp4"></video>
-    <figcaption>The real Cat Key on Windows, recorded as it runs: the Windows key, Copy text, and the browser in two keys.</figcaption>
-  </figure>
+  <div class="sd" id="sd">
+    <div class="sd-wrap" id="sd-wrap"><div class="sd-stage" id="sd-stage" aria-label="A pretend desktop with Cat Key's real Cat Spot">
+      <div class="sd-wall" aria-hidden="true"></div>
+      <div class="sd-island" id="sd-island" aria-live="polite"><i class="sd-eyes"><b></b><b></b></i><span id="sd-isl">Press the key to open Cat Spot</span></div>
+      <div class="sd-win sd-browser" data-id="browser" style="left:60px;top:70px;width:560px;height:360px">
+        <div class="sd-tb"><i></i><i></i><i></i><span>Browser</span></div>
+        <div class="sd-url" id="sd-url">itsobsessionist.github.io/CatKey</div>
+        <div class="sd-page" id="sd-page"><b>Cat Key</b><p>Less mouse. More meow.</p><span class="sd-bar1"></span><span class="sd-bar2"></span><span class="sd-bar3"></span></div>
+      </div>
+      <div class="sd-win sd-code" data-id="code" style="left:470px;top:60px;width:520px;height:330px">
+        <div class="sd-tb"><i></i><i></i><i></i><span>Code · switch.js</span></div>
+        <pre class="sd-pre"><span class="k">function</span> open(p) {
+  S.items = p.items;
+  render();   <span class="c">// on screen in ~15 ms</span>
+}</pre>
+      </div>
+      <div class="sd-win sd-chat" data-id="chat" style="left:640px;top:250px;width:390px;height:300px">
+        <div class="sd-tb"><i></i><i></i><i></i><span>Chat · #general</span></div>
+        <div class="sd-msgs"><p><b>Mia</b> what's that panel?</p><p><b>Leo</b> Cat Spot. One key, everything.</p><p><b>Mia</b> okay that's fast 😺</p></div>
+      </div>
+      <div class="sd-win sd-music" data-id="music" style="left:120px;top:330px;width:360px;height:200px">
+        <div class="sd-tb"><i></i><i></i><i></i><span>Music</span></div>
+        <div class="sd-np"><span class="sd-art"></span><div><b>Midnight Drive</b><small>Lo-fi Cat</small></div></div>
+      </div>
+      <div class="sd-win sd-design" data-id="design" style="left:300px;top:180px;width:430px;height:280px">
+        <div class="sd-tb"><i></i><i></i><i></i><span>Design · Website</span></div>
+        <div class="sd-canvas"><span></span><span></span><span></span></div>
+      </div>
+      <div class="sd-win sd-notes" data-id="notes" style="left:200px;top:120px;width:470px;height:300px">
+        <div class="sd-tb"><i></i><i></i><i></i><span>Notes · ideas.txt</span></div>
+        <div class="sd-words" id="sd-words">Less mouse. More meow. Cat Key opens any app with one key, copies words off the screen, and finds anything as you type.</div>
+      </div>
+      <div class="sd-taskbar" aria-hidden="true"><span class="sd-ears"></span><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <iframe class="sd-spot" id="sd-spot" src="spot/index.html" title="Cat Spot, the app's own, running live" tabindex="-1" loading="lazy"></iframe>
+      <div class="sd-dim" id="sd-dim" hidden><div class="sd-sel" id="sd-sel"></div><span class="sd-tip" id="sd-tip">Drag around some words</span></div>
+      <canvas class="sd-draw" id="sd-draw" hidden></canvas>
+      <button class="sd-done" id="sd-done" type="button" hidden>Done</button>
+      <div class="sd-flash" id="sd-flash"></div>
+      <div class="sd-toast" id="sd-toast" hidden></div>
+    </div></div>
+    <div class="sd-side">
+      <button class="sd-open" id="sd-open" type="button"><span class="combo small sd-k-win"><kbd aria-label="Windows key"><svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3zM12 4.2L21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.2z"/></svg></kbd></span><span class="combo small sd-k-mac"><kbd>⌘</kbd><kbd class="wide">Space</kbd></span><span class="combo small sd-k-linux"><kbd class="wide">Super</kbd></span><span>Open Cat Spot</span></button>
+      <p class="sd-or">or press <kbd>/</kbd> on this page. Try it: this is Cat Key's real Cat Spot, running in your browser over a pretend desktop.</p>
+      <ol class="sd-steps" id="sd-steps">
+        <li data-step="open"><b>Open it from anywhere.</b> One key, and it's on screen in about 15 ms on a real PC.</li>
+        <li data-step="key"><b>Press an app's letter.</b> <kbd>N</kbd> brings Notes forward, <kbd>B</kbd> the browser. Every app keeps the letter you give it, through its updates.</li>
+        <li data-step="copy"><b>Copy text off the screen.</b> Open it, press <kbd class="wide">Space</kbd>, type <kbd>copy</kbd> and Enter (or click Copy text), then drag around the words in Notes. They land on your clipboard.</li>
+        <li data-step="find"><b>Find anything.</b> Press <kbd class="wide">Space</kbd> and type, like <kbd>calc</kbd> or <kbd>invoice</kbd>: apps, files, the web. Enter opens it.</li>
+        <li data-step="tools"><b>Tools on top.</b> Screenshot, Draw on the screen, show the Desktop, music and a focus timer, one click each.</li>
+      </ol>
+    </div>
+  </div>
   <div class="spot-fast">
     <article><div class="combo small"><kbd aria-label="Windows key"><svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3zM12 4.2L21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.2z"/></svg></kbd><i>then</i><kbd>3</kbd></div><b>Your browser, open</b><p>Two keys and it's in front. Every app on your taskbar has its number, and any app can have a letter of its own that it keeps through every update.</p></article>
     <article><div class="combo small"><kbd aria-label="Windows key"><svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3zM12 4.2L21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.2z"/></svg></kbd><i>then</i><kbd class="word">Copy text</kbd></div><b>Words off the screen</b><p>Drag around any text, in a picture, a video or an app that won't let you select it, and it's on your clipboard. A line or a whole page.</p></article>
@@ -421,5 +469,6 @@
 <footer><div class="wrap"><span>Cat Key · built by <a href="https://github.com/itsObsessionist">Obsessionist</a> · <a href="https://x.com/itsObsessionist">X @itsObsessionist</a> · MIT licensed · app names belong to their owners.</span><span><a href="https://github.com/itsObsessionist/CatKey">GitHub</a> · <a href="https://github.com/itsObsessionist/CatKey/releases">What's new</a> · <a href="https://github.com/itsObsessionist/CatKey/issues/new?template=share-a-pack.yml">Share a pack</a></span></div></footer>
 
 <script type="module" src="site.js?v=b66eb400fb"></script>
+<script src="spot-demo.js" defer></script>
 </body>
 </html>

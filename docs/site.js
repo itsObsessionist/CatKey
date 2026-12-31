@@ -892,13 +892,9 @@ document.querySelectorAll('.top nav a[href^="#"], a.nav-sup').forEach((a) => a.a
   io.observe(box);
 })();
 
-// ---- Cat Spot: the key for this visitor's computer stands out, and the film plays while it's in view
+// ---- Cat Spot: the key for this visitor's computer stands out (the panel to try is spot-demo.js)
 (() => {
   const ua = navigator.userAgent || '';
   const os = /Mac|iPhone|iPad/.test(navigator.platform || ua) ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : 'win';
   for (const k of document.querySelectorAll('.spot-key')) k.classList.toggle('mine', k.dataset.os === os);
-  const v = document.getElementById('spot-video');
-  if (!v) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v.controls = true; return; }
-  new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); } }, { threshold: 0.35 }).observe(v);
 })();
